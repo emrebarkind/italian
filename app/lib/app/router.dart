@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'providers.dart';
 import '../features/onboarding/onboarding_screen.dart';
 
+import '../features/journey/journey_screen.dart';
 import '../features/placeholder/placeholder_screen.dart';
+import '../features/story/story_screen.dart';
+import '../features/today/today_screen.dart';
 import '../features/shell/app_shell.dart';
 
 GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
@@ -30,13 +33,13 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: '/journey',
-              builder: (_, _) => const PlaceholderScreen(title: 'Journey'),
+              builder: (_, _) => const JourneyScreen(),
             ),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
               path: '/today',
-              builder: (_, _) => const PlaceholderScreen(title: 'Today'),
+              builder: (_, _) => const TodayScreen(),
             ),
           ]),
           StatefulShellBranch(routes: [
@@ -55,8 +58,7 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
       ),
       GoRoute(
         path: '/day/:dayId/story',
-        builder: (_, s) => PlaceholderScreen(
-            title: 'Story ${s.pathParameters['dayId']}', keyName: 'story'),
+        builder: (_, s) => StoryScreen(dayId: s.pathParameters['dayId']!),
       ),
       GoRoute(
         path: '/day/:dayId/game',

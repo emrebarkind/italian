@@ -15,6 +15,23 @@ class StoredCard {
   final CardSource source;
 }
 
+/// What the user has done on one day of the journey.
+@immutable
+class DayProgress {
+  const DayProgress({
+    this.started = false,
+    this.doneSteps = const {},
+    this.completedAtLocal,
+  });
+
+  /// `startDay` was called (the day has a `startedAt`).
+  final bool started;
+  final Set<FlowStep> doneSteps;
+
+  /// Local calendar time the day was finished, as stored by `completeDay`.
+  final DateTime? completedAtLocal;
+}
+
 /// Reads and writes one user's tree under `users/{uid}`.
 class UserRepository {
   UserRepository({required FirebaseFirestore firestore, required this.uid})
@@ -72,6 +89,27 @@ class UserRepository {
       'completedAtLocal': localNow.toIso8601String(),
     }, SetOptions(merge: true));
   }
+
+  /// Progress of every day that has a document, keyed by day id
+  /// (e.g. `rome-1`).
+  Stream<Map<String, DayProgress>> watchDays() => _user
+      .collection('days')
+      .snapshots()
+      .map(
+        (q) => {
+          for (final d in q.docs)
+            d.id: DayProgress(
+              started: d.data().containsKey('startedAt'),
+              doneSteps: {
+                for (final n in (d.data()['doneSteps'] as List?) ?? const [])
+                  FlowStep.values.byName(n as String),
+              },
+              completedAtLocal: d.data()['completedAtLocal'] == null
+                  ? null
+                  : DateTime.parse(d.data()['completedAtLocal'] as String),
+            ),
+        },
+      );
 
   /// `due` is stored as an instant; the UTC DateTime is the contract on read.
   Future<void> upsertCard(CardSchedule c, CardSource source) =>

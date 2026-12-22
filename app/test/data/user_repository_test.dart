@@ -121,4 +121,26 @@ void main() {
     final after = await repo.watchMemories().first;
     expect(after.map((Memory m) => m.id), ['m2']);
   });
+
+  group('watchDays', () {
+    test('empty before anything happened', () async {
+      expect(await repo.watchDays().first, isEmpty);
+    });
+
+    test('reads started, doneSteps and completedAtLocal per day', () async {
+      await repo.startDay('rome-1');
+      await repo.markStepDone('rome-1', FlowStep.game);
+      await repo.markStepDone('rome-1', FlowStep.story);
+      await repo.markStepDone('rome-2', FlowStep.game);
+      await repo.completeDay('rome-1', DateTime(2026, 12, 22, 21, 5, 7));
+
+      final days = await repo.watchDays().first;
+      expect(days['rome-1']!.started, isTrue);
+      expect(days['rome-1']!.doneSteps, {FlowStep.game, FlowStep.story});
+      expect(days['rome-1']!.completedAtLocal, DateTime(2026, 12, 22, 21, 5, 7));
+      expect(days['rome-2']!.started, isFalse);
+      expect(days['rome-2']!.doneSteps, {FlowStep.game});
+      expect(days['rome-2']!.completedAtLocal, isNull);
+    });
+  });
 }

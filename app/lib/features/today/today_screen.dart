@@ -1,0 +1,193 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/region_palette.dart';
+import '../../data/user_repository.dart';
+import '../../domain/progress/daily_flow.dart';
+import '../../domain/progress/day_unlock_policy.dart';
+import '../journey/journey_progress.dart';
+import 'step_card.dart';
+import 'streak_badge.dart';
+
+const String _regionId = 'rome';
+
+/// The daily flow: today's four steps, or what to do instead.
+class TodayScreen extends ConsumerWidget {
+  const TodayScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(daysProgressProvider);
+    final now = ref.watch(nowProvider)();
+
+    final Widget body = progress.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => _Message(
+        title: 'We could not load your progress',
+        action: ('Try again', () => ref.invalidate(daysProgressProvider)),
+      ),
+      data: (days) {
+        final availability =
+            regionAvailability(regionId: _regionId, progress: days, now: now);
+        for (final e in availability.entries) {
+          if (e.value == DayAvailability.available ||
+              e.value == DayAvailability.inProgress) {
+            return _DayView(number: e.key, progress: days);
+          }
+        }
+        final streak = ref.watch(profileProvider).value?.streak.current ?? 0;
+        if (availability.values.contains(DayAvailability.comingTomorrow)) {
+          return _Finished(
+            title: 'Come back tomorrow',
+            subtitle: 'Your next day in Rome unlocks at midnight.',
+            streak: streak,
+          );
+        }
+        return _Finished(
+          title: 'Tuscany is coming soon',
+          subtitle: 'You finished Rome. The next region is on its way.',
+          streak: streak,
+        );
+      },
+    );
+
+    return Scaffold(
+      key: const ValueKey('screen-today'),
+      body: SafeArea(child: body),
+    );
+  }
+}
+
+class _DayView extends ConsumerWidget {
+  const _DayView({required this.number, required this.progress});
+
+  final int number;
+  final Map<String, DayProgress> progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = dayIdFor(_regionId, number);
+    final mine = progress[id] ?? const DayProgress();
+    final day = ref.watch(dayContentProvider((regionId: _regionId, number: number)));
+    final palette = RegionPalette.of(_regionId);
+    final text = Theme.of(context).textTheme;
+
+    void open(FlowStep step) {
+      // startDay overwrites startedAt, so only the very first open calls it.
+      if (!mine.started && mine.doneSteps.isEmpty) {
+        unawaited(ref.read(userRepositoryProvider).startDay(id));
+      }
+      context.push(switch (step) {
+        FlowStep.game => '/day/$id/game',
+        FlowStep.story => '/day/$id/story',
+        FlowStep.chat => '/day/$id/chat',
+        FlowStep.review => '/review',
+      });
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+      children: [
+        Text('Day $number',
+            style: text.labelLarge?.copyWith(
+                color: palette.accent, letterSpacing: 1.4)),
+        const SizedBox(height: 4),
+        day.when(
+          data: (d) => Text(d.theme, style: text.headlineLarge),
+          loading: () => const SizedBox(height: 40),
+          error: (_, _) => Text('Rome', style: text.headlineLarge),
+        ),
+        const SizedBox(height: 4),
+        Text('Four short steps. About ten minutes.', style: text.bodyMedium),
+        const SizedBox(height: 20),
+        for (final step in FlowStep.values) ...[
+          StepCard(
+            key: ValueKey('step-${step.name}'),
+            step: step,
+            palette: palette,
+            done: mine.doneSteps.contains(step),
+            unlocked: isStepUnlocked(step, mine.doneSteps),
+            onOpen: () => open(step),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+class _Finished extends StatelessWidget {
+  const _Finished({
+    required this.title,
+    required this.subtitle,
+    required this.streak,
+  });
+
+  final String title;
+  final String subtitle;
+  final int streak;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 32, 20, 32),
+      children: [
+        if (streak > 0) ...[
+          Center(child: StreakBadge(days: streak)),
+          const SizedBox(height: 24),
+        ],
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: RegionPalette.rome.accentSoft,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: RegionPalette.rome.accent, width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: text.headlineSmall),
+              const SizedBox(height: 6),
+              Text(subtitle, style: text.bodyMedium),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const ValueKey('review-entry'),
+          onPressed: () => context.push('/review'),
+          child: const Text('Review your cards'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: () => context.go('/journey'),
+          child: const Text('Back to the map'),
+        ),
+      ],
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.title, required this.action});
+
+  final String title;
+  final (String, VoidCallback) action;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: action.$2, child: Text(action.$1)),
+          ],
+        ),
+      );
+}

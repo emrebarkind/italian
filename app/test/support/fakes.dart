@@ -1,0 +1,79 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:viaggio/data/content_repository.dart';
+import 'package:viaggio/domain/content/models.dart';
+import 'package:viaggio/features/story/narration_controller.dart';
+
+/// Content repository backed by `test/fixtures/rome_day1.json`. Every Rome day
+/// number returns the same content with its own `number`.
+class FakeContentRepository implements ContentRepository {
+  FakeContentRepository({this.regionList, this.storyOverride});
+
+  final List<Region>? regionList;
+  final Story? Function(Story base)? storyOverride;
+
+  Map<String, dynamic> get _fixture =>
+      (jsonDecode(File('test/fixtures/rome_day1.json').readAsStringSync())
+              as Map<String, dynamic>)['result']
+          as Map<String, dynamic>;
+
+  @override
+  Future<List<Region>> regions() async =>
+      regionList ??
+      const [
+        Region(id: 'rome', name: 'Rome', order: 1, cefr: 'A0', isOpen: true),
+        Region(
+            id: 'tuscany', name: 'Tuscany', order: 2, cefr: 'A1', isOpen: false),
+      ];
+
+  @override
+  Future<Day> day(String regionId, int number) async {
+    final json = _fixture..['number'] = number;
+    final base = Day.fromJson(json);
+    final story = storyOverride == null ? base.story : storyOverride!(base.story!);
+    return Day(
+      id: base.id,
+      regionId: base.regionId,
+      number: number,
+      theme: base.theme,
+      words: base.words,
+      story: story,
+      game: base.game,
+      chat: base.chat,
+    );
+  }
+}
+
+/// Records calls; position/playing are driven by the test.
+class FakeNarrationPlayer implements NarrationPlayer {
+  final positions = StreamController<Duration>.broadcast();
+  final playing = StreamController<bool>.broadcast();
+  final calls = <String>[];
+  double speed = 1.0;
+
+  @override
+  Stream<Duration> get positionStream => positions.stream;
+
+  @override
+  Stream<bool> get playingStream => playing.stream;
+
+  @override
+  Future<void> load(String url) async => calls.add('load:$url');
+
+  @override
+  Future<void> play() async => calls.add('play');
+
+  @override
+  Future<void> pause() async => calls.add('pause');
+
+  @override
+  Future<void> setSpeed(double s) async {
+    speed = s;
+    calls.add('speed:$s');
+  }
+
+  @override
+  Future<void> dispose() async => calls.add('dispose');
+}
