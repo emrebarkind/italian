@@ -24,4 +24,10 @@ else
   echo "SKIP firestore rules tests (no java)"
 fi
 
+echo "==> cost-report: typecheck"
+npm --prefix "$ROOT/tools/cost-report" run typecheck
+
+echo "==> cost-report: tests"
+npm --prefix "$ROOT/tools/cost-report" test
+
 echo "All checks passed."

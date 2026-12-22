@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart'
     show BuildContext, TimeOfDay, showTimePicker;
 
+import '../data/analytics.dart';
 import '../data/content_repository.dart';
 import '../data/user_repository.dart';
 import '../domain/content/models.dart';
@@ -28,6 +29,19 @@ final contentRepositoryProvider = Provider<ContentRepository>(
 
 /// The current local time; tests pin it.
 final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+// TODO(firebase): once Firebase is configured (Firebase.initializeApp has run
+// in main), override [analyticsProvider] (defined in data/analytics.dart, a
+// no-op by default) with `FirebaseAnalyticsAdapter()` from
+// data/firebase_analytics_adapter.dart, next to the other Firebase overrides.
+
+/// Times flow steps and days and emits their analytics events.
+final flowTrackerProvider = Provider<FlowTracker>(
+  (ref) => FlowTracker(
+    analytics: ref.watch(analyticsProvider),
+    now: ref.watch(nowProvider),
+  ),
+);
 
 /// Creates the audio player for story narration and word pronunciation.
 final audioPlayerFactoryProvider = Provider<NarrationPlayer Function()>(

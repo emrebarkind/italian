@@ -134,6 +134,9 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       if (!already) {
         unawaited(repo.markStepDone(dayId, FlowStep.review));
         unawaited(repo.completeDay(dayId, now));
+        final tracker = ref.read(flowTrackerProvider);
+        tracker.stepCompleted(dayId, FlowStep.review);
+        tracker.dayCompleted(dayId);
       }
     } else if (_reviewed > 0) {
       // No new day to play: a finished review session keeps the streak alive.

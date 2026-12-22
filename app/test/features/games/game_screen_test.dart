@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/cards/sm2.dart';
 import 'package:viaggio/domain/content/models.dart';
@@ -14,14 +15,17 @@ import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/games/game_screen.dart';
 
 import '../../support/fakes.dart';
+import '../../support/recording_analytics.dart';
 
 void main() {
   late FakeFirebaseFirestore db;
   late UserRepository repo;
+  late RecordingAnalytics analytics;
 
   setUp(() {
     db = FakeFirebaseFirestore();
     repo = UserRepository(firestore: db, uid: 'u1');
+    analytics = RecordingAnalytics();
   });
 
   Future<void> pump(WidgetTester t, {FakeContentRepository? content}) async {
@@ -44,6 +48,7 @@ void main() {
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
+          analyticsProvider.overrideWithValue(analytics),
           contentRepositoryProvider.overrideWithValue(
             content ?? FakeContentRepository(),
           ),
@@ -125,5 +130,31 @@ void main() {
   testWidgets('missing game shows not-ready message', (t) async {
     await pump(t, content: FakeContentRepository(dropGame: true));
     expect(find.text('This game is not ready yet.'), findsOneWidget);
+  });
+
+  testWidgets('finishing the game logs flow_step_complete for the game', (
+    t,
+  ) async {
+    final base = await FakeContentRepository().day('rome', 1);
+    final g = base.game! as WordMatchGame;
+    await pump(
+      t,
+      content: FakeContentRepository(
+        gameOverride: WordMatchGame(items: g.items, listenRound: false),
+      ),
+    );
+    final ids = base.words.map((w) => w.id).toList();
+    for (final id in ids) {
+      await t.tap(find.byKey(ValueKey('match-image-$id')));
+      await t.pump();
+      await t.tap(find.byKey(ValueKey('match-word-$id')));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    final done = analytics.named('flow_step_complete');
+    expect(done, hasLength(1));
+    expect(done.single['day'], 'rome-1');
+    expect(done.single['step'], 'game');
+    expect(done.single['seconds'], isA<int>());
   });
 }

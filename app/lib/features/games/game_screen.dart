@@ -37,6 +37,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       await addCardIfAbsent(repo, id, now, CardSource.game);
     }
     unawaited(repo.markStepDone(widget.dayId, FlowStep.game));
+    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.game);
   }
 
   @override

@@ -216,6 +216,7 @@ class _StoryViewState extends ConsumerState<_StoryView> {
           .read(userRepositoryProvider)
           .markStepDone(widget.dayId, FlowStep.story),
     );
+    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.story);
     context.go('/today');
   }
 

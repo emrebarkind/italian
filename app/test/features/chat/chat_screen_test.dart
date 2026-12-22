@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
@@ -15,16 +16,19 @@ import 'package:viaggio/features/giulia/giulia_avatar.dart';
 
 import '../../support/fakes.dart';
 import 'chat_fakes.dart';
+import '../../support/recording_analytics.dart';
 
 void main() {
   late FakeFirebaseFirestore db;
   late UserRepository repo;
+  late RecordingAnalytics analytics;
   late FakeChatTransport transport;
   late FakeChatApi api;
 
   setUp(() {
     db = FakeFirebaseFirestore();
     repo = UserRepository(firestore: db, uid: 'u1');
+    analytics = RecordingAnalytics();
     transport = FakeChatTransport();
     api = FakeChatApi();
   });
@@ -70,6 +74,7 @@ void main() {
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
+          analyticsProvider.overrideWithValue(analytics),
           contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
           chatApiProvider.overrideWithValue(api),
           chatTransportFactoryProvider.overrideWithValue(() => transport),
@@ -291,5 +296,26 @@ void main() {
     expect(api.flags.single.messageIndex, 2);
     expect(api.flags.single.text, 'Il Colosseo è a Milano.');
     expect(find.text('Thanks, an editor will review it.'), findsOneWidget);
+  });
+
+  testWidgets('reporting a reply logs chat_flag', (t) async {
+    await pump(t);
+    transport.emit(const GiuliaSpeaking('Il Colosseo è a Milano.', null));
+    await t.pump();
+    await t.longPress(find.text('Il Colosseo è a Milano.'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Report this reply'));
+    await t.pumpAndSettle();
+    expect(analytics.named('chat_flag'), hasLength(1));
+  });
+
+  testWidgets('ending a daily chat logs chat_end and the chat step', (t) async {
+    await pump(t);
+    transport.emit(const Ended('s1'));
+    await t.pumpAndSettle();
+    final end = analytics.named('chat_end').single;
+    expect(end['mode'], 'daily');
+    expect(end['seconds'], isA<int>());
+    expect(analytics.named('flow_step_complete').single['step'], 'chat');
   });
 }

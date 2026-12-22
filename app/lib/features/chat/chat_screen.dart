@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../data/analytics.dart';
 import '../../app/region_palette.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
@@ -172,6 +173,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   bool _failed = false;
   bool _ended = false;
   bool _restarting = false;
+  DateTime? _liveSince;
 
   /// The learner said or typed something in the current session.
   bool _userSpoke = false;
@@ -237,6 +239,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       _phase = _Phase.live;
       _mood = GiuliaMood.listening;
     });
+    _liveSince ??= ref.read(nowProvider)();
     _sub = transport.start(info.withVoice(voice)).listen(_onEvent);
   }
 
@@ -296,11 +299,19 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     _ended = true;
     _moodTimer?.cancel();
     final dayId = widget.dayId;
+    final since = _liveSince;
+    final seconds = since == null
+        ? 0
+        : ref.read(nowProvider)().difference(since).inSeconds;
+    ref
+        .read(analyticsProvider)
+        .chatEnd(widget.mode.name, seconds < 0 ? 0 : seconds);
     if (markDone && widget.mode == ChatMode.daily && dayId != null) {
       // Ending the conversation completes the step; the summary may follow.
       unawaited(
         ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.chat),
       );
+      ref.read(flowTrackerProvider).stepCompleted(dayId, FlowStep.chat);
     }
     context.pushReplacement('/chat/summary/$sessionId');
   }
@@ -423,6 +434,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
             messageIndex: index,
             text: _messages[index].text,
           );
+      ref.read(analyticsProvider).chatFlag();
       messenger.showSnackBar(
         const SnackBar(content: Text('Thanks, an editor will review it.')),
       );

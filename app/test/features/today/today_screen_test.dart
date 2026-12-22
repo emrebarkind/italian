@@ -6,15 +6,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/today/today_screen.dart';
 
 import '../../support/fakes.dart';
+import '../../support/recording_analytics.dart';
 
 void main() {
   late FakeFirebaseFirestore db;
   late UserRepository repo;
+  late RecordingAnalytics analytics;
   late GoRouter router;
   late FakeReminderScheduler scheduler;
   final now = DateTime(2026, 12, 22, 9);
@@ -23,6 +26,7 @@ void main() {
     db = FakeFirebaseFirestore();
     scheduler = FakeReminderScheduler();
     repo = UserRepository(firestore: db, uid: 'u1');
+    analytics = RecordingAnalytics();
   });
 
   Future<void> saveProfile({int streak = 0}) =>
@@ -55,6 +59,7 @@ void main() {
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
+          analyticsProvider.overrideWithValue(analytics),
           contentRepositoryProvider.overrideWithValue(
             content ?? FakeContentRepository(),
           ),
@@ -231,5 +236,15 @@ void main() {
     await t.pumpAndSettle();
     expect(content.dayCalls, greaterThan(before));
     expect(find.byKey(const ValueKey('step-game')), findsOneWidget);
+  });
+
+  testWidgets('opening a step logs flow_step_start', (t) async {
+    await saveProfile();
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('step-game')));
+    await t.pumpAndSettle();
+    expect(analytics.named('flow_step_start'), [
+      {'day': 'rome-1', 'step': 'game'},
+    ]);
   });
 }

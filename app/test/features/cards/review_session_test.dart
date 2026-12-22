@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/cards/sm2.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
@@ -14,6 +15,7 @@ import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/cards/review_session.dart';
 
 import '../../support/fakes.dart';
+import '../../support/recording_analytics.dart';
 
 /// Throws from [watchDays] for the first [failures] calls.
 class _FlakyRepo extends UserRepository {
@@ -35,6 +37,7 @@ class _FlakyRepo extends UserRepository {
 void main() {
   late FakeFirebaseFirestore db;
   late UserRepository repo;
+  late RecordingAnalytics analytics;
   late FakeNarrationPlayer player;
   late FakeContentRepository content;
   late GoRouter router;
@@ -43,6 +46,7 @@ void main() {
   setUp(() {
     db = FakeFirebaseFirestore();
     repo = UserRepository(firestore: db, uid: 'u1');
+    analytics = RecordingAnalytics();
     player = FakeNarrationPlayer();
     content = FakeContentRepository();
   });
@@ -88,6 +92,7 @@ void main() {
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
+          analyticsProvider.overrideWithValue(analytics),
           contentRepositoryProvider.overrideWithValue(
             content ?? FakeContentRepository(),
           ),
@@ -323,4 +328,18 @@ void main() {
   });
 
   test('FlowStep.review exists', () => expect(FlowStep.review.name, 'review'));
+
+  testWidgets('completing the day logs flow_step_complete and day_complete', (
+    t,
+  ) async {
+    await saveProfile();
+    await addCard('w_ciao');
+    await pump(t, dayId: 'rome-1');
+    await gradeGood(t);
+    expect(analytics.named('flow_step_complete').single['step'], 'review');
+    final done = analytics.named('day_complete');
+    expect(done, hasLength(1));
+    expect(done.single['day'], 'rome-1');
+    expect(done.single['total_seconds'], isA<int>());
+  });
 }

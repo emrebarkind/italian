@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
+import '../../data/analytics.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/user/user_profile.dart';
 import '../giulia/giulia_avatar.dart';
@@ -54,6 +55,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _advance(void Function() change) {
     setState(change);
+    ref.read(analyticsProvider).onboardingStep(_step.name);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.jumpTo(_scroll.position.maxScrollExtent);
