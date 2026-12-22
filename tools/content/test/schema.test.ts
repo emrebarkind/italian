@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { countStoryWords, markupToText } from '../../../cms/schemaTypes/storyBody'
+import { STORY_MARKER, countStoryWords, markupToText } from '../../../cms/schemaTypes/storyBody'
+import markerFixture from '../../../cms/schemaTypes/storyMarkers.fixture.json'
 import { loadPlan, planDay } from '../plan'
 import { draftJsonSchema, parseDraft, storyMarkerIds } from '../schema'
 import { FIXTURE_PLAN, day2Draft, day5Draft, filler } from './helpers'
@@ -14,6 +15,13 @@ describe('story markup (shared with cms)', () => {
   it('uses the cms helpers', () => {
     expect(markupToText('Order [[w_caffe|un caffè]] at the bar.')).toBe('Order un caffè at the bar.')
     expect(countStoryWords('Order [[w_caffe|un caffè]] at the bar.')).toBe(6)
+  })
+
+  it('shares the marker regex with the cms', () => {
+    for (const c of markerFixture.cases) {
+      expect(storyMarkerIds(c.body)).toEqual(c.ids)
+      expect(c.body.replace(STORY_MARKER, '$2')).toBe(c.text)
+    }
   })
 
   it('lists marker ids', () => {

@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {schemaTypes} from './index'
-import {countStoryWords, validateStoryBody} from './storyBody'
+import {STORY_MARKER, countStoryWords, markupToText, validateStoryBody} from './storyBody'
+import markerFixture from './storyMarkers.fixture.json'
 
 const documents = schemaTypes.filter((t) => t.type === 'document')
 const fieldNames = (t: any): string[] => (t.fields ?? []).map((f: any) => f.name)
@@ -91,5 +92,12 @@ describe('story body validation', () => {
     body.validation(rule)
     expect(custom(words(10))).toMatch(/150/)
     expect(custom(words(200))).toBe(true)
+  })
+})
+
+describe('story markers (shared fixture with tools/content and the app)', () => {
+  it.each(markerFixture.cases)('$body', ({body, text, ids}) => {
+    expect(markupToText(body)).toBe(text)
+    expect([...body.matchAll(STORY_MARKER)].map((m) => m[1])).toEqual(ids)
   })
 })

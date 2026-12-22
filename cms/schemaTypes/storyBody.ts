@@ -1,11 +1,19 @@
 export const MIN_STORY_WORDS = 150
 export const MAX_STORY_WORDS = 400
 
-const MARKER = /\[\[[^[\]|]+\|([^[\]|]+)\]\]/g
+/**
+ * A story vocabulary marker, `[[wordId|surface text]]`: group 1 is the word
+ * id, group 2 the surface text. Single source of truth for TypeScript
+ * (tools/content imports it); the app keeps a Dart copy in
+ * app/lib/domain/content/story_markup.dart. All three are checked against
+ * storyMarkers.fixture.json. Global flag: use with `replace`/`matchAll` only
+ * (never `test`/`exec`, which keep `lastIndex` state).
+ */
+export const STORY_MARKER = /\[\[([^[\]|]+)\|([^[\]|]+)\]\]/g
 
 /** Reduces `[[wordId|surface]]` markup to its surface text. */
 export function markupToText(body: string): string {
-  return body.replace(MARKER, '$1')
+  return body.replace(STORY_MARKER, '$2')
 }
 
 export function countStoryWords(body: string): number {

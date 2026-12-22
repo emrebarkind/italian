@@ -2,7 +2,7 @@
 // checks run on it before anything is written to Sanity.
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import * as z from 'zod'
-import { MAX_STORY_WORDS, MIN_STORY_WORDS, validateStoryBody } from '../../cms/schemaTypes/storyBody'
+import { MAX_STORY_WORDS, MIN_STORY_WORDS, STORY_MARKER, validateStoryBody } from '../../cms/schemaTypes/storyBody'
 import { wordIdsOf, type Plan, type PlanDay } from './plan'
 
 /** Articles the cms `word.article` field allows; "" means none. */
@@ -91,10 +91,8 @@ export function draftJsonSchema(ctx: DraftContext): Record<string, unknown> {
   return jsonSchemaOf(draftSchema(ctx))
 }
 
-const MARKER = /\[\[([^[\]|]+)\|([^[\]|]+)\]\]/g
-
 export function storyMarkerIds(body: string): string[] {
-  return [...body.matchAll(MARKER)].map((m) => m[1])
+  return [...body.matchAll(STORY_MARKER)].map((m) => m[1])
 }
 
 /** Checks the schema cannot express. Returns human-readable errors. */
@@ -113,7 +111,7 @@ export function checkDraft(d: Draft, ctx: DraftContext): string[] {
   for (const id of ids) {
     if (!marked.includes(id)) errors.push(`story.body: day word ${id} is never marked as [[${id}|…]].`)
   }
-  const leftover = d.story.body.replace(MARKER, '')
+  const leftover = d.story.body.replace(STORY_MARKER, '')
   if (/\[\[|\]\]/.test(leftover)) {
     errors.push('story.body: malformed marker; use exactly [[wordId|surface text]].')
   }

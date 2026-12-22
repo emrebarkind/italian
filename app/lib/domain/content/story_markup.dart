@@ -40,6 +40,9 @@ final class WordSegment extends StorySegment {
   String toString() => 'WordSegment($wordId, $surface)';
 }
 
+/// Dart copy of `STORY_MARKER` in cms/schemaTypes/storyBody.ts (the source
+/// of truth). Keep them identical: both are checked against
+/// cms/schemaTypes/storyMarkers.fixture.json.
 final RegExp _marker = RegExp(r'\[\[([^\[\]|]+)\|([^\[\]|]+)\]\]');
 
 /// Parses `[[wordId|surface]]` markers. Anything that is not a well-formed

@@ -1,0 +1,11 @@
+{
+  "_comment": "Shared story-marker cases. Checked by cms (markupToText), tools/content (storyMarkerIds) and the app (parseStoryMarkup). The regex source of truth is STORY_MARKER in storyBody.ts.",
+  "cases": [
+    { "body": "Order [[w_caffe|un caffè]] at the bar.", "text": "Order un caffè at the bar.", "ids": ["w_caffe"] },
+    { "body": "[[w_ciao|Ciao]], [[w_roma|Roma]]!", "text": "Ciao, Roma!", "ids": ["w_ciao", "w_roma"] },
+    { "body": "No markers here.", "text": "No markers here.", "ids": [] },
+    { "body": "Broken [[w_x]] and [[w_y|ok", "text": "Broken [[w_x]] and [[w_y|ok", "ids": [] },
+    { "body": "Nested [[w_a|[x]]] stays", "text": "Nested [[w_a|[x]]] stays", "ids": [] },
+    { "body": "Two pipes [[w_a|b|c]] stay", "text": "Two pipes [[w_a|b|c]] stay", "ids": [] }
+  ]
+}
