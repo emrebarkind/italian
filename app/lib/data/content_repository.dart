@@ -36,31 +36,31 @@ abstract class ContentRepository {
 const String _approved = 'status == "approved"';
 
 const String _wordProjection = '''{
-  "id": wordId, italian, article, english, partOfSpeech, ipa, exampleIt, exampleEn,
+  "id": wordId, explanationLang, italian, article, english, partOfSpeech, ipa, exampleIt, exampleEn,
   "audioUrl": audio.asset->url, "imageUrl": image.asset->url
 }''';
 
 const String _storyProjection = '''{
-  "id": _id, title, category, "coverUrl": cover.asset->url, body, translationEn,
+  "id": _id, explanationLang, title, category, "coverUrl": cover.asset->url, body, translationEn,
   "audioUrl": audio.asset->url, alignment
 }''';
 
 const String _gameProjection = '''{
   _type,
   _type == "wordMatchGame" => {
-    "items": items[]{ "wordId": word->wordId, "imageUrl": image.asset->url },
+    "items": items[word->$_approved]{ "wordId": word->wordId, "imageUrl": image.asset->url },
     listenRound
   },
   _type == "paintingWordGame" => {
     "imageUrl": image.asset->url, artworkTitle, artist, year,
-    "hotspots": hotspots[]{ box, "correctWordId": correctWord->wordId,
+    "hotspots": hotspots[correctWord->$_approved]{ box, "correctWordId": correctWord->wordId,
       "optionWordIds": optionWords[]->[$_approved].wordId },
     storyAfter
   }
 }''';
 
 const String _chatProjection = '''{
-  "id": _id, giuliaRole, userTask,
+  "id": _id, explanationLang, giuliaRole, userTask,
   "targetWordIds": targetWords[]->[$_approved].wordId,
   targetPhrases,
   "cultureNoteIds": cultureNotes[]->[$_approved]._id
@@ -75,6 +75,7 @@ String approvedDayQuery(String regionId, int number) => '''
   "id": _id,
   "regionId": region->slug.current,
   number,
+  explanationLang,
   theme,
   "words": words[]->[$_approved]$_wordProjection,
   "story": select(story->$_approved => story->$_storyProjection),
@@ -104,51 +105,62 @@ class SanityContentRepository implements ContentRepository {
   static const String apiVersion = 'v2025-02-19';
 
   @override
-  Future<List<Region>> regions() async {
-    final result = await _query('regions', regionsQuery);
-    if (result is! List) {
-      throw const ContentUnavailable('No regions available.');
-    }
-    return result
-        .cast<Map<String, dynamic>>()
-        .map(Region.fromJson)
-        .toList(growable: false);
-  }
+  Future<List<Region>> regions() => _query('regions', regionsQuery, (result) {
+        if (result is! List) {
+          throw const ContentUnavailable('No regions available.');
+        }
+        return result
+            .cast<Map<String, dynamic>>()
+            .map(Region.fromJson)
+            .toList(growable: false);
+      });
 
   @override
-  Future<Day> day(String regionId, int number) async {
-    final result =
-        await _query('day:$regionId:$number', approvedDayQuery(regionId, number));
-    if (result is! Map<String, dynamic>) {
-      throw ContentUnavailable('No approved day $number for $regionId.');
-    }
-    return Day.fromJson(result);
-  }
+  Future<Day> day(String regionId, int number) => _query(
+        'day:$regionId:$number',
+        approvedDayQuery(regionId, number),
+        (result) {
+          if (result == null) {
+            // A valid answer: nothing approved. Never fall back to stale cache.
+            throw ContentUnavailable('No approved day $number for $regionId.');
+          }
+          return Day.fromJson(result as Map<String, dynamic>);
+        },
+      );
 
-  Future<Object?> _query(String key, String groq) async {
+  /// Fetches, parses, and only then caches. A network error, non-200 or an
+  /// unparseable body falls back to the cache; [ContentUnavailable] thrown by
+  /// [parse] (an authoritative "nothing here") is not masked by the cache.
+  Future<T> _query<T>(
+      String key, String groq, T Function(Object? result) parse) async {
     final uri = Uri.https(
       '$projectId.apicdn.sanity.io',
       '/$apiVersion/data/query/$dataset',
       {'query': groq},
     );
-    String? body;
     try {
       final res = await _client.get(uri);
       if (res.statusCode == 200) {
-        body = utf8.decode(res.bodyBytes);
+        final body = utf8.decode(res.bodyBytes);
+        final value = parse((jsonDecode(body) as Map<String, dynamic>)['result']);
         await _cache.write(key, body);
+        return value;
       }
-    } on Exception {
-      // fall through to the cache
+    } on ContentUnavailable {
+      rethrow;
+    } on Object {
+      // network failure or malformed response: fall through to the cache
     }
-    body ??= await _cache.read(key);
-    if (body == null) {
-      throw ContentUnavailable('Offline and nothing cached for "$key".');
+    final cached = await _cache.read(key);
+    if (cached != null) {
+      try {
+        return parse((jsonDecode(cached) as Map<String, dynamic>)['result']);
+      } on ContentUnavailable {
+        rethrow;
+      } on Object {
+        // corrupt cache entry
+      }
     }
-    try {
-      return (jsonDecode(body) as Map<String, dynamic>)['result'];
-    } on FormatException {
-      throw ContentUnavailable('Malformed content response for "$key".');
-    }
+    throw ContentUnavailable('Offline and nothing usable cached for "$key".');
   }
 }

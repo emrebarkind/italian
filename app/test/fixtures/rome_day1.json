@@ -15,7 +15,8 @@
         "exampleIt": "Ciao, come stai?",
         "exampleEn": "Hi, how are you?",
         "audioUrl": "https://cdn.sanity.io/files/test/production/w_ciao.mp3",
-        "imageUrl": "https://cdn.sanity.io/images/test/production/w_ciao.png"
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_ciao.png",
+        "explanationLang": "en"
       },
       {
         "id": "w_buongiorno",
@@ -23,11 +24,12 @@
         "article": null,
         "english": "good morning / good day",
         "partOfSpeech": "interjection",
-        "ipa": "/bwɔn ˈdʒor.no/",
+        "ipa": "/bwɔnˈdʒor.no/",
         "exampleIt": "Buongiorno, signora Rossi!",
         "exampleEn": "Good morning, Mrs Rossi!",
         "audioUrl": "https://cdn.sanity.io/files/test/production/w_buongiorno.mp3",
-        "imageUrl": "https://cdn.sanity.io/images/test/production/w_buongiorno.png"
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_buongiorno.png",
+        "explanationLang": "en"
       },
       {
         "id": "w_grazie",
@@ -39,7 +41,8 @@
         "exampleIt": "Grazie mille per l'aiuto.",
         "exampleEn": "Thanks a lot for the help.",
         "audioUrl": "https://cdn.sanity.io/files/test/production/w_grazie.mp3",
-        "imageUrl": "https://cdn.sanity.io/images/test/production/w_grazie.png"
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_grazie.png",
+        "explanationLang": "en"
       },
       {
         "id": "w_per_favore",
@@ -51,7 +54,8 @@
         "exampleIt": "Un caffè, per favore.",
         "exampleEn": "A coffee, please.",
         "audioUrl": "https://cdn.sanity.io/files/test/production/w_per_favore.mp3",
-        "imageUrl": "https://cdn.sanity.io/images/test/production/w_per_favore.png"
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_per_favore.png",
+        "explanationLang": "en"
       },
       {
         "id": "w_mi_chiamo",
@@ -63,7 +67,8 @@
         "exampleIt": "Mi chiamo Sam e sono americano.",
         "exampleEn": "My name is Sam and I am American.",
         "audioUrl": "https://cdn.sanity.io/files/test/production/w_mi_chiamo.mp3",
-        "imageUrl": "https://cdn.sanity.io/images/test/production/w_mi_chiamo.png"
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_mi_chiamo.png",
+        "explanationLang": "en"
       },
       {
         "id": "w_piacere",
@@ -75,7 +80,8 @@
         "exampleIt": "Piacere, sono Giulia.",
         "exampleEn": "Pleased to meet you, I'm Giulia.",
         "audioUrl": "https://cdn.sanity.io/files/test/production/w_piacere.mp3",
-        "imageUrl": "https://cdn.sanity.io/images/test/production/w_piacere.png"
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_piacere.png",
+        "explanationLang": "en"
       }
     ],
     "story": {
@@ -95,7 +101,8 @@
           "charStart": 84,
           "startSec": 4.2
         }
-      ]
+      ],
+      "explanationLang": "en"
     },
     "game": {
       "_type": "wordMatchGame",
@@ -129,7 +136,7 @@
     },
     "chat": {
       "id": "chat_rome_1",
-      "giuliaRole": "Giulia, a friendly neighbour who meets you on the stairs of your apartment building in Rome",
+      "giuliaRole": "Giulia, a friendly neighbour who meets you at the corner of your street in Rome",
       "userTask": "Greet Giulia, introduce yourself by name, and thank her for welcoming you.",
       "targetWordIds": [
         "w_buongiorno",
@@ -145,7 +152,9 @@
       ],
       "cultureNoteIds": [
         "culture_greetings"
-      ]
-    }
+      ],
+      "explanationLang": "en"
+    },
+    "explanationLang": "en"
   }
 }

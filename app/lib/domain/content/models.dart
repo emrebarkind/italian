@@ -61,6 +61,7 @@ class Word {
     this.article,
     this.audioUrl,
     this.imageUrl,
+    this.explanationLang = 'en',
   });
 
   factory Word.fromJson(Map<String, dynamic> json) => Word(
@@ -74,6 +75,7 @@ class Word {
         exampleEn: json['exampleEn'] as String,
         audioUrl: json['audioUrl'] as String?,
         imageUrl: json['imageUrl'] as String?,
+        explanationLang: json['explanationLang'] as String? ?? 'en',
       );
 
   final String id;
@@ -86,6 +88,7 @@ class Word {
   final String exampleEn;
   final String? audioUrl;
   final String? imageUrl;
+  final String explanationLang;
 }
 
 typedef AlignmentPoint = ({int charStart, double startSec});
@@ -101,6 +104,7 @@ class Story {
     this.translationEn,
     this.audioUrl,
     this.alignment,
+    this.explanationLang = 'en',
   });
 
   factory Story.fromJson(Map<String, dynamic> json) => Story(
@@ -110,6 +114,7 @@ class Story {
         coverUrl: json['coverUrl'] as String?,
         body: json['body'] as String,
         translationEn: json['translationEn'] as String?,
+        explanationLang: json['explanationLang'] as String? ?? 'en',
         audioUrl: json['audioUrl'] as String?,
         alignment: (json['alignment'] as List?)
             ?.cast<Map<String, dynamic>>()
@@ -127,6 +132,7 @@ class Story {
   final String body;
   final String? translationEn;
   final String? audioUrl;
+  final String explanationLang;
 
   /// ElevenLabs character timestamps (start of each aligned chunk).
   final List<AlignmentPoint>? alignment;
@@ -160,7 +166,7 @@ final class WordMatchGame extends Game {
   const WordMatchGame({required this.items, required this.listenRound});
 
   factory WordMatchGame.fromJson(Map<String, dynamic> json) => WordMatchGame(
-        items: (json['items'] as List)
+        items: ((json['items'] as List?) ?? const [])
             .cast<Map<String, dynamic>>()
             .map<WordMatchItem>((i) => (
                   wordId: i['wordId'] as String,
@@ -191,13 +197,12 @@ final class PaintingWordGame extends Game {
         artworkTitle: json['artworkTitle'] as String,
         artist: json['artist'] as String,
         year: json['year'].toString(),
-        hotspots: (json['hotspots'] as List)
+        hotspots: ((json['hotspots'] as List?) ?? const [])
             .cast<Map<String, dynamic>>()
             .map<PaintingHotspot>((h) => (
                   box: HotspotBox.fromJson(h['box'] as Map<String, dynamic>),
                   correctWordId: h['correctWordId'] as String,
-                  optionWordIds:
-                      (h['optionWordIds'] as List).cast<String>().toList(),
+                  optionWordIds: _strings(h['optionWordIds']),
                 ))
             .toList(growable: false),
         storyAfter: json['storyAfter'] as String?,
@@ -222,6 +227,7 @@ class ChatScenario {
     required this.targetWordIds,
     required this.targetPhrases,
     required this.cultureNoteIds,
+    this.explanationLang = 'en',
   });
 
   factory ChatScenario.fromJson(Map<String, dynamic> json) => ChatScenario(
@@ -231,6 +237,7 @@ class ChatScenario {
         targetWordIds: _strings(json['targetWordIds']),
         targetPhrases: _strings(json['targetPhrases']),
         cultureNoteIds: _strings(json['cultureNoteIds']),
+        explanationLang: json['explanationLang'] as String? ?? 'en',
       );
 
   final String id;
@@ -239,6 +246,7 @@ class ChatScenario {
   final List<String> targetWordIds;
   final List<String> targetPhrases;
   final List<String> cultureNoteIds;
+  final String explanationLang;
 }
 
 List<String> _strings(Object? v) =>
@@ -257,6 +265,7 @@ class Day {
     this.story,
     this.game,
     this.chat,
+    this.explanationLang = 'en',
   });
 
   factory Day.fromJson(Map<String, dynamic> json) => Day(
@@ -264,6 +273,7 @@ class Day {
         regionId: json['regionId'] as String,
         number: (json['number'] as num).toInt(),
         theme: json['theme'] as String,
+        explanationLang: json['explanationLang'] as String? ?? 'en',
         words: ((json['words'] as List?) ?? const [])
             .cast<Map<String, dynamic>>()
             .map(Word.fromJson)
@@ -287,4 +297,5 @@ class Day {
   final Story? story;
   final Game? game;
   final ChatScenario? chat;
+  final String explanationLang;
 }

@@ -26,9 +26,26 @@ void main() {
     expect(q, contains('status == "approved"'));
     expect(q, contains('"rome"'));
     expect(q, contains('number == 1'));
-    // every dereferenced child is filtered too
-    expect(RegExp('status == "approved"').allMatches(q).length,
-        greaterThanOrEqualTo(6));
+  });
+
+  test('query approval-filters every child', () {
+    final q = approvedDayQuery('rome', 1);
+    const a = 'status == "approved"';
+    for (final fragment in [
+      '_type == "day" && $a', // the day itself
+      'words[]->[$a]', // words
+      'story->$a', // story
+      'game->$a', // game
+      'chatScenario->$a', // chat
+      'items[word->$a]', // game item words
+      'hotspots[correctWord->$a]', // hotspot correct word
+      'optionWords[]->[$a]', // hotspot options
+      'targetWords[]->[$a]', // chat targets
+      'cultureNotes[]->[$a]', // culture notes
+    ]) {
+      expect(q, contains(fragment));
+    }
+    expect(q, contains('explanationLang'));
   });
 
   test('query escapes the region id', () {
@@ -50,6 +67,47 @@ void main() {
     }
     expect(day.game, isA<WordMatchGame>());
     expect(day.chat!.targetWordIds, isNotEmpty);
+  });
+
+  test('absent optional arrays parse as empty', () {
+    final w = Game.fromJson({'_type': 'wordMatchGame'}) as WordMatchGame;
+    expect(w.items, isEmpty);
+    final p = Game.fromJson({
+      '_type': 'paintingWordGame',
+      'imageUrl': 'u',
+      'artworkTitle': 'T',
+      'artist': 'A',
+      'year': 1600,
+    }) as PaintingWordGame;
+    expect(p.hotspots, isEmpty);
+    final h = Game.fromJson({
+      '_type': 'paintingWordGame',
+      'imageUrl': 'u',
+      'artworkTitle': 'T',
+      'artist': 'A',
+      'year': '1600',
+      'hotspots': [
+        {
+          'box': {'x': 0, 'y': 0, 'w': 1, 'h': 1},
+          'correctWordId': 'w_a',
+        }
+      ],
+    }) as PaintingWordGame;
+    expect(h.hotspots.single.optionWordIds, isEmpty);
+  });
+
+  test('explanationLang is parsed and defaults to en', () {
+    final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
+    final json = raw['result'] as Map<String, dynamic>;
+    final day = Day.fromJson(json);
+    expect(day.explanationLang, 'en');
+    expect(day.story!.explanationLang, 'en');
+    expect(day.words.first.explanationLang, 'en');
+    expect(day.chat!.explanationLang, 'en');
+    final fr = Day.fromJson({...json, 'explanationLang': 'fr'});
+    expect(fr.explanationLang, 'fr');
+    final bare = Day.fromJson({...json}..remove('explanationLang'));
+    expect(bare.explanationLang, 'en');
   });
 
   test('painting game and alignment parse', () {
@@ -117,6 +175,41 @@ void main() {
       await cache.write('day:rome:1', _fixture());
       final r = repo(MockClient((_) async => http.Response('no', 503)), cache);
       expect((await r.day('rome', 1)).number, 1);
+    });
+
+    test('malformed 200 falls back to cache and does not overwrite it',
+        () async {
+      final cache = InMemoryContentCache();
+      final good = _fixture();
+      await cache.write('day:rome:1', good);
+      for (final bad in [
+        'not json',
+        '{"result": {"id": "x"}}',
+        '{"result": [1]}',
+      ]) {
+        final r = repo(MockClient((_) async => http.Response(bad, 200)), cache);
+        expect((await r.day('rome', 1)).theme, 'Ciao, Roma!');
+        expect(await cache.read('day:rome:1'), good);
+      }
+    });
+
+    test('malformed 200 with empty cache throws ContentUnavailable', () async {
+      final cache = InMemoryContentCache();
+      final r = repo(
+          MockClient((_) async => http.Response('{"result":{"id":"x"}}', 200)),
+          cache);
+      await expectLater(r.day('rome', 1), throwsA(isA<ContentUnavailable>()));
+      expect(await cache.read('day:rome:1'), isNull);
+    });
+
+    test('no approved day is authoritative even if a stale cache exists',
+        () async {
+      final cache = InMemoryContentCache();
+      await cache.write('day:rome:1', _fixture());
+      final r = repo(
+          MockClient((_) async => http.Response('{"result":null}', 200)),
+          cache);
+      expect(r.day('rome', 1), throwsA(isA<ContentUnavailable>()));
     });
 
     test('throws ContentUnavailable with no network and no cache', () async {
