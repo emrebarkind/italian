@@ -70,6 +70,13 @@ class MeScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 20),
+          OutlinedButton.icon(
+            key: const ValueKey('me-free-chat'),
+            onPressed: () => context.push('/chat'),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: const Text('Chat with Giulia'),
+          ),
           const SizedBox(height: 24),
           Text('Rome', style: text.titleLarge),
           const SizedBox(height: 4),

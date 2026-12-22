@@ -1,6 +1,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
@@ -84,5 +85,34 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('rome-stamp')), findsOneWidget);
     expect(find.text('7/7'), findsOneWidget);
+  });
+
+  testWidgets('Chat with Giulia opens free chat', (t) async {
+    await t.binding.setSurfaceSize(const Size(430, 1800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final db = FakeFirebaseFirestore();
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const MeScreen()),
+        GoRoute(path: '/chat', builder: (_, _) => const Text('at /chat')),
+      ],
+    );
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(
+            UserRepository(firestore: db, uid: 'u1'),
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: buildTheme(RegionPalette.rome),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('me-free-chat')));
+    await t.pumpAndSettle();
+    expect(find.text('at /chat'), findsOneWidget);
   });
 }

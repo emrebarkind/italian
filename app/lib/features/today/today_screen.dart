@@ -296,6 +296,13 @@ class _Finished extends StatelessWidget {
           child: const Text('Review your cards'),
         ),
         const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('free-chat-entry'),
+          onPressed: () => context.push('/chat'),
+          icon: const Icon(Icons.chat_bubble_outline),
+          label: const Text('Chat with Giulia'),
+        ),
+        const SizedBox(height: 8),
         OutlinedButton(
           onPressed: () => context.go('/journey'),
           child: const Text('Back to the map'),

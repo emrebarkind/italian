@@ -34,6 +34,10 @@ class FakeChatApi implements ChatApi {
 
   bool limitReached;
   String? limitMessage;
+
+  /// While true, createSession fails like `unavailable` (e.g. no
+  /// conversation id from ElevenLabs).
+  bool failCreate = false;
   bool failTranslate = false;
   final translated = <String>[];
   final created = <({String mode, String? dayId, String? focusWordId})>[];
@@ -53,6 +57,7 @@ class FakeChatApi implements ChatApi {
     String? focusWordId,
   }) async {
     if (limitReached) throw ChatLimitReached(limitMessage);
+    if (failCreate) throw Exception('unavailable');
     created.add((mode: mode.name, dayId: dayId, focusWordId: focusWordId));
     _n++;
     return ChatSessionInfo(

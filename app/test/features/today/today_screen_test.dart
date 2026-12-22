@@ -57,6 +57,7 @@ void main() {
         ),
         GoRoute(path: '/review', builder: (_, _) => const Text('at /review')),
         GoRoute(path: '/journey', builder: (_, _) => const Text('at /journey')),
+        GoRoute(path: '/chat', builder: (_, _) => const Text('at /chat')),
       ],
     );
     await t.pumpWidget(
@@ -241,6 +242,24 @@ void main() {
     }
     await t.pumpAndSettle();
     expect(find.text('Day 2'), findsOneWidget);
+  });
+
+  testWidgets('come back tomorrow offers free chat with Giulia', (t) async {
+    await saveProfile();
+    await repo.completeDay('rome-1', DateTime(2026, 12, 22, 8));
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('free-chat-entry')));
+    await t.pumpAndSettle();
+    expect(location(), '/chat');
+  });
+
+  testWidgets('all days done also offers free chat with Giulia', (t) async {
+    await saveProfile();
+    for (var n = 1; n <= 7; n++) {
+      await repo.completeDay('rome-$n', DateTime(2026, 12, n));
+    }
+    await pump(t);
+    expect(find.text('Chat with Giulia'), findsOneWidget);
   });
 
   testWidgets('all seven days done: Tuscany is coming soon', (t) async {

@@ -298,7 +298,6 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     if (_ended) return;
     _ended = true;
     _moodTimer?.cancel();
-    final dayId = widget.dayId;
     final since = _liveSince;
     final seconds = since == null
         ? 0
@@ -306,24 +305,42 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     ref
         .read(analyticsProvider)
         .chatEnd(widget.mode.name, seconds < 0 ? 0 : seconds);
-    if (markDone && widget.mode == ChatMode.daily && dayId != null) {
+    if (markDone) {
       // Ending the conversation completes the step; the summary may follow.
-      unawaited(
-        ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.chat),
-      );
-      final alreadyDone =
-          ref
-              .read(daysProgressProvider)
-              .value?[dayId]
-              ?.doneSteps
-              .contains(FlowStep.chat) ??
-          false;
-      if (!alreadyDone) {
-        ref.read(flowTrackerProvider).stepCompleted(dayId, FlowStep.chat);
-      }
+      _markChatStepDone();
     }
     context.pushReplacement('/chat/summary/$sessionId');
   }
+
+  /// Daily mode only: completes the day's chat step (idempotent).
+  void _markChatStepDone() {
+    final dayId = widget.dayId;
+    if (widget.mode != ChatMode.daily || dayId == null) return;
+    unawaited(
+      ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.chat),
+    );
+    final alreadyDone =
+        ref
+            .read(daysProgressProvider)
+            .value?[dayId]
+            ?.doneSteps
+            .contains(FlowStep.chat) ??
+        false;
+    if (!alreadyDone) {
+      ref.read(flowTrackerProvider).stepCompleted(dayId, FlowStep.chat);
+    }
+  }
+
+  /// When Giulia cannot be reached (or the replay cap is hit) the learner can
+  /// still complete the day: mark the chat step done and go back to Today.
+  void _finishStepWithoutChat() {
+    if (_ended) return;
+    _ended = true;
+    _markChatStepDone();
+    context.go('/today');
+  }
+
+  bool get _daily => widget.mode == ChatMode.daily && widget.dayId != null;
 
   Future<void> _end() async {
     final t = _transport;
@@ -464,21 +481,49 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               _limitMessage ??
               "You've used today's free chat minutes. Come back tomorrow, "
                   "or keep going with today's lesson.",
-          action: 'Back',
-          onAction: () =>
-              context.canPop() ? context.pop() : context.go('/today'),
+          actions: [
+            if (_daily)
+              _finishStepAction
+            else
+              (
+                key: const ValueKey('chat-back'),
+                label: 'Back',
+                onPressed: () =>
+                    context.canPop() ? context.pop() : context.go('/today'),
+              ),
+          ],
         );
       case _Phase.error:
         return _Notice(
-          text: 'We could not reach Giulia right now.',
-          action: 'Try again',
-          onAction: () => _begin(preferVoice: true),
+          key: const ValueKey('chat-error'),
+          text:
+              "Giulia can't take calls right now \u2014 please try again "
+              'later or continue by typing.',
+          actions: [
+            (
+              key: const ValueKey('chat-retry'),
+              label: 'Try again',
+              onPressed: () => _begin(preferVoice: true),
+            ),
+            (
+              key: const ValueKey('chat-type'),
+              label: 'Continue by typing',
+              onPressed: () => _begin(preferVoice: false),
+            ),
+            if (_daily) _finishStepAction,
+          ],
         );
       case _Phase.starting:
       case _Phase.live:
         return _live(context);
     }
   }
+
+  _NoticeAction get _finishStepAction => (
+    key: const ValueKey('chat-finish-step'),
+    label: 'Finish this step',
+    onPressed: _finishStepWithoutChat,
+  );
 
   Widget _live(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -712,17 +757,15 @@ class _Banner extends StatelessWidget {
   );
 }
 
+typedef _NoticeAction = ({Key key, String label, VoidCallback onPressed});
+
 class _Notice extends StatelessWidget {
-  const _Notice({
-    super.key,
-    required this.text,
-    required this.action,
-    required this.onAction,
-  });
+  const _Notice({super.key, required this.text, required this.actions});
 
   final String text;
-  final String action;
-  final VoidCallback onAction;
+
+  /// The first is the primary (filled) button.
+  final List<_NoticeAction> actions;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -735,7 +778,21 @@ class _Notice extends StatelessWidget {
           const SizedBox(height: 16),
           Text(text, textAlign: TextAlign.center),
           const SizedBox(height: 16),
-          FilledButton(onPressed: onAction, child: Text(action)),
+          for (final (i, a) in actions.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            if (i == 0)
+              FilledButton(
+                key: a.key,
+                onPressed: a.onPressed,
+                child: Text(a.label),
+              )
+            else
+              OutlinedButton(
+                key: a.key,
+                onPressed: a.onPressed,
+                child: Text(a.label),
+              ),
+          ],
         ],
       ),
     ),

@@ -241,6 +241,71 @@ void main() {
     );
   });
 
+  Future<Set<String>> doneSteps() async {
+    final d = (await db.doc('users/u1/days/rome-1').get()).data() ?? {};
+    return {...(d['doneSteps'] as List? ?? const []).cast<String>()};
+  }
+
+  testWidgets('daily limit offers "Finish this step", which marks it done', (
+    t,
+  ) async {
+    api.limitReached = true;
+    await pump(t);
+    expect(find.byKey(const ValueKey('chat-limit')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('chat-finish-step')));
+    await t.pumpAndSettle();
+    expect(await doneSteps(), contains('chat'));
+    expect(find.text('at /today'), findsOneWidget);
+  });
+
+  testWidgets('free chat limit offers no "Finish this step"', (t) async {
+    api.limitReached = true;
+    await pump(t, location: '/chat');
+    expect(find.byKey(const ValueKey('chat-limit')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-finish-step')), findsNothing);
+  });
+
+  testWidgets('Giulia unavailable: clear message, Try again and Finish step', (
+    t,
+  ) async {
+    api.failCreate = true;
+    await pump(t);
+    expect(
+      find.text(
+        "Giulia can't take calls right now \u2014 please try again later or "
+        'continue by typing.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('chat-retry')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-finish-step')), findsOneWidget);
+
+    // Try again works once the server recovers.
+    api.failCreate = false;
+    await t.tap(find.byKey(const ValueKey('chat-retry')));
+    await t.pumpAndSettle();
+    expect(transport.started, hasLength(1));
+    expect(find.byKey(const ValueKey('chat-end')), findsOneWidget);
+  });
+
+  testWidgets('Giulia unavailable: Finish this step completes the chat step', (
+    t,
+  ) async {
+    api.failCreate = true;
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('chat-finish-step')));
+    await t.pumpAndSettle();
+    expect(await doneSteps(), contains('chat'));
+    expect(analytics.named('flow_step_complete'), isNotEmpty);
+  });
+
+  testWidgets('free chat unavailable offers Try again but no step', (t) async {
+    api.failCreate = true;
+    await pump(t, location: '/chat');
+    expect(find.byKey(const ValueKey('chat-retry')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-finish-step')), findsNothing);
+  });
+
   testWidgets('a dropped call with no learner speech does not mark the step', (
     t,
   ) async {
