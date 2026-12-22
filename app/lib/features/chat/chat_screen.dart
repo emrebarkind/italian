@@ -311,7 +311,16 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       unawaited(
         ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.chat),
       );
-      ref.read(flowTrackerProvider).stepCompleted(dayId, FlowStep.chat);
+      final alreadyDone =
+          ref
+              .read(daysProgressProvider)
+              .value?[dayId]
+              ?.doneSteps
+              .contains(FlowStep.chat) ??
+          false;
+      if (!alreadyDone) {
+        ref.read(flowTrackerProvider).stepCompleted(dayId, FlowStep.chat);
+      }
     }
     context.pushReplacement('/chat/summary/$sessionId');
   }

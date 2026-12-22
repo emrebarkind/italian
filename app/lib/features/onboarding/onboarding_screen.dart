@@ -43,6 +43,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    ref.read(analyticsProvider).onboardingStep(_Step.name.name);
+  }
+
+  @override
   void dispose() {
     _scroll.dispose();
     _nameCtrl.dispose();

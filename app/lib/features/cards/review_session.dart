@@ -124,6 +124,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     final repo = ref.read(userRepositoryProvider);
     final now = ref.read(nowProvider)();
     final dayId = widget.dayId;
+    final tracker = ref.read(flowTrackerProvider);
     final days = await repo.watchDays().first;
     final profile = await repo.watchProfile().first;
     var record = false;
@@ -134,7 +135,6 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       if (!already) {
         unawaited(repo.markStepDone(dayId, FlowStep.review));
         unawaited(repo.completeDay(dayId, now));
-        final tracker = ref.read(flowTrackerProvider);
         tracker.stepCompleted(dayId, FlowStep.review);
         tracker.dayCompleted(dayId);
       }

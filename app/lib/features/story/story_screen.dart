@@ -211,12 +211,21 @@ class _StoryViewState extends ConsumerState<_StoryView> {
   }
 
   void _done() {
+    final alreadyDone =
+        ref
+            .read(daysProgressProvider)
+            .value?[widget.dayId]
+            ?.doneSteps
+            .contains(FlowStep.story) ??
+        false;
+    if (!alreadyDone) {
+      ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.story);
+    }
     unawaited(
       ref
           .read(userRepositoryProvider)
           .markStepDone(widget.dayId, FlowStep.story),
     );
-    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.story);
     context.go('/today');
   }
 

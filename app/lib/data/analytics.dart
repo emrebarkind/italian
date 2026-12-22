@@ -57,6 +57,8 @@ class FlowTracker {
   final DateTime Function() now;
   final _stepStarts = <String, DateTime>{};
   final _dayStarts = <String, DateTime>{};
+  final _completed = <String>{};
+  final _completedDays = <String>{};
 
   String _key(String dayId, FlowStep step) => '$dayId/${step.name}';
 
@@ -71,17 +73,20 @@ class FlowTracker {
     final at = now();
     _dayStarts.putIfAbsent(dayId, () => at);
     final key = _key(dayId, step);
-    if (_stepStarts.containsKey(key)) return;
+    if (_stepStarts.containsKey(key) || _completed.contains(key)) return;
     _stepStarts[key] = at;
     analytics.flowStepStart(dayId, step);
   }
 
   void stepCompleted(String dayId, FlowStep step) {
-    final start = _stepStarts.remove(_key(dayId, step));
+    final key = _key(dayId, step);
+    if (!_completed.add(key)) return; // once per (day, step)
+    final start = _stepStarts.remove(key);
     analytics.flowStepComplete(dayId, step, _since(start));
   }
 
   void dayCompleted(String dayId) {
+    if (!_completedDays.add(dayId)) return;
     analytics.dayComplete(dayId, _since(_dayStarts.remove(dayId)));
   }
 }

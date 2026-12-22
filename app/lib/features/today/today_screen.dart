@@ -126,7 +126,10 @@ class _DayView extends ConsumerWidget {
       if (!mine.started && mine.doneSteps.isEmpty) {
         unawaited(ref.read(userRepositoryProvider).startDay(id));
       }
-      ref.read(flowTrackerProvider).stepStarted(id, step);
+      // Revisiting a finished step is not a new attempt.
+      if (!mine.doneSteps.contains(step)) {
+        ref.read(flowTrackerProvider).stepStarted(id, step);
+      }
       context.push(switch (step) {
         FlowStep.game => '/day/$id/game',
         FlowStep.story => '/day/$id/story',

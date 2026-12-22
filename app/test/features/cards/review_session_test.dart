@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -342,4 +344,39 @@ void main() {
     expect(done.single['day'], 'rome-1');
     expect(done.single['total_seconds'], isA<int>());
   });
+
+  testWidgets('leaving mid-finish still records the streak and day', (t) async {
+    await saveProfile();
+    await addCard('w_ciao');
+    final slow = _SlowProfileRepo(db);
+    repo = slow;
+    await pump(t, dayId: 'rome-1');
+    await t.tap(find.byKey(const ValueKey('card-front')));
+    await settle(t);
+    slow.armed = true;
+    await t.tap(find.byKey(const ValueKey('grade-good')));
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 10)); // reach the profile wait
+    }
+    await t.pumpWidget(const SizedBox()); // user leaves: screen disposed
+    slow.gate.complete();
+    await settle(t);
+    final s = (await profileData())['streak'] as Map<String, dynamic>;
+    expect(s['current'], 1);
+    expect(analytics.named('day_complete'), hasLength(1));
+  });
+}
+
+class _SlowProfileRepo extends UserRepository {
+  _SlowProfileRepo(FakeFirebaseFirestore db) : super(firestore: db, uid: 'u1');
+
+  final gate = Completer<void>();
+
+  /// Until armed, the profile is served immediately.
+  bool armed = false;
+
+  @override
+  Stream<UserProfile?> watchProfile() => armed
+      ? Stream.fromFuture(gate.future).asyncExpand((_) => super.watchProfile())
+      : super.watchProfile();
 }

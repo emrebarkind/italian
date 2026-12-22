@@ -47,6 +47,8 @@ export interface SuccessMetrics {
   completionRate: number | null
   flowSamples: number
   excludedOutliers: number
+  /** Completed days skipped because the learner's timezone is not an IANA zone. */
+  excludedUnknownTimezone: number
   medianFlowMinutes: number | null
   targetMinutes: number
   meetsFlowTarget: boolean | null
@@ -91,16 +93,22 @@ export function computeCostByDay(records: CostRecord[], from: string, to: string
 
 const LOCAL_RE = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d+))?/
 
-function validZone(tz: string | undefined): string {
-  if (!tz) return 'UTC'
+/**
+ * True for a real IANA zone. Abbreviations such as "CET" (the onboarding
+ * fallback) are not reliable offsets, so they do not count.
+ */
+export function isIanaZone(tz: string | undefined): tz is string {
+  if (!tz) return false
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: tz })
-    // Abbreviations such as "CET" are rejected by some runtimes and are not
-    // reliable offsets anyway; only accept region/city names (or UTC).
-    return tz === 'UTC' || tz.includes('/') ? tz : 'UTC'
+    return tz === 'UTC' || tz.includes('/')
   } catch {
-    return 'UTC'
+    return false
   }
+}
+
+function validZone(tz: string | undefined): string {
+  return isIanaZone(tz) ? tz : 'UTC'
 }
 
 /** Offset (ms) of [tz] from UTC at instant [ms]. */
@@ -156,9 +164,15 @@ export function computeSuccess(users: UserProgress[], from: string, to: string):
 
   const minutes: number[] = []
   let excluded = 0
+  let unknownTz = 0
   for (const u of users) {
     for (const d of Object.values(u.days)) {
       if (d.startedAtMs === undefined || !d.completedAtLocal) continue
+      if (!isIanaZone(u.timezone)) {
+        // The local completion time cannot be placed on the timeline.
+        unknownTz++
+        continue
+      }
       const sd = localDate(d.startedAtMs, u.timezone)
       if (sd < from || sd > to) continue
       const span = localToInstantMs(d.completedAtLocal, u.timezone) - d.startedAtMs
@@ -176,6 +190,7 @@ export function computeSuccess(users: UserProgress[], from: string, to: string):
     completionRate: cohort.length ? completed3.length / cohort.length : null,
     flowSamples: minutes.length,
     excludedOutliers: excluded,
+    excludedUnknownTimezone: unknownTz,
     medianFlowMinutes: med,
     targetMinutes: FLOW_TARGET_MINUTES,
     meetsFlowTarget: med === null ? null : med <= FLOW_TARGET_MINUTES,

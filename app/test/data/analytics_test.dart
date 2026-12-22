@@ -38,6 +38,24 @@ void main() {
     expect(a.named('day_complete').single['total_seconds'], 600);
   });
 
+  test(
+    'step and day completion are emitted once; no restart after completion',
+    () {
+      final a = RecordingAnalytics();
+      final t = FlowTracker(analytics: a, now: DateTime.now);
+      t.stepStarted('rome-1', FlowStep.story);
+      t.stepStarted('rome-1', FlowStep.story);
+      t.stepCompleted('rome-1', FlowStep.story);
+      t.stepCompleted('rome-1', FlowStep.story);
+      t.stepStarted('rome-1', FlowStep.story);
+      t.dayCompleted('rome-1');
+      t.dayCompleted('rome-1');
+      expect(a.named('flow_step_start'), hasLength(1));
+      expect(a.named('flow_step_complete'), hasLength(1));
+      expect(a.named('day_complete'), hasLength(1));
+    },
+  );
+
   test('a failing analytics backend never throws', () async {
     final t = FlowTracker(analytics: _Broken(), now: DateTime.now);
     t.stepStarted('rome-1', FlowStep.game);

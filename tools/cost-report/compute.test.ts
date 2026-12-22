@@ -73,7 +73,7 @@ const user = (
   uid: string,
   level: string,
   days: Record<string, { start?: string; done?: string }>,
-  timezone = 'UTC',
+  timezone: string | undefined = 'UTC',
 ): UserProgress => ({
   uid,
   measuredLevel: level,
@@ -87,6 +87,20 @@ const user = (
       },
     ]),
   ),
+})
+
+describe('unknown timezones', () => {
+  it('are left out of flow samples and counted, not read as UTC', () => {
+    const day = { 'rome-1': { start: '2027-01-02T08:00:00Z', done: '2027-01-02T09:15:00.000' } }
+    const r = computeSuccess(
+      [user('cet', 'a0', day, 'CET'), user('none', 'a0', day, ''), user('ok', 'a0', day, 'Europe/Rome')],
+      '2027-01-01',
+      '2027-01-07',
+    )
+    expect(r.excludedUnknownTimezone).toBe(2)
+    expect(r.flowSamples).toBe(1)
+    expect(r.medianFlowMinutes).toBe(15) // 09:15 Rome = 08:15Z
+  })
 })
 
 describe('computeSuccess', () => {

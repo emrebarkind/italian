@@ -247,4 +247,15 @@ void main() {
       {'day': 'rome-1', 'step': 'game'},
     ]);
   });
+
+  testWidgets('reopening a finished step logs no new flow_step_start', (
+    t,
+  ) async {
+    await saveProfile();
+    await repo.markStepDone('rome-1', FlowStep.game);
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('step-game')));
+    await t.pumpAndSettle();
+    expect(analytics.named('flow_step_start'), isEmpty);
+  });
 }

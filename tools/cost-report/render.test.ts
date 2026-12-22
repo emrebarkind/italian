@@ -40,4 +40,15 @@ describe('renderReport', () => {
     expect(html(mk(10))).toContain('class="big pass"')
     expect(html(mk(40))).toContain('class="big fail"')
   })
+
+  it('shows the count of days excluded for an unknown timezone', () => {
+    const success = {
+      ...computeSuccess([], '2027-01-01', '2027-01-02'),
+      medianFlowMinutes: 10,
+      meetsFlowTarget: true,
+      flowSamples: 3,
+      excludedUnknownTimezone: 2,
+    }
+    expect(html(success)).toContain('Excluded (unknown timezone): 2')
+  })
 })

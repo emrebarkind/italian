@@ -35,6 +35,9 @@ function successSection(s: SuccessMetrics): string {
           : ''
       }</p>`
   }
+  if (s.excludedUnknownTimezone) {
+    flow += `<p class="note">Excluded (unknown timezone): ${s.excludedUnknownTimezone} finished day(s) from learners whose phone timezone was not recorded properly.</p>`
+  }
   return `<section>
   <h2>Is the product working?</h2>
   <h3>Learners who finished Rome's first 3 days</h3>

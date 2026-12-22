@@ -33,11 +33,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     setState(() => _result = result);
     final repo = ref.read(userRepositoryProvider);
     final now = ref.read(nowProvider)();
+    final tracker = ref.read(flowTrackerProvider);
     for (final id in result.introducedWordIds) {
       await addCardIfAbsent(repo, id, now, CardSource.game);
     }
     unawaited(repo.markStepDone(widget.dayId, FlowStep.game));
-    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.game);
+    tracker.stepCompleted(widget.dayId, FlowStep.game);
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
@@ -13,16 +14,19 @@ import 'package:viaggio/features/story/story_screen.dart';
 import 'package:viaggio/features/story/word_sheet.dart';
 
 import '../../support/fakes.dart';
+import '../../support/recording_analytics.dart';
 
 void main() {
   late FakeFirebaseFirestore db;
   late UserRepository repo;
+  late RecordingAnalytics analytics;
   late GoRouter router;
   late FakeNarrationPlayer player;
 
   setUp(() {
     db = FakeFirebaseFirestore();
     repo = UserRepository(firestore: db, uid: 'u1');
+    analytics = RecordingAnalytics();
     player = FakeNarrationPlayer();
   });
 
@@ -49,6 +53,7 @@ void main() {
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
+          analyticsProvider.overrideWithValue(analytics),
           contentRepositoryProvider.overrideWithValue(
             FakeContentRepository(storyOverride: story),
           ),
@@ -171,6 +176,23 @@ void main() {
     final day = await db.doc('users/u1/days/rome-1').get();
     expect(day.data()!['doneSteps'], ['game', 'story']);
     expect(router.state.uri.path, '/today');
+  });
+
+  testWidgets('Done logs the story step once, not again on a revisit', (
+    t,
+  ) async {
+    await pump(t);
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    expect(analytics.named('flow_step_complete'), hasLength(1));
+
+    analytics.events.clear();
+    await pump(t); // story is now done: a revisit
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    expect(analytics.named('flow_step_complete'), isEmpty);
   });
 
   testWidgets('locked story shows the message instead of Done', (t) async {
