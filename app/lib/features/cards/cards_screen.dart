@@ -18,7 +18,7 @@ class CardsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cards = ref.watch(_cardsProvider);
-    final words = ref.watch(wordsByIdProvider).value ?? const {};
+    final words = ref.watch(wordsByIdProvider).value?.words ?? const {};
     final now = ref.watch(nowProvider)();
     final text = Theme.of(context).textTheme;
 

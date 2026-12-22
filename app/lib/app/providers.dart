@@ -95,30 +95,43 @@ final dayContentProvider = FutureProvider.family<Day, DayKey>(
       ref.watch(contentRepositoryProvider).day(key.regionId, key.number),
 );
 
-/// Every word of the available Rome days, keyed by word id. Cards store only
-/// the word id, so this resolves their faces. Days that fail to load (offline,
-/// unapproved) are skipped.
-final wordsByIdProvider = FutureProvider<Map<String, Word>>(
-  retry: (_, _) => null,
-  (ref) async {
-    final content = ref.watch(contentRepositoryProvider);
-    final words = <String, Word>{};
-    Object? failure;
-    for (var n = 1; n <= 7; n++) {
-      try {
-        final day = await content.day('rome', n);
-        for (final w in day.words) {
-          words[w.id] = w;
-        }
-      } catch (e) {
-        failure = e;
+/// Every word of the Rome days, keyed by word id, and whether that answer is
+/// [complete]: every day either loaded or was authoritatively reported as not
+/// approved. Only then does a missing word mean "no longer exists" rather
+/// than "could not load".
+class WordIndex {
+  const WordIndex(this.words, {required this.complete});
+
+  final Map<String, Word> words;
+  final bool complete;
+
+  Word? operator [](String id) => words[id];
+}
+
+/// Cards store only the word id, so this resolves their faces. Days that
+/// fail to load (offline) are skipped but make the index incomplete.
+final wordsByIdProvider = FutureProvider<WordIndex>(retry: (_, _) => null, (
+  ref,
+) async {
+  final content = ref.watch(contentRepositoryProvider);
+  final words = <String, Word>{};
+  Object? failure;
+  for (var n = 1; n <= 7; n++) {
+    try {
+      final day = await content.day('rome', n);
+      for (final w in day.words) {
+        words[w.id] = w;
       }
+    } on ContentNotApproved {
+      // Authoritative: this day has no approved content.
+    } catch (e) {
+      failure = e;
     }
-    // Nothing loaded: fail so the (empty) result is not cached as success.
-    if (words.isEmpty && failure != null) throw failure;
-    return words;
-  },
-);
+  }
+  // Nothing loaded: fail so the (empty) result is not cached as success.
+  if (words.isEmpty && failure != null) throw failure;
+  return WordIndex(words, complete: failure == null);
+});
 
 /// Daily reminder scheduling; tests override it with a fake.
 final reminderSchedulerProvider = Provider<ReminderScheduler>(

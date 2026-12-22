@@ -78,8 +78,12 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
           (card: byId[s.cardId]!, word: words[s.cardId]!),
     ];
     // A due card whose word did not load must not look like "nothing due":
-    // that would complete the day without a review.
-    if (items.length < due.length) throw StateError('words unavailable');
+    // that would complete the day without a review. But once every day
+    // answered, a missing word was removed from the course: skip its card so
+    // it can never block the day.
+    if (items.length < due.length && !words.complete) {
+      throw StateError('words unavailable');
+    }
     if (!mounted) return;
     if (items.isEmpty) {
       setState(() => _phase = _Phase.caughtUp);

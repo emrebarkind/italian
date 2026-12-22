@@ -156,10 +156,47 @@ void main() {
     },
   );
 
-  testWidgets('an unknown word id also blocks completion', (t) async {
+  testWidgets(
+    'an orphan card (word no longer exists) is skipped once every day loaded',
+    (t) async {
+      await saveProfile();
+      await addCard('w_missing');
+      await addCard('w_ciao');
+      await pump(t, dayId: 'rome-1');
+      expect(find.text("Can't load your cards."), findsNothing);
+      expect(find.text('1 / 1'), findsOneWidget);
+      await gradeGood(t);
+      expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
+      final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
+      expect(day['completedAtLocal'], isNotNull);
+    },
+  );
+
+  testWidgets('only an orphan card due: caught up, the day completes', (
+    t,
+  ) async {
     await saveProfile();
     await addCard('w_missing');
-    await pump(t, dayId: 'rome-1');
+    // Days 2..7 are not approved yet: an authoritative answer, not a failure.
+    await pump(
+      t,
+      dayId: 'rome-1',
+      content: FakeContentRepository(notApprovedDays: {2, 3, 4, 5, 6, 7}),
+    );
+    expect(find.text("Can't load your cards."), findsNothing);
+    expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
+  });
+
+  testWidgets('a missing word with a day that failed to load still errors', (
+    t,
+  ) async {
+    await saveProfile();
+    await addCard('w_missing');
+    await pump(
+      t,
+      dayId: 'rome-1',
+      content: FakeContentRepository(failDays: {4}),
+    );
     expect(find.text("Can't load your cards."), findsOneWidget);
     expect((await db.doc('users/u1/days/rome-1').get()).exists, isFalse);
   });

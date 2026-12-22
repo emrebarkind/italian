@@ -18,7 +18,10 @@ class FakeContentRepository implements ContentRepository {
     this.dropGame = false,
     this.gameOverride,
     this.failDay = false,
-  });
+    Set<int>? failDays,
+    Set<int>? notApprovedDays,
+  }) : failDays = failDays ?? {},
+       notApprovedDays = notApprovedDays ?? {};
 
   final List<Region>? regionList;
   final Story? Function(Story base)? storyOverride;
@@ -27,6 +30,12 @@ class FakeContentRepository implements ContentRepository {
 
   /// While true, `day()` throws like an offline fetch.
   bool failDay;
+
+  /// Day numbers that fail like an offline fetch.
+  final Set<int> failDays;
+
+  /// Day numbers Sanity reports as not approved (authoritative null).
+  final Set<int> notApprovedDays;
   int dayCalls = 0;
 
   Map<String, dynamic> get _fixture =>
@@ -51,7 +60,12 @@ class FakeContentRepository implements ContentRepository {
   @override
   Future<Day> day(String regionId, int number) async {
     dayCalls++;
-    if (failDay) throw const ContentUnavailable('offline');
+    if (failDay || failDays.contains(number)) {
+      throw const ContentUnavailable('offline');
+    }
+    if (notApprovedDays.contains(number)) {
+      throw const ContentNotApproved('not approved');
+    }
     final json = _fixture..['number'] = number;
     final base = Day.fromJson(json);
     final story = storyOverride == null
