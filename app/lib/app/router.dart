@@ -16,20 +16,26 @@ import '../features/me/settings_screen.dart';
 import '../features/story/story_screen.dart';
 import '../features/today/today_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/shell/start_screen.dart';
 
 GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
   return GoRouter(
-    initialLocation: skipOnboarding ? '/today' : '/onboarding',
+    initialLocation: skipOnboarding ? '/today' : '/start',
     redirect: (_, state) {
       if (skipOnboarding) return null;
       final hasProfile = ref.read(hasProfileProvider).value;
-      if (hasProfile == null) return null;
-      final onboarding = state.matchedLocation == '/onboarding';
+      final location = state.matchedLocation;
+      // Unknown (loading, or a load error): wait on /start. An error must
+      // never be read as "no profile", which would restart onboarding.
+      if (hasProfile == null) return location == '/start' ? null : '/start';
+      if (location == '/start') return hasProfile ? '/today' : '/onboarding';
+      final onboarding = location == '/onboarding';
       if (!hasProfile && !onboarding) return '/onboarding';
       if (hasProfile && onboarding) return '/today';
       return null;
     },
     routes: [
+      GoRoute(path: '/start', builder: (_, _) => const StartScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(navigationShell: shell),
