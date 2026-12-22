@@ -58,7 +58,9 @@ const _passThreshold = 7;
 /// least 7 known words, where every pseudo-word marked known cancels one
 /// known real word. Groups must be passed in order: group 1 -> a1,
 /// group 2 -> a2, group 3 -> b1; failing group 1 is a0.
-Cefr scoreLevelTest(List<({String wordId, bool known, bool isPseudo})> answers) {
+Cefr scoreLevelTest(
+  List<({String wordId, bool known, bool isPseudo})> answers,
+) {
   const levels = [Cefr.a1, Cefr.a2, Cefr.b1];
   var level = Cefr.a0;
   for (var g = 0; g < levels.length; g++) {

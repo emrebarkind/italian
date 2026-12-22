@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/content_repository.dart';
@@ -25,6 +27,9 @@ final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 final audioPlayerFactoryProvider = Provider<NarrationPlayer Function()>(
   (ref) => JustAudioNarrationPlayer.new,
 );
+
+/// Source of randomness for shuffling game options; tests pin a seed.
+final gameRandomProvider = Provider<Random>((ref) => Random());
 
 /// Whether a profile has been saved. Loading/error means "unknown": the
 /// router does not redirect until it is known.

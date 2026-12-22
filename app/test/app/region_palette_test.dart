@@ -13,8 +13,14 @@ void main() {
 
   test('all eight regions have distinct accents', () {
     const ids = [
-      'rome', 'tuscany', 'milan', 'venice',
-      'naples', 'puglia', 'sicily', 'sardinia',
+      'rome',
+      'tuscany',
+      'milan',
+      'venice',
+      'naples',
+      'puglia',
+      'sicily',
+      'sardinia',
     ];
     final accents = ids.map((id) => RegionPalette.of(id).accent).toSet();
     expect(accents.length, 8);

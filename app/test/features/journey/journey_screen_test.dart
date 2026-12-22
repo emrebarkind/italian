@@ -22,36 +22,49 @@ void main() {
   Future<void> pump(WidgetTester t, {DateTime? now}) async {
     await t.binding.setSurfaceSize(const Size(430, 2400));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    await t.pumpWidget(ProviderScope(
-      overrides: [
-        userRepositoryProvider.overrideWithValue(repo),
-        contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
-        nowProvider.overrideWithValue(() => now ?? DateTime(2026, 12, 22, 9)),
-      ],
-      child: MaterialApp(
-        theme: buildTheme(RegionPalette.rome),
-        home: const JourneyScreen(),
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(repo),
+          contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+          nowProvider.overrideWithValue(() => now ?? DateTime(2026, 12, 22, 9)),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(RegionPalette.rome),
+          home: const JourneyScreen(),
+        ),
       ),
-    ));
+    );
     await t.pumpAndSettle();
   }
 
   const ids = [
-    'rome', 'tuscany', 'milan', 'venice', 'naples', 'puglia', 'sicily',
+    'rome',
+    'tuscany',
+    'milan',
+    'venice',
+    'naples',
+    'puglia',
+    'sicily',
     'sardinia',
   ];
 
-  testWidgets('shows all 8 regions; the 7 outside Rome carry a lock',
-      (t) async {
+  testWidgets('shows all 8 regions; the 7 outside Rome carry a lock', (
+    t,
+  ) async {
     await pump(t);
     for (final id in ids) {
       expect(find.byKey(ValueKey('region-$id')), findsOneWidget, reason: id);
     }
     for (final id in ids.skip(1)) {
-      expect(find.descendant(
+      expect(
+        find.descendant(
           of: find.byKey(ValueKey('region-$id')),
-          matching: find.byIcon(Icons.lock_outline)), findsOneWidget,
-          reason: id);
+          matching: find.byIcon(Icons.lock_outline),
+        ),
+        findsOneWidget,
+        reason: id,
+      );
     }
     expect(find.byKey(const ValueKey('region-lock-rome')), findsNothing);
     expect(find.byKey(const ValueKey('region-lock-sicily')), findsOneWidget);
@@ -60,8 +73,7 @@ void main() {
   testWidgets('regions are listed in order', (t) async {
     await pump(t);
     final ys = [
-      for (final id in ids)
-        t.getTopLeft(find.byKey(ValueKey('region-$id'))).dy,
+      for (final id in ids) t.getTopLeft(find.byKey(ValueKey('region-$id'))).dy,
     ];
     expect(ys, [...ys]..sort());
   });
@@ -73,12 +85,20 @@ void main() {
     for (var n = 1; n <= 7; n++) {
       expect(find.byKey(ValueKey('stop-rome-$n')), findsOneWidget);
     }
-    expect(find.descendant(
+    expect(
+      find.descendant(
         of: find.byKey(const ValueKey('stop-rome-1')),
-        matching: find.byIcon(Icons.check)), findsOneWidget);
-    expect(find.descendant(
+        matching: find.byIcon(Icons.check),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
         of: find.byKey(const ValueKey('stop-rome-3')),
-        matching: find.byIcon(Icons.lock_outline)), findsOneWidget);
+        matching: find.byIcon(Icons.lock_outline),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Tuscany is coming soon'), findsNothing);
   });
 
@@ -90,8 +110,9 @@ void main() {
     expect(find.text('Tuscany is coming soon'), findsOneWidget);
   });
 
-  testWidgets('falls back to the static region list when content has fewer',
-      (t) async {
+  testWidgets('falls back to the static region list when content has fewer', (
+    t,
+  ) async {
     await pump(t);
     expect(find.text('Sardinia'), findsOneWidget);
   });

@@ -26,8 +26,11 @@ void main() {
     player = FakeNarrationPlayer();
   });
 
-  Future<void> pump(WidgetTester t,
-      {Story? Function(Story)? story, bool gameDone = true}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    Story? Function(Story)? story,
+    bool gameDone = true,
+  }) async {
     if (gameDone) await repo.markStepDone('rome-1', FlowStep.game);
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -35,39 +38,48 @@ void main() {
       initialLocation: '/day/rome-1/story',
       routes: [
         GoRoute(
-            path: '/day/:dayId/story',
-            builder: (_, s) =>
-                StoryScreen(dayId: s.pathParameters['dayId']!)),
+          path: '/day/:dayId/story',
+          builder: (_, s) => StoryScreen(dayId: s.pathParameters['dayId']!),
+        ),
         GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
-        GoRoute(path: '/day/:dayId/chat', builder: (_, _) => const Text('chat')),
+        GoRoute(
+          path: '/day/:dayId/chat',
+          builder: (_, _) => const Text('chat'),
+        ),
       ],
     );
-    await t.pumpWidget(ProviderScope(
-      overrides: [
-        userRepositoryProvider.overrideWithValue(repo),
-        contentRepositoryProvider
-            .overrideWithValue(FakeContentRepository(storyOverride: story)),
-        nowProvider.overrideWithValue(() => DateTime(2026, 12, 22, 9)),
-        audioPlayerFactoryProvider.overrideWithValue(() => player),
-      ],
-      child: MaterialApp.router(
-        theme: buildTheme(RegionPalette.rome),
-        routerConfig: router,
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(repo),
+          contentRepositoryProvider.overrideWithValue(
+            FakeContentRepository(storyOverride: story),
+          ),
+          nowProvider.overrideWithValue(() => DateTime(2026, 12, 22, 9)),
+          audioPlayerFactoryProvider.overrideWithValue(() => player),
+        ],
+        child: MaterialApp.router(
+          theme: buildTheme(RegionPalette.rome),
+          routerConfig: router,
+        ),
       ),
-    ));
+    );
     await t.pumpAndSettle();
   }
 
-  Story withoutAudio(Story s) => Story(
-      id: s.id, title: s.title, category: s.category, body: s.body);
+  Story withoutAudio(Story s) =>
+      Story(id: s.id, title: s.title, category: s.category, body: s.body);
 
-  testWidgets('renders category, title and body with word highlights',
-      (t) async {
+  testWidgets('renders category, title and body with word highlights', (
+    t,
+  ) async {
     await pump(t);
     expect(find.text('Arrival'), findsOneWidget);
     expect(find.text('Ciao, Roma!'), findsWidgets);
-    expect(find.textContaining('You step off the train', findRichText: true),
-        findsOneWidget);
+    expect(
+      find.textContaining('You step off the train', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('word-w_ciao')), findsOneWidget);
   });
 
@@ -75,17 +87,26 @@ void main() {
     await pump(t, story: withoutAudio);
     expect(find.byKey(const ValueKey('narration-player')), findsNothing);
     expect(find.text('Ciao, Roma!'), findsWidgets);
-    expect(find.textContaining('You step off the train', findRichText: true),
-        findsOneWidget);
+    expect(
+      find.textContaining('You step off the train', findRichText: true),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('narration player shows when audio exists and toggles speed',
-      (t) async {
+  testWidgets('narration player shows when audio exists and toggles speed', (
+    t,
+  ) async {
     await pump(t);
     expect(find.byKey(const ValueKey('narration-player')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('narration-play')));
     await t.pump();
-    expect(player.calls, containsAllInOrder(['load:https://cdn.sanity.io/files/test/production/story_rome_1.mp3', 'play']));
+    expect(
+      player.calls,
+      containsAllInOrder([
+        'load:https://cdn.sanity.io/files/test/production/story_rome_1.mp3',
+        'play',
+      ]),
+    );
     await t.tap(find.byKey(const ValueKey('narration-speed')));
     await t.pump();
     expect(player.speed, 0.75);
@@ -96,15 +117,19 @@ void main() {
     expect(find.text('Show translation'), findsNothing);
   });
 
-  testWidgets('translation toggle appears when translationEn exists',
-      (t) async {
-    await pump(t,
-        story: (s) => Story(
-            id: s.id,
-            title: s.title,
-            category: s.category,
-            body: s.body,
-            translationEn: 'Italian full translation text'));
+  testWidgets('translation toggle appears when translationEn exists', (
+    t,
+  ) async {
+    await pump(
+      t,
+      story: (s) => Story(
+        id: s.id,
+        title: s.title,
+        category: s.category,
+        body: s.body,
+        translationEn: 'Italian full translation text',
+      ),
+    );
     expect(find.text('Italian full translation text'), findsNothing);
     await t.ensureVisible(find.text('Show translation'));
     await t.tap(find.text('Show translation'));
@@ -113,21 +138,23 @@ void main() {
     expect(find.text('Hide translation'), findsOneWidget);
   });
 
-  testWidgets('tapping a word opens the sheet; Add to cards upserts a story card',
-      (t) async {
-    await pump(t);
-    await t.ensureVisible(find.byKey(const ValueKey('word-w_ciao')));
-    await t.tap(find.byKey(const ValueKey('word-w_ciao')));
-    await t.pumpAndSettle();
-    expect(find.byType(WordSheet), findsOneWidget);
-    expect(find.text('Add to cards'), findsOneWidget);
-    await t.tap(find.text('Add to cards'));
-    await t.pumpAndSettle();
-    final card = await db.doc('users/u1/cards/w_ciao').get();
-    expect(card.exists, isTrue);
-    expect(card.data()!['source'], 'story');
-    expect(card.data()!['repetitions'], 0);
-  });
+  testWidgets(
+    'tapping a word opens the sheet; Add to cards upserts a story card',
+    (t) async {
+      await pump(t);
+      await t.ensureVisible(find.byKey(const ValueKey('word-w_ciao')));
+      await t.tap(find.byKey(const ValueKey('word-w_ciao')));
+      await t.pumpAndSettle();
+      expect(find.byType(WordSheet), findsOneWidget);
+      expect(find.text('Add to cards'), findsOneWidget);
+      await t.tap(find.text('Add to cards'));
+      await t.pumpAndSettle();
+      final card = await db.doc('users/u1/cards/w_ciao').get();
+      expect(card.exists, isTrue);
+      expect(card.data()!['source'], 'story');
+      expect(card.data()!['repetitions'], 0);
+    },
+  );
 
   testWidgets('Ask Giulia opens chat with the focus word', (t) async {
     await pump(t);
@@ -136,8 +163,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Ask Giulia'));
     await t.pumpAndSettle();
-    expect(router.state.uri.toString(),
-        '/day/rome-1/chat?focusWordId=w_grazie');
+    expect(
+      router.state.uri.toString(),
+      '/day/rome-1/chat?focusWordId=w_grazie',
+    );
   });
 
   testWidgets('Done marks the story step and returns to Today', (t) async {
@@ -156,8 +185,7 @@ void main() {
     expect(find.byKey(const ValueKey('story-done')), findsNothing);
   });
 
-  testWidgets('audio failure shows a snackbar and keeps the story',
-      (t) async {
+  testWidgets('audio failure shows a snackbar and keeps the story', (t) async {
     player.throwOnLoad = true;
     await pump(t);
     await t.tap(find.byKey(const ValueKey('narration-play')));

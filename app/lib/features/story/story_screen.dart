@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
-import '../../domain/cards/sm2.dart';
+import '../../data/card_helpers.dart';
 import '../../domain/content/models.dart';
 import '../../domain/content/story_markup.dart';
 import '../../domain/progress/daily_flow.dart';
@@ -29,7 +29,9 @@ class StoryScreen extends ConsumerWidget {
     if (key == null) {
       body = const Center(child: Text('This day does not exist.'));
     } else {
-      body = ref.watch(dayContentProvider(key)).when(
+      body = ref
+          .watch(dayContentProvider(key))
+          .when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, _) => Center(
               child: Column(
@@ -46,10 +48,12 @@ class StoryScreen extends ConsumerWidget {
             ),
             data: (day) {
               if (day.story == null) {
-                return const Center(child: Text('This story is not ready yet.'));
+                return const Center(
+                  child: Text('This story is not ready yet.'),
+                );
               }
-              final done = ref.watch(daysProgressProvider).value?[dayId]
-                      ?.doneSteps ??
+              final done =
+                  ref.watch(daysProgressProvider).value?[dayId]?.doneSteps ??
                   const <FlowStep>{};
               final progressKnown = ref.watch(daysProgressProvider).hasValue;
               if (!progressKnown) {
@@ -60,9 +64,10 @@ class StoryScreen extends ConsumerWidget {
                   child: Padding(
                     padding: EdgeInsets.all(32),
                     child: Text(
-                        'Finish the game first to unlock this story.',
-                        key: ValueKey('story-locked'),
-                        textAlign: TextAlign.center),
+                      'Finish the game first to unlock this story.',
+                      key: ValueKey('story-locked'),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 );
               }
@@ -131,7 +136,8 @@ class _StoryViewState extends ConsumerState<_StoryView> {
     if (!mounted) return;
     setState(() => _playing = false);
     ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Audio unavailable right now.')));
+      const SnackBar(content: Text('Audio unavailable right now.')),
+    );
   }
 
   Future<void> _togglePlay() async {
@@ -161,8 +167,9 @@ class _StoryViewState extends ConsumerState<_StoryView> {
       backgroundColor: AppColors.paper,
       builder: (sheetContext) => WordSheet(
         word: word,
-        onPlayAudio:
-            word.audioUrl == null ? null : () => _playWord(word.audioUrl!),
+        onPlayAudio: word.audioUrl == null
+            ? null
+            : () => _playWord(word.audioUrl!),
         onAddToCards: () {
           Navigator.of(sheetContext).pop();
           _addToCards(word, messenger);
@@ -170,7 +177,8 @@ class _StoryViewState extends ConsumerState<_StoryView> {
         onAskGiulia: () {
           Navigator.of(sheetContext).pop();
           context.push(
-              '/day/${widget.dayId}/chat?focusWordId=${Uri.encodeQueryComponent(word.id)}');
+            '/day/${widget.dayId}/chat?focusWordId=${Uri.encodeQueryComponent(word.id)}',
+          );
         },
       ),
     );
@@ -187,24 +195,27 @@ class _StoryViewState extends ConsumerState<_StoryView> {
   }
 
   Future<void> _addToCards(Word word, ScaffoldMessengerState messenger) async {
-    final repo = ref.read(userRepositoryProvider);
-    // upsertCard overwrites, which would reset a card already being learned.
-    final existing = await repo.watchCards().first;
-    if (existing.any((c) => c.schedule.cardId == word.id)) {
+    final added = await addCardIfAbsent(
+      ref.read(userRepositoryProvider),
+      word.id,
+      ref.read(nowProvider)(),
+      CardSource.story,
+    );
+    if (!added) {
       messenger.showSnackBar(
-          const SnackBar(content: Text('Already in your cards')));
+        const SnackBar(content: Text('Already in your cards')),
+      );
       return;
     }
-    final now = ref.read(nowProvider)().toUtc();
-    unawaited(repo.upsertCard(
-        CardSchedule.newCard(word.id, now), CardSource.story));
     messenger.showSnackBar(const SnackBar(content: Text('Added to cards')));
   }
 
   void _done() {
-    unawaited(ref
-        .read(userRepositoryProvider)
-        .markStepDone(widget.dayId, FlowStep.story));
+    unawaited(
+      ref
+          .read(userRepositoryProvider)
+          .markStepDone(widget.dayId, FlowStep.story),
+    );
     context.go('/today');
   }
 
@@ -217,12 +228,12 @@ class _StoryViewState extends ConsumerState<_StoryView> {
     final narration = _narration;
 
     Widget body(int? current) => StoryBody(
-          segments: _segments,
-          words: _words,
-          palette: palette,
-          onWordTap: _openWord,
-          currentSentence: current,
-        );
+      segments: _segments,
+      words: _words,
+      palette: palette,
+      onWordTap: _openWord,
+      currentSentence: current,
+    );
 
     return SingleChildScrollView(
       child: Column(
@@ -235,15 +246,21 @@ class _StoryViewState extends ConsumerState<_StoryView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: palette.accent,
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: Text(story.category,
-                      style: text.labelMedium?.copyWith(
-                          color: palette.onAccent, letterSpacing: 1.2)),
+                  child: Text(
+                    story.category,
+                    style: text.labelMedium?.copyWith(
+                      color: palette.onAccent,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(story.title, style: text.headlineLarge),
@@ -270,9 +287,11 @@ class _StoryViewState extends ConsumerState<_StoryView> {
                   TextButton(
                     onPressed: () =>
                         setState(() => _showTranslation = !_showTranslation),
-                    child: Text(_showTranslation
-                        ? 'Hide translation'
-                        : 'Show translation'),
+                    child: Text(
+                      _showTranslation
+                          ? 'Hide translation'
+                          : 'Show translation',
+                    ),
                   ),
                   if (_showTranslation)
                     Text(story.translationEn!, style: text.bodyLarge),
@@ -306,8 +325,11 @@ class _Cover extends StatelessWidget {
     final fallback = Container(
       color: palette.accent,
       alignment: Alignment.center,
-      child: Icon(Icons.landscape_outlined,
-          size: 56, color: palette.onAccent.withValues(alpha: .7)),
+      child: Icon(
+        Icons.landscape_outlined,
+        size: 56,
+        color: palette.onAccent.withValues(alpha: .7),
+      ),
     );
     return AspectRatio(
       aspectRatio: 4 / 3,
@@ -354,8 +376,11 @@ class _NarrationBar extends StatelessWidget {
             key: const ValueKey('narration-play'),
             tooltip: playing ? 'Pause' : 'Listen',
             onPressed: onToggle,
-            icon: Icon(playing ? Icons.pause_circle : Icons.play_circle,
-                size: 36, color: palette.accent),
+            icon: Icon(
+              playing ? Icons.pause_circle : Icons.play_circle,
+              size: 36,
+              color: palette.accent,
+            ),
           ),
           const Expanded(child: Text('Listen to the story')),
           TextButton(

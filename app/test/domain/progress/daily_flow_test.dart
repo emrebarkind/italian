@@ -18,8 +18,10 @@ void main() {
   test('chat is locked until earlier steps are done', () {
     expect(isStepUnlocked(FlowStep.chat, {FlowStep.game}), isFalse);
     expect(isStepUnlocked(FlowStep.game, {}), isTrue);
-    expect(isStepUnlocked(FlowStep.chat, {FlowStep.game, FlowStep.story}),
-        isTrue);
+    expect(
+      isStepUnlocked(FlowStep.chat, {FlowStep.game, FlowStep.story}),
+      isTrue,
+    );
   });
 
   test('nextStep resumes after app restart', () {

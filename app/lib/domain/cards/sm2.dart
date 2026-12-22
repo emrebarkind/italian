@@ -26,12 +26,12 @@ class CardSchedule {
 
   /// A card never reviewed: default ease, due immediately.
   factory CardSchedule.newCard(String cardId, DateTime now) => CardSchedule(
-        cardId: cardId,
-        ease: _initialEase,
-        intervalDays: 0,
-        repetitions: 0,
-        due: now,
-      );
+    cardId: cardId,
+    ease: _initialEase,
+    intervalDays: 0,
+    repetitions: 0,
+    due: now,
+  );
 
   final String cardId;
   final double ease;
@@ -85,8 +85,16 @@ CardSchedule review(CardSchedule s, ReviewGrade g, DateTime now) {
     intervalDays: interval,
     repetitions: repetitions,
     // Calendar-day arithmetic (DST-safe), keeping now's time of day.
-    due: DateTime(now.year, now.month, now.day + interval, now.hour,
-        now.minute, now.second, now.millisecond, now.microsecond),
+    due: DateTime(
+      now.year,
+      now.month,
+      now.day + interval,
+      now.hour,
+      now.minute,
+      now.second,
+      now.millisecond,
+      now.microsecond,
+    ),
   );
 }
 

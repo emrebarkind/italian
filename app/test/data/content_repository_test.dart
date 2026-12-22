@@ -12,10 +12,12 @@ String _fixture() => File('test/fixtures/rome_day1.json').readAsStringSync();
 
 int _wordCount(String body) {
   final text = parseStoryMarkup(body)
-      .map((s) => switch (s) {
-            TextSegment(:final text) => text,
-            WordSegment(:final surface) => surface,
-          })
+      .map(
+        (s) => switch (s) {
+          TextSegment(:final text) => text,
+          WordSegment(:final surface) => surface,
+        },
+      )
       .join();
   return text.trim().split(RegExp(r'\s+')).length;
 }
@@ -90,7 +92,7 @@ void main() {
         {
           'box': {'x': 0, 'y': 0, 'w': 1, 'h': 1},
           'correctWordId': 'w_a',
-        }
+        },
       ],
     }) as PaintingWordGame;
     expect(h.hotspots.single.optionWordIds, isEmpty);
@@ -122,7 +124,7 @@ void main() {
           'box': {'x': 0.1, 'y': 0.2, 'w': 0.3, 'h': 0.4},
           'correctWordId': 'w_a',
           'optionWordIds': ['w_a', 'w_b'],
-        }
+        },
       ],
       'storyAfter': 'After.',
     });
@@ -145,15 +147,22 @@ void main() {
   group('SanityContentRepository', () {
     SanityContentRepository repo(http.Client c, ContentCache cache) =>
         SanityContentRepository(
-            projectId: 'proj', dataset: 'production', client: c, cache: cache);
+          projectId: 'proj',
+          dataset: 'production',
+          client: c,
+          cache: cache,
+        );
 
     test('fetches from the CDN and caches the response', () async {
       late Uri seen;
       final cache = InMemoryContentCache();
-      final r = repo(MockClient((req) async {
-        seen = req.url;
-        return http.Response.bytes(utf8.encode(_fixture()), 200);
-      }), cache);
+      final r = repo(
+        MockClient((req) async {
+          seen = req.url;
+          return http.Response.bytes(utf8.encode(_fixture()), 200);
+        }),
+        cache,
+      );
       final day = await r.day('rome', 1);
       expect(day.theme, isNotEmpty);
       expect(seen.host, 'proj.apicdn.sanity.io');
@@ -165,8 +174,10 @@ void main() {
     test('falls back to cache on network failure', () async {
       final cache = InMemoryContentCache();
       await cache.write('day:rome:1', _fixture());
-      final r = repo(MockClient((_) async => throw const SocketException('x')),
-          cache);
+      final r = repo(
+        MockClient((_) async => throw const SocketException('x')),
+        cache,
+      );
       expect((await r.day('rome', 1)).regionId, 'rome');
     });
 
@@ -177,70 +188,86 @@ void main() {
       expect((await r.day('rome', 1)).number, 1);
     });
 
-    test('malformed 200 falls back to cache and does not overwrite it',
-        () async {
-      final cache = InMemoryContentCache();
-      final good = _fixture();
-      await cache.write('day:rome:1', good);
-      for (final bad in [
-        'not json',
-        '{"result": {"id": "x"}}',
-        '{"result": [1]}',
-      ]) {
-        final r = repo(MockClient((_) async => http.Response(bad, 200)), cache);
-        expect((await r.day('rome', 1)).theme, 'Ciao, Roma!');
-        expect(await cache.read('day:rome:1'), good);
-      }
-    });
+    test(
+      'malformed 200 falls back to cache and does not overwrite it',
+      () async {
+        final cache = InMemoryContentCache();
+        final good = _fixture();
+        await cache.write('day:rome:1', good);
+        for (final bad in [
+          'not json',
+          '{"result": {"id": "x"}}',
+          '{"result": [1]}',
+        ]) {
+          final r = repo(
+            MockClient((_) async => http.Response(bad, 200)),
+            cache,
+          );
+          expect((await r.day('rome', 1)).theme, 'Ciao, Roma!');
+          expect(await cache.read('day:rome:1'), good);
+        }
+      },
+    );
 
     test('malformed 200 with empty cache throws ContentUnavailable', () async {
       final cache = InMemoryContentCache();
       final r = repo(
-          MockClient((_) async => http.Response('{"result":{"id":"x"}}', 200)),
-          cache);
+        MockClient((_) async => http.Response('{"result":{"id":"x"}}', 200)),
+        cache,
+      );
       await expectLater(r.day('rome', 1), throwsA(isA<ContentUnavailable>()));
       expect(await cache.read('day:rome:1'), isNull);
     });
 
-    test('no approved day is authoritative even if a stale cache exists',
-        () async {
-      final cache = InMemoryContentCache();
-      await cache.write('day:rome:1', _fixture());
-      final r = repo(
+    test(
+      'no approved day is authoritative even if a stale cache exists',
+      () async {
+        final cache = InMemoryContentCache();
+        await cache.write('day:rome:1', _fixture());
+        final r = repo(
           MockClient((_) async => http.Response('{"result":null}', 200)),
-          cache);
-      expect(r.day('rome', 1), throwsA(isA<ContentUnavailable>()));
-    });
+          cache,
+        );
+        expect(r.day('rome', 1), throwsA(isA<ContentUnavailable>()));
+      },
+    );
 
     test('throws ContentUnavailable with no network and no cache', () async {
-      final r = repo(MockClient((_) async => throw const SocketException('x')),
-          InMemoryContentCache());
+      final r = repo(
+        MockClient((_) async => throw const SocketException('x')),
+        InMemoryContentCache(),
+      );
       expect(r.day('rome', 1), throwsA(isA<ContentUnavailable>()));
     });
 
     test('throws ContentUnavailable when no approved day exists', () async {
       final r = repo(
-          MockClient((_) async => http.Response('{"result":null}', 200)),
-          InMemoryContentCache());
+        MockClient((_) async => http.Response('{"result":null}', 200)),
+        InMemoryContentCache(),
+      );
       expect(r.day('rome', 9), throwsA(isA<ContentUnavailable>()));
     });
 
     test('regions are fetched and parsed', () async {
       final r = repo(
-          MockClient((_) async => http.Response(
-              jsonEncode({
-                'result': [
-                  {
-                    'id': 'rome',
-                    'name': 'Rome',
-                    'order': 1,
-                    'cefr': 'A0',
-                    'isOpen': true
-                  }
-                ]
-              }),
-              200)),
-          InMemoryContentCache());
+        MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'result': [
+                {
+                  'id': 'rome',
+                  'name': 'Rome',
+                  'order': 1,
+                  'cefr': 'A0',
+                  'isOpen': true,
+                },
+              ],
+            }),
+            200,
+          ),
+        ),
+        InMemoryContentCache(),
+      );
       final regions = await r.regions();
       expect(regions.single.name, 'Rome');
       expect(regions.single.isOpen, isTrue);

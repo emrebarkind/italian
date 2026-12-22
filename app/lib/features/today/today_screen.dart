@@ -31,8 +31,11 @@ class TodayScreen extends ConsumerWidget {
         action: ('Try again', () => ref.invalidate(daysProgressProvider)),
       ),
       data: (days) {
-        final availability =
-            regionAvailability(regionId: _regionId, progress: days, now: now);
+        final availability = regionAvailability(
+          regionId: _regionId,
+          progress: days,
+          now: now,
+        );
         for (final e in availability.entries) {
           if (e.value == DayAvailability.available ||
               e.value == DayAvailability.inProgress) {
@@ -107,9 +110,10 @@ class _DayView extends ConsumerWidget {
               if (retry != null) ...[
                 const SizedBox(height: 12),
                 FilledButton(
-                    key: const ValueKey('day-retry'),
-                    onPressed: retry,
-                    child: const Text('Retry')),
+                  key: const ValueKey('day-retry'),
+                  onPressed: retry,
+                  child: const Text('Retry'),
+                ),
               ],
             ],
           ),
@@ -120,28 +124,36 @@ class _DayView extends ConsumerWidget {
         padding: EdgeInsets.all(32),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, _) => Column(children: [
-        notice("Can't load today's chapter. Check your connection.",
-            retry: () => ref.invalidate(dayContentProvider(key))),
-        const SizedBox(height: 12),
-        const _ReviewEntry(),
-      ]),
+      error: (_, _) => Column(
+        children: [
+          notice(
+            "Can't load today's chapter. Check your connection.",
+            retry: () => ref.invalidate(dayContentProvider(key)),
+          ),
+          const SizedBox(height: 12),
+          const _ReviewEntry(),
+        ],
+      ),
       data: (d) {
         // A day is playable only when story, game and chat are all approved.
         if (d.story == null || d.game == null || d.chat == null) {
-          return Column(children: [
-            notice("Today's chapter isn't ready yet \u2014 check back soon."),
-            const SizedBox(height: 12),
-            const _ReviewEntry(),
-          ]);
+          return Column(
+            children: [
+              notice("Today's chapter isn't ready yet \u2014 check back soon."),
+              const SizedBox(height: 12),
+              const _ReviewEntry(),
+            ],
+          );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(d.theme, style: text.headlineLarge),
             const SizedBox(height: 4),
-            Text('Four short steps. About ten minutes.',
-                style: text.bodyMedium),
+            Text(
+              'Four short steps. About ten minutes.',
+              style: text.bodyMedium,
+            ),
             const SizedBox(height: 20),
             for (final step in FlowStep.values) ...[
               StepCard(
@@ -162,9 +174,13 @@ class _DayView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
       children: [
-        Text('Day $number',
-            style: text.labelLarge
-                ?.copyWith(color: palette.accent, letterSpacing: 1.4)),
+        Text(
+          'Day $number',
+          style: text.labelLarge?.copyWith(
+            color: palette.accent,
+            letterSpacing: 1.4,
+          ),
+        ),
         const SizedBox(height: 4),
         content,
       ],
@@ -177,13 +193,13 @@ class _ReviewEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        child: OutlinedButton(
-          key: const ValueKey('review-entry'),
-          onPressed: () => context.push('/review'),
-          child: const Text('Review your cards'),
-        ),
-      );
+    width: double.infinity,
+    child: OutlinedButton(
+      key: const ValueKey('review-entry'),
+      onPressed: () => context.push('/review'),
+      child: const Text('Review your cards'),
+    ),
+  );
 }
 
 class _Finished extends StatelessWidget {
@@ -247,13 +263,13 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: action.$2, child: Text(action.$1)),
-          ],
-        ),
-      );
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: action.$2, child: Text(action.$1)),
+      ],
+    ),
+  );
 }

@@ -22,9 +22,21 @@ class StepCard extends StatelessWidget {
   final VoidCallback onOpen;
 
   static const _copy = {
-    FlowStep.game: ('Game', 'Match the words to pictures', Icons.extension_outlined),
-    FlowStep.story: ('Story', 'A short read about your day', Icons.menu_book_outlined),
-    FlowStep.chat: ('Chat with Giulia', 'Try your new words out loud', Icons.chat_bubble_outline),
+    FlowStep.game: (
+      'Game',
+      'Match the words to pictures',
+      Icons.extension_outlined,
+    ),
+    FlowStep.story: (
+      'Story',
+      'A short read about your day',
+      Icons.menu_book_outlined,
+    ),
+    FlowStep.chat: (
+      'Chat with Giulia',
+      'Try your new words out loud',
+      Icons.chat_bubble_outline,
+    ),
     FlowStep.review: ('Review', 'Lock the words in', Icons.style_outlined),
   };
 
@@ -36,8 +48,8 @@ class StepCard extends StatelessWidget {
     final Widget trailing = done
         ? Icon(Icons.check_circle, color: palette.accent)
         : unlocked
-            ? Icon(Icons.arrow_forward, color: palette.accent)
-            : const Icon(Icons.lock_outline);
+        ? Icon(Icons.arrow_forward, color: palette.accent)
+        : const Icon(Icons.lock_outline);
     return Opacity(
       opacity: unlocked ? 1 : .45,
       child: Material(
@@ -45,7 +57,9 @@ class StepCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: enabled ? palette.accent : AppColors.ink.withValues(alpha: .2),
+            color: enabled
+                ? palette.accent
+                : AppColors.ink.withValues(alpha: .2),
             width: enabled ? 2 : 1,
           ),
         ),

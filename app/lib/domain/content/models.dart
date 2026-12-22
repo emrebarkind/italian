@@ -11,11 +11,11 @@ class HotspotBox {
   });
 
   factory HotspotBox.fromJson(Map<String, dynamic> json) => HotspotBox(
-        x: (json['x'] as num).toDouble(),
-        y: (json['y'] as num).toDouble(),
-        w: (json['w'] as num).toDouble(),
-        h: (json['h'] as num).toDouble(),
-      );
+    x: (json['x'] as num).toDouble(),
+    y: (json['y'] as num).toDouble(),
+    w: (json['w'] as num).toDouble(),
+    h: (json['h'] as num).toDouble(),
+  );
 
   final double x;
   final double y;
@@ -34,12 +34,12 @@ class Region {
   });
 
   factory Region.fromJson(Map<String, dynamic> json) => Region(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        order: (json['order'] as num).toInt(),
-        cefr: json['cefr'] as String,
-        isOpen: json['isOpen'] as bool? ?? false,
-      );
+    id: json['id'] as String,
+    name: json['name'] as String,
+    order: (json['order'] as num).toInt(),
+    cefr: json['cefr'] as String,
+    isOpen: json['isOpen'] as bool? ?? false,
+  );
 
   final String id;
   final String name;
@@ -65,18 +65,18 @@ class Word {
   });
 
   factory Word.fromJson(Map<String, dynamic> json) => Word(
-        id: json['id'] as String,
-        italian: json['italian'] as String,
-        article: json['article'] as String?,
-        english: json['english'] as String,
-        partOfSpeech: json['partOfSpeech'] as String,
-        ipa: json['ipa'] as String,
-        exampleIt: json['exampleIt'] as String,
-        exampleEn: json['exampleEn'] as String,
-        audioUrl: json['audioUrl'] as String?,
-        imageUrl: json['imageUrl'] as String?,
-        explanationLang: json['explanationLang'] as String? ?? 'en',
-      );
+    id: json['id'] as String,
+    italian: json['italian'] as String,
+    article: json['article'] as String?,
+    english: json['english'] as String,
+    partOfSpeech: json['partOfSpeech'] as String,
+    ipa: json['ipa'] as String,
+    exampleIt: json['exampleIt'] as String,
+    exampleEn: json['exampleEn'] as String,
+    audioUrl: json['audioUrl'] as String?,
+    imageUrl: json['imageUrl'] as String?,
+    explanationLang: json['explanationLang'] as String? ?? 'en',
+  );
 
   final String id;
   final String italian;
@@ -108,22 +108,24 @@ class Story {
   });
 
   factory Story.fromJson(Map<String, dynamic> json) => Story(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        category: json['category'] as String,
-        coverUrl: json['coverUrl'] as String?,
-        body: json['body'] as String,
-        translationEn: json['translationEn'] as String?,
-        explanationLang: json['explanationLang'] as String? ?? 'en',
-        audioUrl: json['audioUrl'] as String?,
-        alignment: (json['alignment'] as List?)
-            ?.cast<Map<String, dynamic>>()
-            .map<AlignmentPoint>((a) => (
-                  charStart: (a['charStart'] as num).toInt(),
-                  startSec: (a['startSec'] as num).toDouble(),
-                ))
-            .toList(growable: false),
-      );
+    id: json['id'] as String,
+    title: json['title'] as String,
+    category: json['category'] as String,
+    coverUrl: json['coverUrl'] as String?,
+    body: json['body'] as String,
+    translationEn: json['translationEn'] as String?,
+    explanationLang: json['explanationLang'] as String? ?? 'en',
+    audioUrl: json['audioUrl'] as String?,
+    alignment: (json['alignment'] as List?)
+        ?.cast<Map<String, dynamic>>()
+        .map<AlignmentPoint>(
+          (a) => (
+            charStart: (a['charStart'] as num).toInt(),
+            startSec: (a['startSec'] as num).toDouble(),
+          ),
+        )
+        .toList(growable: false),
+  );
 
   final String id;
   final String title;
@@ -166,15 +168,17 @@ final class WordMatchGame extends Game {
   const WordMatchGame({required this.items, required this.listenRound});
 
   factory WordMatchGame.fromJson(Map<String, dynamic> json) => WordMatchGame(
-        items: ((json['items'] as List?) ?? const [])
-            .cast<Map<String, dynamic>>()
-            .map<WordMatchItem>((i) => (
-                  wordId: i['wordId'] as String,
-                  imageUrl: i['imageUrl'] as String,
-                ))
-            .toList(growable: false),
-        listenRound: json['listenRound'] as bool? ?? false,
-      );
+    items: ((json['items'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map<WordMatchItem>(
+          (i) => (
+            wordId: i['wordId'] as String,
+            imageUrl: i['imageUrl'] as String,
+          ),
+        )
+        .toList(growable: false),
+    listenRound: json['listenRound'] as bool? ?? false,
+  );
 
   final List<WordMatchItem> items;
   final bool listenRound;
@@ -199,11 +203,13 @@ final class PaintingWordGame extends Game {
         year: json['year'].toString(),
         hotspots: ((json['hotspots'] as List?) ?? const [])
             .cast<Map<String, dynamic>>()
-            .map<PaintingHotspot>((h) => (
-                  box: HotspotBox.fromJson(h['box'] as Map<String, dynamic>),
-                  correctWordId: h['correctWordId'] as String,
-                  optionWordIds: _strings(h['optionWordIds']),
-                ))
+            .map<PaintingHotspot>(
+              (h) => (
+                box: HotspotBox.fromJson(h['box'] as Map<String, dynamic>),
+                correctWordId: h['correctWordId'] as String,
+                optionWordIds: _strings(h['optionWordIds']),
+              ),
+            )
             .toList(growable: false),
         storyAfter: json['storyAfter'] as String?,
       );
@@ -231,14 +237,14 @@ class ChatScenario {
   });
 
   factory ChatScenario.fromJson(Map<String, dynamic> json) => ChatScenario(
-        id: json['id'] as String,
-        giuliaRole: json['giuliaRole'] as String,
-        userTask: json['userTask'] as String,
-        targetWordIds: _strings(json['targetWordIds']),
-        targetPhrases: _strings(json['targetPhrases']),
-        cultureNoteIds: _strings(json['cultureNoteIds']),
-        explanationLang: json['explanationLang'] as String? ?? 'en',
-      );
+    id: json['id'] as String,
+    giuliaRole: json['giuliaRole'] as String,
+    userTask: json['userTask'] as String,
+    targetWordIds: _strings(json['targetWordIds']),
+    targetPhrases: _strings(json['targetPhrases']),
+    cultureNoteIds: _strings(json['cultureNoteIds']),
+    explanationLang: json['explanationLang'] as String? ?? 'en',
+  );
 
   final String id;
   final String giuliaRole;
@@ -269,25 +275,25 @@ class Day {
   });
 
   factory Day.fromJson(Map<String, dynamic> json) => Day(
-        id: json['id'] as String,
-        regionId: json['regionId'] as String,
-        number: (json['number'] as num).toInt(),
-        theme: json['theme'] as String,
-        explanationLang: json['explanationLang'] as String? ?? 'en',
-        words: ((json['words'] as List?) ?? const [])
-            .cast<Map<String, dynamic>>()
-            .map(Word.fromJson)
-            .toList(growable: false),
-        story: json['story'] == null
-            ? null
-            : Story.fromJson(json['story'] as Map<String, dynamic>),
-        game: json['game'] == null
-            ? null
-            : Game.fromJson(json['game'] as Map<String, dynamic>),
-        chat: json['chat'] == null
-            ? null
-            : ChatScenario.fromJson(json['chat'] as Map<String, dynamic>),
-      );
+    id: json['id'] as String,
+    regionId: json['regionId'] as String,
+    number: (json['number'] as num).toInt(),
+    theme: json['theme'] as String,
+    explanationLang: json['explanationLang'] as String? ?? 'en',
+    words: ((json['words'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(Word.fromJson)
+        .toList(growable: false),
+    story: json['story'] == null
+        ? null
+        : Story.fromJson(json['story'] as Map<String, dynamic>),
+    game: json['game'] == null
+        ? null
+        : Game.fromJson(json['game'] as Map<String, dynamic>),
+    chat: json['chat'] == null
+        ? null
+        : ChatScenario.fromJson(json['chat'] as Map<String, dynamic>),
+  );
 
   final String id;
   final String regionId;

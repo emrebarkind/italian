@@ -25,13 +25,16 @@ class StreakBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.local_fire_department,
-                color: RegionPalette.rome.onAccent),
+            Icon(
+              Icons.local_fire_department,
+              color: RegionPalette.rome.onAccent,
+            ),
             const SizedBox(width: 8),
             Text(
               '$days-day streak',
-              style: text.titleLarge
-                  ?.copyWith(color: RegionPalette.rome.onAccent),
+              style: text.titleLarge?.copyWith(
+                color: RegionPalette.rome.onAccent,
+              ),
             ),
           ],
         ),

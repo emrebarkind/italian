@@ -23,8 +23,9 @@ class WordSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final shown =
-        word.article == null ? word.italian : '${word.article} ${word.italian}';
+    final shown = word.article == null
+        ? word.italian
+        : '${word.article} ${word.italian}';
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
@@ -43,19 +44,29 @@ class WordSheet extends StatelessWidget {
                   ),
               ],
             ),
-            Text(word.ipa,
-                style: text.bodyMedium?.copyWith(
-                    color: AppColors.ink.withValues(alpha: .7))),
+            Text(
+              word.ipa,
+              style: text.bodyMedium?.copyWith(
+                color: AppColors.ink.withValues(alpha: .7),
+              ),
+            ),
             const SizedBox(height: 12),
             Text(word.english, style: text.titleLarge),
-            Text(word.partOfSpeech,
-                style: text.labelMedium?.copyWith(
-                    fontStyle: FontStyle.italic, letterSpacing: .6)),
+            Text(
+              word.partOfSpeech,
+              style: text.labelMedium?.copyWith(
+                fontStyle: FontStyle.italic,
+                letterSpacing: .6,
+              ),
+            ),
             const SizedBox(height: 14),
             Text(word.exampleIt, style: text.bodyLarge),
-            Text(word.exampleEn,
-                style: text.bodyMedium?.copyWith(
-                    color: AppColors.ink.withValues(alpha: .7))),
+            Text(
+              word.exampleEn,
+              style: text.bodyMedium?.copyWith(
+                color: AppColors.ink.withValues(alpha: .7),
+              ),
+            ),
             const SizedBox(height: 20),
             Row(
               children: [

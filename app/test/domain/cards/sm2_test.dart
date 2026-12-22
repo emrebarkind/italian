@@ -60,27 +60,41 @@ void main() {
     expect(s.ease, 1.3);
   });
 
-  test('due is now plus intervalDays by calendar date, keeping time of day',
-      () {
-    final s = review(CardSchedule.newCard('c', now), ReviewGrade.good, now);
-    expect(s.due, DateTime(2026, 3, 11, 9, 30));
-    final month = DateTime(2026, 3, 31, 8);
-    final t = review(CardSchedule.newCard('c', month), ReviewGrade.good, month);
-    expect(t.due, DateTime(2026, 4, 1, 8));
-  });
+  test(
+    'due is now plus intervalDays by calendar date, keeping time of day',
+    () {
+      final s = review(CardSchedule.newCard('c', now), ReviewGrade.good, now);
+      expect(s.due, DateTime(2026, 3, 11, 9, 30));
+      final month = DateTime(2026, 3, 31, 8);
+      final t = review(
+        CardSchedule.newCard('c', month),
+        ReviewGrade.good,
+        month,
+      );
+      expect(t.due, DateTime(2026, 4, 1, 8));
+    },
+  );
 
   test('CardSchedule has value equality', () {
     expect(CardSchedule.newCard('c', now), CardSchedule.newCard('c', now));
-    expect(CardSchedule.newCard('c', now).hashCode,
-        CardSchedule.newCard('c', now).hashCode);
-    expect(CardSchedule.newCard('c', now),
-        isNot(CardSchedule.newCard('d', now)));
+    expect(
+      CardSchedule.newCard('c', now).hashCode,
+      CardSchedule.newCard('c', now).hashCode,
+    );
+    expect(
+      CardSchedule.newCard('c', now),
+      isNot(CardSchedule.newCard('d', now)),
+    );
   });
 
   group('dueToday', () {
-    CardSchedule card(String id, DateTime due) =>
-        CardSchedule(
-            cardId: id, ease: 2.5, intervalDays: 1, repetitions: 1, due: due);
+    CardSchedule card(String id, DateTime due) => CardSchedule(
+      cardId: id,
+      ease: 2.5,
+      intervalDays: 1,
+      repetitions: 1,
+      due: due,
+    );
 
     test('includes cards due until end of today, excludes later ones', () {
       final all = [

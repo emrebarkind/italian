@@ -25,8 +25,12 @@ void main() {
 
   Future<void> saveProfile({int streak = 0}) =>
       db.collection('users').doc('u1').set({
-        'name': 'Emre', 'reason': 'travel', 'interests': <String>[],
-        'measuredLevel': 'a0', 'dailyMinutes': 10, 'reminderTime': '08:00',
+        'name': 'Emre',
+        'reason': 'travel',
+        'interests': <String>[],
+        'measuredLevel': 'a0',
+        'dailyMinutes': 10,
+        'reminderTime': '08:00',
         'timezone': 'UTC',
         'streak': {'current': streak, 'longest': streak, 'freezes': 1},
       });
@@ -34,33 +38,38 @@ void main() {
   Future<void> pump(WidgetTester t, {FakeContentRepository? content}) async {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    router = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, _) => const TodayScreen()),
-      GoRoute(
+    router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const TodayScreen()),
+        GoRoute(
           path: '/day/:dayId/:step',
-          builder: (_, s) => Text('at ${s.uri.path}')),
-      GoRoute(path: '/review', builder: (_, _) => const Text('at /review')),
-      GoRoute(path: '/journey', builder: (_, _) => const Text('at /journey')),
-    ]);
-    await t.pumpWidget(ProviderScope(
-      overrides: [
-        userRepositoryProvider.overrideWithValue(repo),
-        contentRepositoryProvider
-            .overrideWithValue(content ?? FakeContentRepository()),
-        nowProvider.overrideWithValue(() => now),
+          builder: (_, s) => Text('at ${s.uri.path}'),
+        ),
+        GoRoute(path: '/review', builder: (_, _) => const Text('at /review')),
+        GoRoute(path: '/journey', builder: (_, _) => const Text('at /journey')),
       ],
-      child: MaterialApp.router(
-        theme: buildTheme(RegionPalette.rome),
-        routerConfig: router,
+    );
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(repo),
+          contentRepositoryProvider.overrideWithValue(
+            content ?? FakeContentRepository(),
+          ),
+          nowProvider.overrideWithValue(() => now),
+        ],
+        child: MaterialApp.router(
+          theme: buildTheme(RegionPalette.rome),
+          routerConfig: router,
+        ),
       ),
-    ));
+    );
     await t.pumpAndSettle();
   }
 
   String location() => router.state.uri.path;
 
-  testWidgets('shows day 1 with four step cards; only Game is open',
-      (t) async {
+  testWidgets('shows day 1 with four step cards; only Game is open', (t) async {
     await saveProfile();
     await pump(t);
     expect(find.text('Ciao, Roma!'), findsWidgets);
@@ -109,8 +118,9 @@ void main() {
     expect(data['startedAt'], 'sentinel');
   });
 
-  testWidgets('day completed today: come back tomorrow, streak, review',
-      (t) async {
+  testWidgets('day completed today: come back tomorrow, streak, review', (
+    t,
+  ) async {
     await saveProfile(streak: 3);
     await repo.completeDay('rome-1', DateTime(2026, 12, 22, 8));
     await pump(t);
@@ -142,24 +152,28 @@ void main() {
     expect(find.byKey(const ValueKey('review-entry')), findsOneWidget);
   });
 
-  testWidgets('day with a missing game is not ready: no cards, no startDay',
-      (t) async {
+  testWidgets('day with a missing game is not ready: no cards, no startDay', (
+    t,
+  ) async {
     await saveProfile();
     await pump(t, content: FakeContentRepository(dropGame: true));
-    expect(find.text("Today's chapter isn't ready yet \u2014 check back soon."),
-        findsOneWidget);
+    expect(
+      find.text("Today's chapter isn't ready yet \u2014 check back soon."),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('step-game')), findsNothing);
     expect(find.byKey(const ValueKey('review-entry')), findsOneWidget);
-    expect(
-        (await db.collection('users/u1/days').get()).docs, isEmpty);
+    expect((await db.collection('users/u1/days').get()).docs, isEmpty);
   });
 
   testWidgets('content error shows Retry, which refetches', (t) async {
     await saveProfile();
     final content = FakeContentRepository(failDay: true);
     await pump(t, content: content);
-    expect(find.text("Can't load today's chapter. Check your connection."),
-        findsOneWidget);
+    expect(
+      find.text("Can't load today's chapter. Check your connection."),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('step-game')), findsNothing);
     expect(find.byKey(const ValueKey('review-entry')), findsOneWidget);
     final before = content.dayCalls;

@@ -45,7 +45,8 @@ const String _storyProjection = '''{
   "audioUrl": audio.asset->url, alignment
 }''';
 
-const String _gameProjection = '''{
+const String _gameProjection =
+    '''{
   _type,
   _type == "wordMatchGame" => {
     "items": items[word->$_approved]{ "wordId": word->wordId, "imageUrl": image.asset->url },
@@ -59,7 +60,8 @@ const String _gameProjection = '''{
   }
 }''';
 
-const String _chatProjection = '''{
+const String _chatProjection =
+    '''{
   "id": _id, explanationLang, giuliaRole, userTask,
   "targetWordIds": targetWords[]->[$_approved].wordId,
   targetPhrases,
@@ -70,7 +72,8 @@ String _lit(String s) => jsonEncode(s);
 
 /// GROQ for one day. Every dereferenced child is filtered on
 /// `status == "approved"` so unapproved content is dropped, never shown.
-String approvedDayQuery(String regionId, int number) => '''
+String approvedDayQuery(String regionId, int number) =>
+    '''
 *[_type == "day" && $_approved && region->slug.current == ${_lit(regionId)} && number == $number][0]{
   "id": _id,
   "regionId": region->slug.current,
@@ -82,7 +85,7 @@ String approvedDayQuery(String regionId, int number) => '''
   "game": select(game->$_approved => game->$_gameProjection),
   "chat": select(chatScenario->$_approved => chatScenario->$_chatProjection)
 }'''
-    .replaceAll(RegExp(r'\s+'), ' ');
+        .replaceAll(RegExp(r'\s+'), ' ');
 
 const String regionsQuery =
     '*[_type == "region" && $_approved] | order(order){ "id": slug.current, name, order, cefr, isOpen }';
@@ -106,33 +109,36 @@ class SanityContentRepository implements ContentRepository {
 
   @override
   Future<List<Region>> regions() => _query('regions', regionsQuery, (result) {
-        if (result is! List) {
-          throw const ContentUnavailable('No regions available.');
-        }
-        return result
-            .cast<Map<String, dynamic>>()
-            .map(Region.fromJson)
-            .toList(growable: false);
-      });
+    if (result is! List) {
+      throw const ContentUnavailable('No regions available.');
+    }
+    return result
+        .cast<Map<String, dynamic>>()
+        .map(Region.fromJson)
+        .toList(growable: false);
+  });
 
   @override
   Future<Day> day(String regionId, int number) => _query(
-        'day:$regionId:$number',
-        approvedDayQuery(regionId, number),
-        (result) {
-          if (result == null) {
-            // A valid answer: nothing approved. Never fall back to stale cache.
-            throw ContentUnavailable('No approved day $number for $regionId.');
-          }
-          return Day.fromJson(result as Map<String, dynamic>);
-        },
-      );
+    'day:$regionId:$number',
+    approvedDayQuery(regionId, number),
+    (result) {
+      if (result == null) {
+        // A valid answer: nothing approved. Never fall back to stale cache.
+        throw ContentUnavailable('No approved day $number for $regionId.');
+      }
+      return Day.fromJson(result as Map<String, dynamic>);
+    },
+  );
 
   /// Fetches, parses, and only then caches. A network error, non-200 or an
   /// unparseable body falls back to the cache; [ContentUnavailable] thrown by
   /// [parse] (an authoritative "nothing here") is not masked by the cache.
   Future<T> _query<T>(
-      String key, String groq, T Function(Object? result) parse) async {
+    String key,
+    String groq,
+    T Function(Object? result) parse,
+  ) async {
     final uri = Uri.https(
       '$projectId.apicdn.sanity.io',
       '/$apiVersion/data/query/$dataset',
@@ -142,7 +148,9 @@ class SanityContentRepository implements ContentRepository {
       final res = await _client.get(uri);
       if (res.statusCode == 200) {
         final body = utf8.decode(res.bodyBytes);
-        final value = parse((jsonDecode(body) as Map<String, dynamic>)['result']);
+        final value = parse(
+          (jsonDecode(body) as Map<String, dynamic>)['result'],
+        );
         await _cache.write(key, body);
         return value;
       }

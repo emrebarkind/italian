@@ -34,9 +34,13 @@ class JourneyScreen extends ConsumerWidget {
     final byId = {for (final r in fetched) r.id: r};
 
     final romeDays = regionAvailability(
-        regionId: 'rome', progress: progress, now: now);
-    final romeFinished =
-        romeDays.values.every((a) => a == DayAvailability.completed);
+      regionId: 'rome',
+      progress: progress,
+      now: now,
+    );
+    final romeFinished = romeDays.values.every(
+      (a) => a == DayAvailability.completed,
+    );
 
     return Scaffold(
       key: const ValueKey('screen-journey'),
@@ -44,11 +48,15 @@ class JourneyScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
-            Text('Your journey',
-                style: Theme.of(context).textTheme.headlineLarge),
+            Text(
+              'Your journey',
+              style: Theme.of(context).textTheme.headlineLarge,
+            ),
             const SizedBox(height: 4),
-            Text('Eight regions, one postcard at a time.',
-                style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              'Eight regions, one postcard at a time.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
             const SizedBox(height: 20),
             for (final s in _staticRegions) ...[
               _RegionCard(
@@ -59,8 +67,7 @@ class JourneyScreen extends ConsumerWidget {
                 open: byId[s.id]?.isOpen ?? s.id == 'rome',
                 days: s.id == 'rome' ? romeDays : null,
               ),
-              if (s.id == 'rome' && romeFinished)
-                const _ComingSoonCard(),
+              if (s.id == 'rome' && romeFinished) const _ComingSoonCard(),
               const SizedBox(height: 14),
             ],
           ],
@@ -114,14 +121,22 @@ class _RegionCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor:
-                      open ? palette.accent : palette.accent.withValues(alpha: .35),
+                  backgroundColor: open
+                      ? palette.accent
+                      : palette.accent.withValues(alpha: .35),
                   foregroundColor: palette.onAccent,
                   child: open
-                      ? Text(name[0], style: text.titleLarge?.copyWith(
-                          color: palette.onAccent))
-                      : Icon(Icons.lock_outline,
-                          key: ValueKey('region-lock-$id'), size: 18),
+                      ? Text(
+                          name[0],
+                          style: text.titleLarge?.copyWith(
+                            color: palette.onAccent,
+                          ),
+                        )
+                      : Icon(
+                          Icons.lock_outline,
+                          key: ValueKey('region-lock-$id'),
+                          size: 18,
+                        ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -147,7 +162,10 @@ class _RegionCard extends StatelessWidget {
                 children: [
                   for (final e in days!.entries)
                     _DayStop(
-                        regionId: id, number: e.key, availability: e.value),
+                      regionId: id,
+                      number: e.key,
+                      availability: e.value,
+                    ),
                 ],
               ),
             ],
@@ -172,15 +190,15 @@ class _DayStop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = RegionPalette.of(regionId);
-    final current = availability == DayAvailability.available ||
+    final current =
+        availability == DayAvailability.available ||
         availability == DayAvailability.inProgress;
     final done = availability == DayAvailability.completed;
     final Widget icon = switch (availability) {
       DayAvailability.completed => const Icon(Icons.check, size: 18),
       DayAvailability.locked => const Icon(Icons.lock_outline, size: 16),
       DayAvailability.comingTomorrow => const Icon(Icons.schedule, size: 16),
-      _ => Text('$number',
-          style: const TextStyle(fontWeight: FontWeight.w700)),
+      _ => Text('$number', style: const TextStyle(fontWeight: FontWeight.w700)),
     };
     return Semantics(
       button: current,
@@ -207,7 +225,8 @@ class _DayStop extends StatelessWidget {
             ),
             child: DefaultTextStyle.merge(
               style: TextStyle(
-                  color: done || current ? palette.onAccent : AppColors.ink),
+                color: done || current ? palette.onAccent : AppColors.ink,
+              ),
               child: icon,
             ),
           ),
@@ -232,9 +251,7 @@ class _ComingSoonCard extends StatelessWidget {
         ),
         child: Text(
           'Tuscany is coming soon',
-          style: Theme.of(context)
-              .textTheme
-              .titleLarge
+          style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(color: AppColors.paper),
         ),
       ),

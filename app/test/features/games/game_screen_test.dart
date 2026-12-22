@@ -1,0 +1,129 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:viaggio/app/providers.dart';
+import 'package:viaggio/app/region_palette.dart';
+import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/cards/sm2.dart';
+import 'package:viaggio/domain/content/models.dart';
+import 'package:viaggio/domain/progress/daily_flow.dart';
+import 'package:viaggio/domain/user/user_profile.dart';
+import 'package:viaggio/features/games/game_screen.dart';
+
+import '../../support/fakes.dart';
+
+void main() {
+  late FakeFirebaseFirestore db;
+  late UserRepository repo;
+
+  setUp(() {
+    db = FakeFirebaseFirestore();
+    repo = UserRepository(firestore: db, uid: 'u1');
+  });
+
+  Future<void> pump(WidgetTester t, {FakeContentRepository? content}) async {
+    await t.binding.setSurfaceSize(const Size(430, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final router = GoRouter(
+      initialLocation: '/day/rome-1/game',
+      routes: [
+        GoRoute(
+          path: '/day/:dayId/game',
+          builder: (_, s) => GameScreen(dayId: s.pathParameters['dayId']!),
+        ),
+        GoRoute(
+          path: '/day/:dayId/story',
+          builder: (_, _) => const Text('at story'),
+        ),
+      ],
+    );
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(repo),
+          contentRepositoryProvider.overrideWithValue(
+            content ?? FakeContentRepository(),
+          ),
+          nowProvider.overrideWithValue(() => DateTime(2026, 12, 22, 9)),
+          audioPlayerFactoryProvider.overrideWithValue(
+            () => FakeNarrationPlayer(),
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: buildTheme(RegionPalette.rome),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  testWidgets(
+    'finishing adds every word as a game card, marks step, continues',
+    (t) async {
+      // An existing schedule must not be reset.
+      final existing = CardSchedule(
+        cardId: 'w_ciao',
+        ease: 2.9,
+        intervalDays: 12,
+        repetitions: 4,
+        due: DateTime.utc(2027, 1, 3),
+      );
+      await repo.upsertCard(existing, CardSource.story);
+      final base = await FakeContentRepository().day('rome', 1);
+      final g = base.game! as WordMatchGame;
+      await pump(
+        t,
+        content: FakeContentRepository(
+          gameOverride: WordMatchGame(items: g.items, listenRound: false),
+        ),
+      );
+      expect(find.text('Word Match'), findsOneWidget);
+      final ids = (await FakeContentRepository().day(
+        'rome',
+        1,
+      )).words.map((w) => w.id).toList();
+      for (final id in ids) {
+        await t.tap(find.byKey(ValueKey('match-image-$id')));
+        await t.pump();
+        await t.tap(find.byKey(ValueKey('match-word-$id')));
+        await t.pump();
+      }
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
+      final cards = await repo.watchCards().first;
+      expect(cards.map((c) => c.schedule.cardId).toSet(), ids.toSet());
+      expect(
+        cards.firstWhere((c) => c.schedule.cardId == 'w_ciao').schedule.ease,
+        2.9,
+      );
+      expect(
+        cards.firstWhere((c) => c.schedule.cardId == 'w_grazie').source,
+        CardSource.game,
+      );
+      final days = await repo.watchDays().first;
+      expect(days['rome-1']!.doneSteps, contains(FlowStep.game));
+      await t.tap(find.byKey(const ValueKey('game-continue')));
+      await t.pumpAndSettle();
+      expect(find.text('at story'), findsOneWidget);
+    },
+  );
+
+  testWidgets('already played shows a link to the story', (t) async {
+    await repo.markStepDone('rome-1', FlowStep.game);
+    await pump(t);
+    expect(find.text('Already played — on to the story!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('match-image-w_ciao')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('game-to-story')));
+    await t.pumpAndSettle();
+    expect(find.text('at story'), findsOneWidget);
+  });
+
+  testWidgets('missing game shows not-ready message', (t) async {
+    await pump(t, content: FakeContentRepository(dropGame: true));
+    expect(find.text('This game is not ready yet.'), findsOneWidget);
+  });
+}

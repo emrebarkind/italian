@@ -17,8 +17,10 @@ class ViaggioApp extends ConsumerStatefulWidget {
 }
 
 class _ViaggioAppState extends ConsumerState<ViaggioApp> {
-  late final GoRouter _router =
-      buildRouter(skipOnboarding: widget.skipOnboarding, ref: ref);
+  late final GoRouter _router = buildRouter(
+    skipOnboarding: widget.skipOnboarding,
+    ref: ref,
+  );
 
   @override
   void dispose() {

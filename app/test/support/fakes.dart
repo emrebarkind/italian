@@ -9,15 +9,18 @@ import 'package:viaggio/features/story/narration_controller.dart';
 /// Content repository backed by `test/fixtures/rome_day1.json`. Every Rome day
 /// number returns the same content with its own `number`.
 class FakeContentRepository implements ContentRepository {
-  FakeContentRepository(
-      {this.regionList,
-      this.storyOverride,
-      this.dropGame = false,
-      this.failDay = false});
+  FakeContentRepository({
+    this.regionList,
+    this.storyOverride,
+    this.dropGame = false,
+    this.gameOverride,
+    this.failDay = false,
+  });
 
   final List<Region>? regionList;
   final Story? Function(Story base)? storyOverride;
   final bool dropGame;
+  final Game? gameOverride;
 
   /// While true, `day()` throws like an offline fetch.
   bool failDay;
@@ -34,7 +37,12 @@ class FakeContentRepository implements ContentRepository {
       const [
         Region(id: 'rome', name: 'Rome', order: 1, cefr: 'A0', isOpen: true),
         Region(
-            id: 'tuscany', name: 'Tuscany', order: 2, cefr: 'A1', isOpen: false),
+          id: 'tuscany',
+          name: 'Tuscany',
+          order: 2,
+          cefr: 'A1',
+          isOpen: false,
+        ),
       ];
 
   @override
@@ -43,7 +51,9 @@ class FakeContentRepository implements ContentRepository {
     if (failDay) throw const ContentUnavailable('offline');
     final json = _fixture..['number'] = number;
     final base = Day.fromJson(json);
-    final story = storyOverride == null ? base.story : storyOverride!(base.story!);
+    final story = storyOverride == null
+        ? base.story
+        : storyOverride!(base.story!);
     return Day(
       id: base.id,
       regionId: base.regionId,
@@ -51,7 +61,7 @@ class FakeContentRepository implements ContentRepository {
       theme: base.theme,
       words: base.words,
       story: story,
-      game: dropGame ? null : base.game,
+      game: dropGame ? null : (gameOverride ?? base.game),
       chat: base.chat,
     );
   }

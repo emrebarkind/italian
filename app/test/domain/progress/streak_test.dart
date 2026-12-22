@@ -53,8 +53,12 @@ void main() {
   });
 
   test('reconcile leaves yesterday and today untouched', () {
-    final s =
-        StreakState(current: 3, longest: 3, freezes: 1, lastActiveDate: day(2));
+    final s = StreakState(
+      current: 3,
+      longest: 3,
+      freezes: 1,
+      lastActiveDate: day(2),
+    );
     expect(reconcile(s, day(2)), s);
     expect(reconcile(s, day(3)), s);
   });
@@ -75,7 +79,11 @@ void main() {
 
   test('activity after a reset restarts at 1 and keeps longest', () {
     var s = StreakState(
-        current: 5, longest: 5, freezes: 0, lastActiveDate: day(1));
+      current: 5,
+      longest: 5,
+      freezes: 0,
+      lastActiveDate: day(1),
+    );
     s = recordActivity(s, day(10));
     expect(s.current, 1);
     expect(s.longest, 5);

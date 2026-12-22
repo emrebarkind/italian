@@ -137,7 +137,10 @@ void main() {
       final days = await repo.watchDays().first;
       expect(days['rome-1']!.started, isTrue);
       expect(days['rome-1']!.doneSteps, {FlowStep.game, FlowStep.story});
-      expect(days['rome-1']!.completedAtLocal, DateTime(2026, 12, 22, 21, 5, 7));
+      expect(
+        days['rome-1']!.completedAtLocal,
+        DateTime(2026, 12, 22, 21, 5, 7),
+      );
       expect(days['rome-2']!.started, isFalse);
       expect(days['rome-2']!.doneSteps, {FlowStep.game});
       expect(days['rome-2']!.completedAtLocal, isNull);

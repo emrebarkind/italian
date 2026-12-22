@@ -25,18 +25,24 @@ void main() {
     exampleEn: 'A coffee.',
   );
 
-  Future<void> pump(WidgetTester t, Word w,
-      {VoidCallback? onAdd, VoidCallback? onAsk, VoidCallback? onPlay}) =>
-      t.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: WordSheet(
-            word: w,
-            onAddToCards: onAdd ?? () {},
-            onAskGiulia: onAsk ?? () {},
-            onPlayAudio: onPlay,
-          ),
+  Future<void> pump(
+    WidgetTester t,
+    Word w, {
+    VoidCallback? onAdd,
+    VoidCallback? onAsk,
+    VoidCallback? onPlay,
+  }) => t.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: WordSheet(
+          word: w,
+          onAddToCards: onAdd ?? () {},
+          onAskGiulia: onAsk ?? () {},
+          onPlayAudio: onPlay,
         ),
-      ));
+      ),
+    ),
+  );
 
   testWidgets('shows meaning, type, IPA and article form', (t) async {
     await pump(t, noun);
@@ -55,8 +61,13 @@ void main() {
 
   testWidgets('buttons fire their callbacks', (t) async {
     var add = 0, ask = 0, play = 0;
-    await pump(t, word,
-        onAdd: () => add++, onAsk: () => ask++, onPlay: () => play++);
+    await pump(
+      t,
+      word,
+      onAdd: () => add++,
+      onAsk: () => ask++,
+      onPlay: () => play++,
+    );
     await t.tap(find.text('Add to cards'));
     await t.tap(find.text('Ask Giulia'));
     await t.tap(find.byIcon(Icons.volume_up_outlined));
@@ -66,12 +77,12 @@ void main() {
 
 extension on Word {
   Word copyNoArticle() => Word(
-        id: id,
-        italian: italian,
-        english: english,
-        partOfSpeech: partOfSpeech,
-        ipa: ipa,
-        exampleIt: exampleIt,
-        exampleEn: exampleEn,
-      );
+    id: id,
+    italian: italian,
+    english: english,
+    partOfSpeech: partOfSpeech,
+    ipa: ipa,
+    exampleIt: exampleIt,
+    exampleEn: exampleEn,
+  );
 }

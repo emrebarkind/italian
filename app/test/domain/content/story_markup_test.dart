@@ -29,6 +29,8 @@ void main() {
   });
 
   test('marker without separator stays plain text', () {
-    expect(parseStoryMarkup('A [[nope]] b'), [const TextSegment('A [[nope]] b')]);
+    expect(parseStoryMarkup('A [[nope]] b'), [
+      const TextSegment('A [[nope]] b'),
+    ]);
   });
 }

@@ -5,7 +5,9 @@ import 'package:viaggio/app/app.dart';
 
 void main() {
   testWidgets('shell shows four tabs in order', (t) async {
-    await t.pumpWidget(const ProviderScope(child: ViaggioApp(skipOnboarding: true)));
+    await t.pumpWidget(
+      const ProviderScope(child: ViaggioApp(skipOnboarding: true)),
+    );
     await t.pumpAndSettle();
     expect(find.text('Journey'), findsWidgets);
     expect(find.text('Today'), findsWidgets);
@@ -19,7 +21,9 @@ void main() {
   });
 
   testWidgets('skipOnboarding true lands on Today', (t) async {
-    await t.pumpWidget(const ProviderScope(child: ViaggioApp(skipOnboarding: true)));
+    await t.pumpWidget(
+      const ProviderScope(child: ViaggioApp(skipOnboarding: true)),
+    );
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
@@ -32,10 +36,16 @@ void main() {
   });
 
   testWidgets('tapping Cards switches branch', (t) async {
-    await t.pumpWidget(const ProviderScope(child: ViaggioApp(skipOnboarding: true)));
+    await t.pumpWidget(
+      const ProviderScope(child: ViaggioApp(skipOnboarding: true)),
+    );
     await t.pumpAndSettle();
-    await t.tap(find.descendant(
-        of: find.byType(NavigationBar), matching: find.text('Cards')));
+    await t.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Cards'),
+      ),
+    );
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('screen-cards')), findsOneWidget);
   });

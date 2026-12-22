@@ -21,13 +21,16 @@ void main() {
   Future<void> pumpApp(WidgetTester t) async {
     await t.binding.setSurfaceSize(const Size(430, 1200));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    await t.pumpWidget(ProviderScope(
-      overrides: [
-        userRepositoryProvider.overrideWithValue(
-            UserRepository(firestore: db, uid: 'u1')),
-      ],
-      child: const ViaggioApp(),
-    ));
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(
+            UserRepository(firestore: db, uid: 'u1'),
+          ),
+        ],
+        child: const ViaggioApp(),
+      ),
+    );
     await t.pumpAndSettle();
   }
 
@@ -38,8 +41,12 @@ void main() {
 
   testWidgets('saved profile skips onboarding', (t) async {
     await db.collection('users').doc('u1').set({
-      'name': 'A', 'reason': 'food', 'interests': <String>[],
-      'measuredLevel': 'a0', 'dailyMinutes': 5, 'reminderTime': '08:00',
+      'name': 'A',
+      'reason': 'food',
+      'interests': <String>[],
+      'measuredLevel': 'a0',
+      'dailyMinutes': 5,
+      'reminderTime': '08:00',
       'timezone': 'UTC',
     });
     await pumpApp(t);
@@ -63,9 +70,11 @@ void main() {
     await tapText(t, '19:00');
     expect(find.text('We start in Rome'), findsOneWidget);
     expect(
-        find.text(
-            'Further regions are coming soon — you can breeze through Rome.'),
-        findsOneWidget);
+      find.text(
+        'Further regions are coming soon — you can breeze through Rome.',
+      ),
+      findsOneWidget,
+    );
     await tapText(t, "Let's go");
 
     final snap = await db.collection('users').doc('u1').get();

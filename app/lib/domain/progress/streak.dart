@@ -7,10 +7,11 @@ const int _freezeEveryDays = 7;
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Whole calendar days from [a] to [b], DST-safe (computed in UTC).
-int _daysBetween(DateTime a, DateTime b) =>
-    DateTime.utc(b.year, b.month, b.day)
-        .difference(DateTime.utc(a.year, a.month, a.day))
-        .inDays;
+int _daysBetween(DateTime a, DateTime b) => DateTime.utc(
+  b.year,
+  b.month,
+  b.day,
+).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
 @immutable
 class StreakState {
@@ -22,10 +23,10 @@ class StreakState {
   });
 
   const StreakState.initial()
-      : current = 0,
-        longest = 0,
-        freezes = _initialFreezes,
-        lastActiveDate = null;
+    : current = 0,
+      longest = 0,
+      freezes = _initialFreezes,
+      lastActiveDate = null;
 
   final int current;
   final int longest;
@@ -46,7 +47,8 @@ class StreakState {
   int get hashCode => Object.hash(current, longest, freezes, lastActiveDate);
 
   @override
-  String toString() => 'StreakState(current: $current, longest: $longest, '
+  String toString() =>
+      'StreakState(current: $current, longest: $longest, '
       'freezes: $freezes, lastActiveDate: $lastActiveDate)';
 }
 

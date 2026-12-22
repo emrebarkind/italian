@@ -47,7 +47,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     super.dispose();
   }
 
-  void _say(ScriptLine line) => _bubbles.add(_Bubble(line.text, fromGiulia: true));
+  void _say(ScriptLine line) =>
+      _bubbles.add(_Bubble(line.text, fromGiulia: true));
   void _reply(String text) => _bubbles.add(_Bubble(text, fromGiulia: false));
 
   void _advance(void Function() change) {
@@ -72,28 +73,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   void _pickReason(Choice c) => _advance(() {
-        _reason = c.id;
-        _reply(c.label);
-        _say(askInterests);
-        _step = _Step.interests;
-      });
+    _reason = c.id;
+    _reply(c.label);
+    _say(askInterests);
+    _step = _Step.interests;
+  });
 
   void _toggleInterest(String id) => setState(() {
-        if (_interests.contains(id)) {
-          _interests.remove(id);
-        } else if (_interests.length < maxInterests) {
-          _interests.add(id);
-        }
-      });
+    if (_interests.contains(id)) {
+      _interests.remove(id);
+    } else if (_interests.length < maxInterests) {
+      _interests.add(id);
+    }
+  });
 
   void _interestsDone() => _advance(() {
-        _reply(interestChoices
-            .where((c) => _interests.contains(c.id))
-            .map((c) => c.label)
-            .join(', '));
-        _say(askLevel);
-        _step = _Step.level;
-      });
+    _reply(
+      interestChoices
+          .where((c) => _interests.contains(c.id))
+          .map((c) => c.label)
+          .join(', '),
+    );
+    _say(askLevel);
+    _step = _Step.level;
+  });
 
   void _answerWord(bool known) {
     final w = levelTestWords[_answers.length];
@@ -110,19 +113,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   void _pickMinutes(int m) => _advance(() {
-        _minutes = m;
-        _reply('$m min');
-        _say(askReminder);
-        _step = _Step.reminder;
-      });
+    _minutes = m;
+    _reply('$m min');
+    _say(askReminder);
+    _step = _Step.reminder;
+  });
 
   void _finishReminder(String hhmm) => _advance(() {
-        _reminder = hhmm;
-        _reply(hhmm);
-        _say(startRome);
-        if (_level != Cefr.a0) _say(skipAhead);
-        _step = _Step.finish;
-      });
+    _reminder = hhmm;
+    _reply(hhmm);
+    _say(startRome);
+    if (_level != Cefr.a0) _say(skipAhead);
+    _step = _Step.finish;
+  });
 
   Future<void> _pickTime() async {
     final t = await showTimePicker(
@@ -130,24 +133,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       initialTime: const TimeOfDay(hour: 19, minute: 0),
     );
     if (t == null || !mounted) return;
-    _finishReminder('${t.hour.toString().padLeft(2, '0')}:'
-        '${t.minute.toString().padLeft(2, '0')}');
+    _finishReminder(
+      '${t.hour.toString().padLeft(2, '0')}:'
+      '${t.minute.toString().padLeft(2, '0')}',
+    );
   }
 
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
     final router = GoRouter.of(context);
-    await ref.read(userRepositoryProvider).saveProfile(UserProfile(
-          name: _name,
-          reason: _reason,
-          interests: List.of(_interests),
-          measuredLevel: _level.name,
-          dailyMinutes: _minutes,
-          reminderTime: _reminder,
-          timezone: DateTime.now().timeZoneName,
-          streak: const StreakState.initial(),
-        ));
+    await ref
+        .read(userRepositoryProvider)
+        .saveProfile(
+          UserProfile(
+            name: _name,
+            reason: _reason,
+            interests: List.of(_interests),
+            measuredLevel: _level.name,
+            dailyMinutes: _minutes,
+            reminderTime: _reminder,
+            timezone: DateTime.now().timeZoneName,
+            streak: const StreakState.initial(),
+          ),
+        );
     router.go('/today');
   }
 
@@ -179,78 +188,113 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _buildInput(BuildContext context) {
     switch (_step) {
       case _Step.name:
-        return Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _nameCtrl,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _submitName(),
-              decoration: const InputDecoration(
-                hintText: 'Your name',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(onPressed: _submitName, child: const Text('Send')),
-        ]);
-      case _Step.reason:
-        return Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final c in reasonChoices)
-            ActionChip(label: Text(c.label), onPressed: () => _pickReason(c)),
-        ]);
-      case _Step.interests:
-        return Column(mainAxisSize: MainAxisSize.min, children: [
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final c in interestChoices)
-              FilterChip(
-                label: Text(c.label),
-                selected: _interests.contains(c.id),
-                onSelected: (_) => _toggleInterest(c.id),
-              ),
-          ]),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _interests.isEmpty ? null : _interestsDone,
-            child: const Text('Done'),
-          ),
-        ]);
-      case _Step.level:
-        final w = levelTestWords[_answers.length];
-        return Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('${_answers.length + 1} / ${levelTestWords.length}',
-              style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 8),
-          Text(w.word,
-              key: const ValueKey('level-word'),
-              style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 12),
-          Row(children: [
+        return Row(
+          children: [
             Expanded(
-              child: OutlinedButton(
-                  onPressed: () => _answerWord(false),
-                  child: const Text('Not sure')),
+              child: TextField(
+                controller: _nameCtrl,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _submitName(),
+                decoration: const InputDecoration(
+                  hintText: 'Your name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
             ),
             const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton(
-                  onPressed: () => _answerWord(true),
-                  child: const Text('I know it')),
+            FilledButton(onPressed: _submitName, child: const Text('Send')),
+          ],
+        );
+      case _Step.reason:
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in reasonChoices)
+              ActionChip(label: Text(c.label), onPressed: () => _pickReason(c)),
+          ],
+        );
+      case _Step.interests:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in interestChoices)
+                  FilterChip(
+                    label: Text(c.label),
+                    selected: _interests.contains(c.id),
+                    onSelected: (_) => _toggleInterest(c.id),
+                  ),
+              ],
             ),
-          ]),
-        ]);
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _interests.isEmpty ? null : _interestsDone,
+              child: const Text('Done'),
+            ),
+          ],
+        );
+      case _Step.level:
+        final w = levelTestWords[_answers.length];
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${_answers.length + 1} / ${levelTestWords.length}',
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              w.word,
+              key: const ValueKey('level-word'),
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _answerWord(false),
+                    child: const Text('Not sure'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => _answerWord(true),
+                    child: const Text('I know it'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
       case _Step.minutes:
-        return Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final m in minuteChoices)
-            ActionChip(label: Text('$m min'), onPressed: () => _pickMinutes(m)),
-        ]);
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final m in minuteChoices)
+              ActionChip(
+                label: Text('$m min'),
+                onPressed: () => _pickMinutes(m),
+              ),
+          ],
+        );
       case _Step.reminder:
-        return Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in reminderChoices)
-            ActionChip(label: Text(t), onPressed: () => _finishReminder(t)),
-          ActionChip(label: const Text('Pick a time'), onPressed: _pickTime),
-        ]);
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final t in reminderChoices)
+              ActionChip(label: Text(t), onPressed: () => _finishReminder(t)),
+            ActionChip(label: const Text('Pick a time'), onPressed: _pickTime),
+          ],
+        );
       case _Step.finish:
         return FilledButton(
           onPressed: _saving ? null : _save,
@@ -276,8 +320,10 @@ class _BubbleRow extends StatelessWidget {
           color: g ? Colors.white : scheme.primaryContainer,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Text(bubble.text,
-            style: const TextStyle(color: AppColors.ink, fontSize: 16)),
+        child: Text(
+          bubble.text,
+          style: const TextStyle(color: AppColors.ink, fontSize: 16),
+        ),
       ),
     );
     return Padding(

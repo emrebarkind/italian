@@ -45,10 +45,7 @@ const greeting = ScriptLine(
   'greeting',
   "Allora! I'm Giulia. I'm from Florence, and I'll be your guide across Italy. What's your name?",
 );
-const askReason = ScriptLine(
-  'reason',
-  'What brings you to Italian?',
-);
+const askReason = ScriptLine('reason', 'What brings you to Italian?');
 const askInterests = ScriptLine(
   'interests',
   'Dai, tell me what you love. Pick up to $maxInterests and I will build your trip around them.',
@@ -61,10 +58,7 @@ const askMinutes = ScriptLine(
   'minutes',
   'How much time can you give me each day?',
 );
-const askReminder = ScriptLine(
-  'reminder',
-  'When should I nudge you?',
-);
+const askReminder = ScriptLine('reminder', 'When should I nudge you?');
 const startRome = ScriptLine('rome', 'We start in Rome');
 const skipAhead = ScriptLine(
   'skip',

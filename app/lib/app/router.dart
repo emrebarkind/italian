@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'providers.dart';
 import '../features/onboarding/onboarding_screen.dart';
 
+import '../features/games/game_screen.dart';
 import '../features/journey/journey_screen.dart';
 import '../features/placeholder/placeholder_screen.dart';
 import '../features/story/story_screen.dart';
@@ -23,37 +24,39 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/onboarding',
-        builder: (_, _) => const OnboardingScreen(),
-      ),
+      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(navigationShell: shell),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/journey',
-              builder: (_, _) => const JourneyScreen(),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/today',
-              builder: (_, _) => const TodayScreen(),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/cards',
-              builder: (_, _) => const PlaceholderScreen(title: 'Cards'),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/me',
-              builder: (_, _) => const PlaceholderScreen(title: 'Me'),
-            ),
-          ]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/journey',
+                builder: (_, _) => const JourneyScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/cards',
+                builder: (_, _) => const PlaceholderScreen(title: 'Cards'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/me',
+                builder: (_, _) => const PlaceholderScreen(title: 'Me'),
+              ),
+            ],
+          ),
         ],
       ),
       GoRoute(
@@ -62,13 +65,14 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
       ),
       GoRoute(
         path: '/day/:dayId/game',
-        builder: (_, s) => PlaceholderScreen(
-            title: 'Game ${s.pathParameters['dayId']}', keyName: 'game'),
+        builder: (_, s) => GameScreen(dayId: s.pathParameters['dayId']!),
       ),
       GoRoute(
         path: '/day/:dayId/chat',
         builder: (_, s) => PlaceholderScreen(
-            title: 'Chat ${s.pathParameters['dayId']}', keyName: 'chat'),
+          title: 'Chat ${s.pathParameters['dayId']}',
+          keyName: 'chat',
+        ),
       ),
       GoRoute(
         path: '/review',

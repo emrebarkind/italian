@@ -1,4 +1,10 @@
-enum DayAvailability { locked, available, inProgress, completed, comingTomorrow }
+enum DayAvailability {
+  locked,
+  available,
+  inProgress,
+  completed,
+  comingTomorrow,
+}
 
 /// Calendar-day comparison key (local date, time stripped). DST-safe because
 /// it never relies on Duration differences.
