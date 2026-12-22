@@ -147,4 +147,22 @@ void main() {
     expect(_imageName(tester), png(GiuliaMood.listening));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('animate: false never builds the rive view', (tester) async {
+    final assets = GiuliaAssets(
+      _FakeBundle({riveAsset: Uint8List(4), png(GiuliaMood.idle): _png}),
+    );
+    await tester.pumpWidget(
+      _wrap(
+        GiuliaAvatar(
+          mood: GiuliaMood.idle,
+          animate: false,
+          assets: assets,
+          riveViewBuilder: (_, _, _) => fail('rive must not be built'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_imageName(tester), png(GiuliaMood.idle));
+  });
 }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/app.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/features/giulia/giulia_avatar.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
 
 Future<void> tapText(WidgetTester t, String text) async {
@@ -51,6 +52,20 @@ void main() {
     });
     await pumpApp(t);
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+  });
+
+  testWidgets('only the latest Giulia bubble has an animated avatar', (
+    t,
+  ) async {
+    await pumpApp(t);
+    await t.enterText(find.byType(TextField), 'Emre');
+    await tapText(t, 'Send');
+    final avatars = t
+        .widgetList<GiuliaAvatar>(find.byType(GiuliaAvatar))
+        .toList();
+    expect(avatars.length, greaterThan(1));
+    expect(avatars.where((a) => a.animate).length, 1);
+    expect(avatars.last.animate, isTrue);
   });
 
   testWidgets('full flow saves profile once and goes to /today', (t) async {

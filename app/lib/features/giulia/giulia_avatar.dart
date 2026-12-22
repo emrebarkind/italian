@@ -37,11 +37,17 @@ class GiuliaAvatar extends StatefulWidget {
     required this.mood,
     this.size = 160,
     this.assets,
+    this.animate = true,
     this.riveViewBuilder = defaultGiuliaRiveViewBuilder,
   });
 
   final GiuliaMood mood;
   final double size;
+
+  /// When false the Rive layer is skipped (static PNG, then placeholder).
+  /// Use for avatars that do not need to animate, to avoid many live Rive
+  /// instances.
+  final bool animate;
 
   /// Asset lookup; tests inject a fake bundle.
   final GiuliaAssets? assets;
@@ -60,7 +66,7 @@ class _GiuliaAvatarState extends State<GiuliaAvatar> {
 
   @override
   Widget build(BuildContext context) {
-    final Widget child = _riveFailed ? _image() : _rive();
+    final Widget child = (_riveFailed || !widget.animate) ? _image() : _rive();
     return Semantics(
       label: 'Giulia',
       child: ExcludeSemantics(
@@ -89,7 +95,7 @@ class _GiuliaAvatarState extends State<GiuliaAvatar> {
       future: _assets.exists(path),
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const SizedBox.shrink();
+          return _placeholder();
         }
         if (snap.data != true) return _placeholder();
         return Image.asset(

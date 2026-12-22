@@ -172,7 +172,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 itemCount: _bubbles.length,
-                itemBuilder: (_, i) => _BubbleRow(_bubbles[i]),
+                itemBuilder: (_, i) => _BubbleRow(
+                  _bubbles[i],
+                  latestGiulia: i == _lastGiuliaIndex,
+                ),
               ),
             ),
             Padding(
@@ -184,6 +187,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
     );
   }
+
+  int get _lastGiuliaIndex => _bubbles.lastIndexWhere((b) => b.fromGiulia);
 
   Widget _buildInput(BuildContext context) {
     switch (_step) {
@@ -305,9 +310,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 }
 
 class _BubbleRow extends StatelessWidget {
-  const _BubbleRow(this.bubble);
+  const _BubbleRow(this.bubble, {required this.latestGiulia});
 
   final _Bubble bubble;
+  final bool latestGiulia;
 
   @override
   Widget build(BuildContext context) {
@@ -333,7 +339,11 @@ class _BubbleRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: g
             ? [
-                const GiuliaAvatar(mood: GiuliaMood.talking, size: 36),
+                GiuliaAvatar(
+                  mood: latestGiulia ? GiuliaMood.talking : GiuliaMood.idle,
+                  size: 36,
+                  animate: latestGiulia,
+                ),
                 const SizedBox(width: 8),
                 box,
               ]

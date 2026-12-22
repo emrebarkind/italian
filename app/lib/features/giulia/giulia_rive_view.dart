@@ -45,9 +45,17 @@ class _GiuliaRiveViewState extends State<GiuliaRiveView> {
     _init();
   }
 
+  /// Initialised once per app, not per mount.
+  static Future<bool>? _nativeInit;
+
   Future<void> _init() async {
     try {
-      await rive.RiveNative.init();
+      final ok = await (_nativeInit ??= rive.RiveNative.init());
+      if (!ok) {
+        _nativeInit = null; // allow a later retry
+        _fail();
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _loader = rive.FileLoader.fromAsset(
@@ -82,6 +90,7 @@ class _GiuliaRiveViewState extends State<GiuliaRiveView> {
 
   @override
   void dispose() {
+    _loader?.dispose();
     _loader = null;
     super.dispose();
   }
