@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single pre-commit gate: app, cms and functions.
+# Single pre-commit gate: app, cms, functions and tools.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Homebrew OpenJDK is keg-only; expose it for the Firestore emulator.
@@ -29,5 +29,11 @@ npm --prefix "$ROOT/tools/cost-report" run typecheck
 
 echo "==> cost-report: tests"
 npm --prefix "$ROOT/tools/cost-report" test
+
+echo "==> content: typecheck"
+npm --prefix "$ROOT/tools/content" run typecheck
+
+echo "==> content: tests"
+npm --prefix "$ROOT/tools/content" test
 
 echo "All checks passed."

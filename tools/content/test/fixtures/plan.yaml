@@ -1,0 +1,38 @@
+# Small test plan: two days, one of each game type.
+region: rome
+cefr: A0
+days:
+  - number: 2
+    theme: Al bar
+    category: Food
+    targetWords:
+      - { italian: "il caffè", english: "coffee" }
+      - { italian: "il cornetto", english: "croissant" }
+      - { italian: "l'acqua", english: "water" }
+      - { italian: "il conto", english: "the bill" }
+      - { italian: "vorrei", english: "I would like" }
+    phrases: ["Vorrei un caffè, per favore.", "Il conto, per favore."]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: Barista at a busy bar in Rome
+      userTask: Order an espresso and a cornetto, then ask for the bill.
+  - number: 5
+    theme: Caravaggio a San Luigi
+    category: Art
+    targetWords:
+      - { italian: "il quadro", english: "painting" }
+      - { italian: "la luce", english: "light" }
+      - { italian: "l'uomo", english: "man" }
+      - { italian: "la mano", english: "hand" }
+      - { italian: "guarda!", english: "look!" }
+    phrases: ["Guarda la luce!"]
+    game: painting
+    painting:
+      title: The Calling of Saint Matthew
+      artist: Caravaggio
+      year: 1600
+      imageSource: https://commons.wikimedia.org/wiki/File:The_Calling_of_Saint_Matthew-Caravaggo_(1599-1600).jpg
+    chat:
+      giuliaRole: A friend visiting the church with you
+      userTask: Name three things you see in the painting.
