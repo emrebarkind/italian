@@ -6,7 +6,7 @@ import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/user/user_profile.dart';
-import '../giulia/giulia_placeholder.dart';
+import '../giulia/giulia_avatar.dart';
 import 'level_test.dart';
 import 'onboarding_script.dart';
 
@@ -332,7 +332,11 @@ class _BubbleRow extends StatelessWidget {
         mainAxisAlignment: g ? MainAxisAlignment.start : MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: g
-            ? [const GiuliaPlaceholder(), const SizedBox(width: 8), box]
+            ? [
+                const GiuliaAvatar(mood: GiuliaMood.talking, size: 36),
+                const SizedBox(width: 8),
+                box,
+              ]
             : [box],
       ),
     );
