@@ -51,6 +51,18 @@ class _WordMatchGameViewState extends ConsumerState<WordMatchGameView> {
   bool _finished = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Nothing playable (every item's word was dropped): finish rather than
+    // leave the learner on an empty board.
+    if (_items.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _finish();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     for (final t in _timers) {
       t.cancel();
@@ -178,7 +190,9 @@ class _WordMatchGameViewState extends ConsumerState<WordMatchGameView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Tap a picture, then its Italian word.',
+            _items.any((i) => i.imageUrl == null)
+                ? 'Tap a card, then its Italian word.'
+                : 'Tap a picture, then its Italian word.',
             style: text.titleMedium,
           ),
           const SizedBox(height: 16),
@@ -196,10 +210,20 @@ class _WordMatchGameViewState extends ConsumerState<WordMatchGameView> {
                         onTap: () => setState(() => _selected = i.wordId),
                         child: SizedBox(
                           height: 72,
-                          child: GameImage(
-                            url: i.imageUrl,
-                            aspectRatio: 16 / 9,
-                          ),
+                          child: i.imageUrl == null
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Text(
+                                      _byId[i.wordId]!.english,
+                                      textAlign: TextAlign.center,
+                                      style: text.titleMedium?.copyWith(
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : GameImage(url: i.imageUrl, aspectRatio: 16 / 9),
                         ),
                       ),
                   ],

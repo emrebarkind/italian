@@ -75,6 +75,43 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('items without an image show a text-only card and still play', (
+    t,
+  ) async {
+    await pump(
+      t,
+      WordMatchGame(
+        items: [for (final x in words) (wordId: x.id, imageUrl: null)],
+        listenRound: false,
+      ),
+    );
+    expect(find.byType(Image), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('match-image-a')),
+        matching: find.text('ciao'),
+      ),
+      findsOneWidget,
+    );
+    for (final x in words) {
+      await match(t, x.id);
+    }
+    expect(result, isNotNull);
+  });
+
+  testWidgets('a game with no usable items finishes immediately', (t) async {
+    await pump(
+      t,
+      const WordMatchGame(
+        items: [(wordId: 'missing', imageUrl: null)],
+        listenRound: true,
+      ),
+    );
+    await t.pump();
+    expect(result, isNotNull);
+    expect(result!.introducedWordIds, [for (final x in words) x.id]);
+  });
+
   testWidgets('wrong pick counts a mistake and the round does not advance', (
     t,
   ) async {

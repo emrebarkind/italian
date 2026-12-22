@@ -140,7 +140,9 @@ class Story {
   final List<AlignmentPoint>? alignment;
 }
 
-typedef WordMatchItem = ({String wordId, String imageUrl});
+/// [imageUrl] is null when the editor attached no image: the game then shows
+/// a text-only card (the English meaning) instead of a picture.
+typedef WordMatchItem = ({String wordId, String? imageUrl});
 typedef PaintingHotspot = ({
   HotspotBox box,
   String correctWordId,
@@ -173,7 +175,7 @@ final class WordMatchGame extends Game {
         .map<WordMatchItem>(
           (i) => (
             wordId: i['wordId'] as String,
-            imageUrl: i['imageUrl'] as String,
+            imageUrl: i['imageUrl'] as String?,
           ),
         )
         .toList(growable: false),
@@ -255,6 +257,16 @@ class ChatScenario {
   final String explanationLang;
 }
 
+/// A painting game without its painting cannot be played: treat it like an
+/// unapproved game, so the day shows as "not ready yet".
+Game? _readyGame(Map<String, dynamic>? json) {
+  if (json == null) return null;
+  if (json['_type'] == 'paintingWordGame' && json['imageUrl'] == null) {
+    return null;
+  }
+  return Game.fromJson(json);
+}
+
 List<String> _strings(Object? v) =>
     List.unmodifiable((v as List?)?.cast<String>() ?? const <String>[]);
 
@@ -287,9 +299,7 @@ class Day {
     story: json['story'] == null
         ? null
         : Story.fromJson(json['story'] as Map<String, dynamic>),
-    game: json['game'] == null
-        ? null
-        : Game.fromJson(json['game'] as Map<String, dynamic>),
+    game: _readyGame(json['game'] as Map<String, dynamic>?),
     chat: json['chat'] == null
         ? null
         : ChatScenario.fromJson(json['chat'] as Map<String, dynamic>),

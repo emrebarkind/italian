@@ -99,6 +99,40 @@ void main() {
     expect(h.hotspots.single.optionWordIds, isEmpty);
   });
 
+  test('word-match items without an image parse (text-only card)', () {
+    final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
+    final json = raw['result'] as Map<String, dynamic>;
+    final game = Map<String, dynamic>.from(json['game'] as Map);
+    final items = [
+      for (final i in game['items'] as List)
+        Map<String, dynamic>.from(i as Map)..['imageUrl'] = null,
+    ];
+    final day = Day.fromJson({
+      ...json,
+      'game': {...game, 'items': items},
+    });
+    final w = day.game! as WordMatchGame;
+    expect(w.items, isNotEmpty);
+    expect(w.items.every((i) => i.imageUrl == null), isTrue);
+  });
+
+  test('a painting game without an image makes the day not ready', () {
+    final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
+    final json = raw['result'] as Map<String, dynamic>;
+    final day = Day.fromJson({
+      ...json,
+      'game': {
+        '_type': 'paintingWordGame',
+        'imageUrl': null,
+        'artworkTitle': 'T',
+        'artist': 'A',
+        'year': 1600,
+      },
+    });
+    expect(day.game, isNull);
+    expect(day.story, isNotNull);
+  });
+
   test('explanationLang is parsed and defaults to en', () {
     final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
     final json = raw['result'] as Map<String, dynamic>;
