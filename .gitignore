@@ -1,0 +1,33 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+*.iml
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/DerivedData/
+
+# Node
+node_modules/
+npm-debug.log*
+.firebase/
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+service-account*.json
+GoogleService-Info.plist
+google-services.json
