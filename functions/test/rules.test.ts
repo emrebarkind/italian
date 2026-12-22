@@ -1,0 +1,93 @@
+// Requires the Firestore emulator:
+//   npx firebase-tools emulators:exec --only firestore "npm --prefix functions test"
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing'
+import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore'
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+
+let env: RulesTestEnvironment
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'viaggio-rules-test',
+    firestore: {
+      rules: readFileSync(resolve(fileURLToPath(new URL('.', import.meta.url)), '../../firestore.rules'), 'utf8'),
+    },
+  })
+})
+
+afterAll(async () => {
+  await env.cleanup()
+})
+
+beforeEach(async () => {
+  await env.clearFirestore()
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore()
+    await setDoc(doc(db, 'users/alice'), { name: 'Alice' })
+    await setDoc(doc(db, 'users/bob'), { name: 'Bob' })
+    await setDoc(doc(db, 'users/alice/memories/m1'), { fact: 'Has a dog' })
+    await setDoc(doc(db, 'costs/2026-12-22/users/alice'), { usd: 0.01 })
+  })
+})
+
+describe('users tree', () => {
+  it('owner can read and write own profile and subcollections', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(getDoc(doc(db, 'users/alice')))
+    await assertSucceeds(setDoc(doc(db, 'users/alice'), { name: 'A2' }))
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/days/d1'), { doneSteps: ['game'] }),
+    )
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/cards/w1'), { ease: 2.5 }),
+    )
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/chatSessions/s1'), { turns: 1 }),
+    )
+    await assertSucceeds(getDoc(doc(db, 'users/alice/cards/w1')))
+  })
+
+  it('another user cannot read or write it', async () => {
+    const db = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(db, 'users/alice')))
+    await assertFails(setDoc(doc(db, 'users/alice'), { name: 'x' }))
+    await assertFails(getDoc(doc(db, 'users/alice/cards/w1')))
+    await assertFails(setDoc(doc(db, 'users/alice/cards/w1'), { ease: 1 }))
+  })
+
+  it('unauthenticated access is denied', async () => {
+    const db = env.unauthenticatedContext().firestore()
+    await assertFails(getDoc(doc(db, 'users/alice')))
+  })
+})
+
+describe('memories', () => {
+  it('owner can read and delete but not create or update', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(getDoc(doc(db, 'users/alice/memories/m1')))
+    await assertFails(setDoc(doc(db, 'users/alice/memories/m2'), { fact: 'x' }))
+    await assertFails(setDoc(doc(db, 'users/alice/memories/m1'), { fact: 'y' }))
+    await assertSucceeds(deleteDoc(doc(db, 'users/alice/memories/m1')))
+  })
+
+  it("another user cannot delete someone else's memory", async () => {
+    const db = env.authenticatedContext('bob').firestore()
+    await assertFails(deleteDoc(doc(db, 'users/alice/memories/m1')))
+  })
+})
+
+describe('costs', () => {
+  it('clients cannot read or write costs', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    await assertFails(setDoc(doc(db, 'costs/2026-12-22/users/alice'), { usd: 0 }))
+    await assertFails(getDoc(doc(db, 'costs/2026-12-22/users/alice')))
+  })
+})

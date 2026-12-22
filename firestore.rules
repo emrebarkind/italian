@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      // Memories are created server-side only; the user may read and delete.
+      match /memories/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if false;
+      }
+
+      match /days/{id} {
+        allow read, write: if isOwner(uid);
+      }
+      match /cards/{id} {
+        allow read, write: if isOwner(uid);
+      }
+      match /chatSessions/{id}/{rest=**} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // AI cost records: written by Cloud Functions (admin SDK) only.
+    match /costs/{day}/users/{uid} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
