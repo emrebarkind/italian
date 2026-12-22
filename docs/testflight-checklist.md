@@ -1,0 +1,78 @@
+# TestFlight checklist
+
+Everything the code cannot do by itself before the first TestFlight build.
+Tick each item; none of it is automated.
+
+## Firebase
+
+- [ ] Create the Firebase project (Blaze plan for Cloud Functions).
+- [ ] `cd app && flutterfire configure --project=<id> --platforms=ios`. This
+      replaces the committed stub `app/lib/firebase_options.dart` and adds
+      `GoogleService-Info.plist`. Without it the app shows "Setup incomplete".
+- [ ] Authentication > Sign-in method: enable **Anonymous**.
+- [ ] Deploy rules and functions:
+      `firebase deploy --only firestore:rules,firestore:indexes,functions`.
+- [ ] Set function params and secrets: `ANTHROPIC_API_KEY`,
+      `ELEVENLABS_API_KEY`, `ELEVENLABS_WEBHOOK_SECRET` (secrets);
+      `ELEVENLABS_AGENT_ID`, `SANITY_PROJECT_ID`, `SANITY_DATASET`,
+      `VOICE_USD_PER_MIN`, `MAX_CALL_SECONDS` (params).
+
+## Sanity
+
+- [ ] Create the Sanity project and dataset (`production`).
+- [ ] Deploy the Studio from `cms/` (`npx sanity deploy`).
+- [ ] Create the Rome region with `isOpen: true` and approve its seven days.
+- [ ] Build with `--dart-define=SANITY_PROJECT_ID=<id>
+      --dart-define=SANITY_DATASET=production` (see `app/README.md`).
+
+## iOS project
+
+- [ ] After the first `pod install`, add `PERMISSION_MICROPHONE=1` to
+      `GCC_PREPROCESSOR_DEFINITIONS` in the Podfile `post_install` block
+      (permission_handler), otherwise the mic prompt never appears.
+- [ ] iOS deployment target is 15.0 (the Firebase plugins require it); keep
+      the Podfile `platform :ios, '15.0'` in sync.
+- [ ] Display name shows "Viaggio" on the home screen.
+
+## ElevenLabs (Giulia)
+
+- [ ] Create the agent from `giuliaAgentConfig()` in
+      `functions/src/chat/agentConfig.ts`, with
+      `conversation.max_duration_seconds = MAX_CALL_SECONDS` (default 300).
+- [ ] Client overrides: only `conversation.text_only` is allowed (prompt,
+      first message, language, voice and max duration are not overridable).
+- [ ] Enable the `end_call` system tool.
+- [ ] Post-call transcription webhook URL = the deployed `postCallWebhook`
+      function; copy its signing secret into `ELEVENLABS_WEBHOOK_SECRET`.
+- [ ] One real token call (start a chat from the app) and confirm: the token
+      response carries a `conversation_id` (without it `createChatSession`
+      fails closed and the app shows "Giulia can't take calls right now");
+      the session document gets `conversationId`; the webhook then marks it
+      `ended`/`empty` with `userSpoke`, a summary and the voice cost.
+- [ ] Check what disconnect reason the SDK reports when Giulia hangs up via
+      `end_call`, and that the app treats it as a normal end, not a drop.
+
+## Device tests
+
+- [ ] Mic denied: the chat starts as a text session and can be finished.
+- [ ] Mic granted: a full voice chat, then the summary screen.
+- [ ] Giulia unavailable (e.g. wrong agent id): error screen offers Try again
+      and, in the daily flow, "Finish this step".
+- [ ] Reminder: pick a time a few minutes ahead in onboarding, background the
+      app, and confirm the notification arrives; then change the time in
+      Settings.
+- [ ] Leave the app open (or backgrounded) across midnight: the next day
+      unlocks without a restart.
+- [ ] Airplane mode after one online launch: content loads from the cache.
+
+## Before external testers (security)
+
+- [ ] Per-user daily cap on `translateLine` (today it is only cached per
+      line, so a client can spend Anthropic tokens freely).
+- [ ] Firebase App Check on every callable and on Firestore.
+- [ ] Conversation-initiation webhook: resolve Giulia's dynamic variables
+      server-side by conversation id, so a modified client cannot alter what
+      Giulia is told (see the TODO in `functions/src/chat/agentConfig.ts`).
+- [ ] The daily-chat replay cap relies on the client-written `doneSteps`; a
+      modified client that never marks the chat step done gets uncapped
+      daily chat. Move step completion server-side if this is abused.
