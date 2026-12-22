@@ -34,6 +34,10 @@ export function arg(name: string, argv = process.argv.slice(2)): string {
   return v
 }
 
+export function optArg(name: string, argv = process.argv.slice(2)): string | undefined {
+  return argv.includes(`--${name}`) ? arg(name, argv) : undefined
+}
+
 export function intArg(name: string, argv = process.argv.slice(2)): number {
   const n = Number(arg(name, argv))
   if (!Number.isInteger(n) || n < 1) throw new Error(`--${name} must be a positive integer.`)

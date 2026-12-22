@@ -1,50 +1,65 @@
 import { describe, expect, it } from 'vitest'
 import { CostMeter } from '../cost'
-import { generateDay } from '../generate-day'
-import { InvalidOutputError, RefusalError, TruncatedError } from '../llm'
+import { ExistingDraftsError, generateDay } from '../generate-day'
+import { FALLBACK_BETA, InvalidOutputError, RefusalError, TruncatedError } from '../llm'
 import { loadPlan } from '../plan'
 import { ApprovedConflictError } from '../sanity'
-import { FakeStore, FIXTURE_PLAN, day2Draft, day2Review, fakeAnthropic, message, silent } from './helpers'
+import { FakeStore, FIXTURE_PLAN, day2Draft, day2Review, fakeAnthropic, message, silent, type Scripted } from './helpers'
 
 const plan = await loadPlan(FIXTURE_PLAN)
 
-function setup(queue: ReturnType<typeof message>[]) {
-  const { client, calls } = fakeAnthropic(queue)
-  const store = new FakeStore()
+function setup(queue: Scripted[], store = new FakeStore()) {
+  const { client, calls, headers } = fakeAnthropic(queue)
   const meter = new CostMeter()
-  const run = () => generateDay({ anthropic: client, store, meter, out: silent }, { plan, region: 'rome', dayNumber: 2 })
-  return { calls, store, meter, run }
+  const saved: unknown[] = []
+  const warnings: string[] = []
+  const out = { log: () => {}, warn: (s: string) => warnings.push(s) }
+  const deps = {
+    anthropic: client,
+    store,
+    meter,
+    out,
+    saveDraft: async (d: unknown) => {
+      saved.push(d)
+      return `runs/draft-${saved.length}.json`
+    },
+  }
+  const run = (extra: { overwriteDrafts?: boolean; fromDraft?: string } = {}) =>
+    generateDay(deps, { plan, region: 'rome', dayNumber: 2, ...extra })
+  return { calls, headers, store, meter, saved, warnings, run }
 }
 
 const draftMsg = (d: unknown = day2Draft()) => message(JSON.stringify(d))
 const reviewMsg = () => message(JSON.stringify(day2Review()), { model: 'claude-sonnet-5-5' })
+const labels = (m: CostMeter) => m.llm.map((c) => c.label)
 
 describe('generateDay', () => {
   it('drafts with Opus (high effort, json schema, fallback) and reviews with Sonnet (medium)', async () => {
-    const { calls, store, run } = setup([draftMsg(), reviewMsg()])
+    const { calls, headers, store, run } = setup([draftMsg(), reviewMsg()])
     await run()
     expect(calls).toHaveLength(2)
     const [draft, review] = calls
     expect(draft).toMatchObject({
       model: 'claude-opus-5-5',
+      stream: true,
       output_config: { effort: 'high', format: { type: 'json_schema' } },
-      betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
     })
+    expect(Object.keys(draft.output_config.format).sort()).toEqual(['schema', 'type'])
     expect(draft.max_tokens).toBeGreaterThanOrEqual(32000)
     expect(draft.system).toContain('Spark')
     expect(draft.messages[0].content).toContain('w_cornetto')
     expect(review).toMatchObject({
       model: 'claude-sonnet-5-5',
       output_config: { effort: 'medium', format: { type: 'json_schema' } },
-      betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
     })
     expect(review.messages[0].content).toContain('w_cornetto')
+    for (const h of headers) expect(h['anthropic-beta']).toContain(FALLBACK_BETA)
     expect(store.commits).toHaveLength(1)
   })
 
-  it('retries once with the validation errors when output fails the schema', async () => {
+  it('retries once with the validation errors when output fails the content checks', async () => {
     const bad = day2Draft()
     bad.story.body += ' [[w_pizza|una pizza]]'
     const { calls, store, meter, run } = setup([draftMsg(bad), draftMsg(), reviewMsg()])
@@ -54,44 +69,77 @@ describe('generateDay', () => {
     expect(retry).toContain('w_pizza')
     expect(retry).toMatch(/validation/i)
     expect(store.commits).toHaveLength(1)
-    expect(meter.llm.filter((c) => c.label.startsWith('draft'))).toHaveLength(2)
+    expect(labels(meter)).toEqual(['draft', 'draft (retry)', 'review'])
+  })
+
+  it('retries once when the JSON does not match the schema (zod), with tokens logged', async () => {
+    const bad = day2Draft()
+    delete bad.story.title
+    const { calls, meter, store, run } = setup([draftMsg(bad), draftMsg(), reviewMsg()])
+    await run()
+    expect(calls).toHaveLength(3)
+    expect(calls[1].messages[0].content).toContain('story.title')
+    expect(labels(meter)).toEqual(['draft', 'draft (retry)', 'review'])
+    expect(store.commits).toHaveLength(1)
   })
 
   it('treats schema_enforcement_failed as invalid output and retries once', async () => {
-    const { calls, store, run } = setup([message('', { stop_reason: 'schema_enforcement_failed' as any }), draftMsg(), reviewMsg()])
+    const { calls, meter, store, run } = setup([
+      message('{"story": {', { stop_reason: 'schema_enforcement_failed' as any }),
+      draftMsg(),
+      reviewMsg(),
+    ])
     await run()
     expect(calls).toHaveLength(3)
     expect(calls[1].messages[0].content).toMatch(/schema_enforcement_failed/)
+    expect(labels(meter)).toEqual(['draft', 'draft (retry)', 'review'])
     expect(store.commits).toHaveLength(1)
   })
 
   it('fails after a second invalid output and writes nothing', async () => {
-    const { calls, store, run } = setup([message('{"nope": true}'), message('still not it')])
+    const { calls, meter, store, run } = setup([message('{"nope": true}'), message('still not it')])
     await expect(run()).rejects.toBeInstanceOf(InvalidOutputError)
     expect(calls).toHaveLength(2)
+    expect(labels(meter)).toEqual(['draft', 'draft (retry)'])
     expect(store.commits).toHaveLength(0)
   })
 
   it('stops on refusal with a clear message and writes nothing', async () => {
-    const { calls, store, run } = setup([
+    const { calls, meter, store, run } = setup([
       message('', { stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'bio', explanation: null } } as any),
     ])
-    await expect(run()).rejects.toThrow(RefusalError)
-    await expect(Promise.reject(new RefusalError('draft', 'bio'))).rejects.toThrow(/declined/)
+    const err = await run().catch((e) => e)
+    expect(err).toBeInstanceOf(RefusalError)
+    expect(err.message).toMatch(/declined.*"bio"/)
+    expect(err.message).toMatch(/no fallback model was available/)
     expect(calls).toHaveLength(1)
+    expect(labels(meter)).toEqual(['draft'])
     expect(store.commits).toHaveLength(0)
   })
 
-  it('errors on max_tokens without retrying', async () => {
-    const { calls, store, run } = setup([message('{"story":', { stop_reason: 'max_tokens' })])
+  it('names the fallback only when one ran', () => {
+    expect(new RefusalError('draft', 'cyber', true).message).toMatch(/fallback model declined too/)
+  })
+
+  it('errors on truncated output (max_tokens) without retrying, tokens logged', async () => {
+    const { calls, meter, store, run } = setup([message('{"story": {"title": "A mor', { stop_reason: 'max_tokens' })])
     await expect(run()).rejects.toBeInstanceOf(TruncatedError)
     expect(calls).toHaveLength(1)
+    expect(meter.llm).toEqual([expect.objectContaining({ label: 'draft', input_tokens: 1000, output_tokens: 2000 })])
+    expect(store.commits).toHaveLength(0)
+  })
+
+  it('meters what was streamed when the stream fails midway', async () => {
+    const { meter, store, run } = setup([{ streamError: 'Overloaded', partialText: '{"story":', input_tokens: 1234 }])
+    await expect(run()).rejects.toThrow(/Overloaded/)
+    expect(meter.llm).toEqual([expect.objectContaining({ label: 'draft (failed)', input_tokens: 1234 })])
     expect(store.commits).toHaveLength(0)
   })
 
   it('refuses before any model call when a published document is approved', async () => {
-    const { calls, store, run } = setup([draftMsg(), reviewMsg()])
+    const store = new FakeStore()
     store.docs.set('story-rome-2', { _id: 'story-rome-2', _type: 'story', status: 'approved' })
+    const { calls, run } = setup([draftMsg(), reviewMsg()], store)
     const err = await run().catch((e) => e)
     expect(err).toBeInstanceOf(ApprovedConflictError)
     expect(err.message).toContain('story-rome-2')
@@ -100,15 +148,17 @@ describe('generateDay', () => {
   })
 
   it('refuses when a day word id already belongs to another document', async () => {
-    const { calls, store, run } = setup([draftMsg(), reviewMsg()])
+    const store = new FakeStore()
     store.docs.set('word-rome-6-caffe', { _id: 'word-rome-6-caffe', _type: 'word', wordId: 'w_caffe', status: 'approved' })
+    const { calls, run } = setup([draftMsg(), reviewMsg()], store)
     await expect(run()).rejects.toThrow(/w_caffe.*word-rome-6-caffe/)
     expect(calls).toHaveLength(0)
   })
 
   it('fails clearly when the region does not exist in Sanity', async () => {
-    const { calls, store, run } = setup([draftMsg(), reviewMsg()])
+    const store = new FakeStore()
     store.regions = {}
+    const { calls, run } = setup([draftMsg(), reviewMsg()], store)
     await expect(run()).rejects.toThrow(/region "rome"/)
     expect(calls).toHaveLength(0)
   })
@@ -138,11 +188,44 @@ describe('generateDay', () => {
     expect(meter.llm.map((c) => c.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5'])
   })
 
-  it('re-running replaces the same drafts instead of duplicating', async () => {
-    const { store, run } = setup([draftMsg(), reviewMsg(), draftMsg(), reviewMsg()])
+  it('requires --overwrite-drafts when drafts exist, before any model call', async () => {
+    const store = new FakeStore()
+    store.docs.set('drafts.story-rome-2', { _id: 'drafts.story-rome-2', _type: 'story', status: 'in_review' })
+    const { calls, run } = setup([draftMsg(), reviewMsg()], store)
+    const err = await run().catch((e) => e)
+    expect(err).toBeInstanceOf(ExistingDraftsError)
+    expect(err.message).toContain('drafts.story-rome-2')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('re-running with --overwrite-drafts replaces the same drafts instead of duplicating', async () => {
+    const { store, warnings, run } = setup([draftMsg(), reviewMsg(), draftMsg(), reviewMsg()])
     await run()
     const n = store.docs.size
-    await run()
+    await run({ overwriteDrafts: true })
     expect(store.docs.size).toBe(n)
+    expect(warnings.join()).toMatch(/Overwriting existing drafts/)
+  })
+
+  it('keeps the draft when the review fails, and resumes from it without a new draft call', async () => {
+    const first = setup([draftMsg(), message('', { stop_reason: 'refusal', model: 'claude-sonnet-5-5' } as any)])
+    await expect(first.run()).rejects.toBeInstanceOf(RefusalError)
+    expect(first.saved).toHaveLength(1)
+    expect(first.warnings.join()).toMatch(/--from-draft runs\/draft-1\.json/)
+    expect(first.store.commits).toHaveLength(0)
+
+    const second = setup([reviewMsg()])
+    await second.run({ fromDraft: JSON.stringify(first.saved[0]) })
+    expect(second.calls.map((c) => c.model)).toEqual(['claude-sonnet-5-5'])
+    expect(second.store.commits).toHaveLength(1)
+    expect(second.saved).toHaveLength(0)
+  })
+
+  it('rejects a saved draft that no longer validates, before any call', async () => {
+    const bad = day2Draft()
+    bad.words.pop()
+    const { calls, run } = setup([reviewMsg()])
+    await expect(run({ fromDraft: JSON.stringify(bad) })).rejects.toThrow(/saved draft does not validate/)
+    expect(calls).toHaveLength(0)
   })
 })

@@ -79,9 +79,16 @@ export function draftSchema(ctx: DraftContext) {
 
 export type Draft = z.infer<ReturnType<typeof draftSchema>>
 
-/** Structured-output format for the draft call. */
-export function draftFormat(ctx: DraftContext) {
-  return betaZodOutputFormat(draftSchema(ctx))
+/**
+ * JSON schema for `output_config.format` (unsupported constraints moved into
+ * descriptions by the SDK). Only the schema is used: validation is local.
+ */
+export function jsonSchemaOf(schema: z.ZodType): Record<string, unknown> {
+  return betaZodOutputFormat(schema).schema as Record<string, unknown>
+}
+
+export function draftJsonSchema(ctx: DraftContext): Record<string, unknown> {
+  return jsonSchemaOf(draftSchema(ctx))
 }
 
 const MARKER = /\[\[([^[\]|]+)\|([^[\]|]+)\]\]/g

@@ -21,31 +21,23 @@ export interface ExistingDoc {
   status?: string
 }
 
-export interface NarratableDoc {
-  _id: string
-  _type: 'story' | 'word' | string
-  _rev: string
-  status?: string
-  body?: string
-  italian?: string
-  article?: string
-  hasAudio: boolean
-}
 
 /** Everything the scripts read from or write to Sanity. */
 export interface ContentStore {
-  /** Existing documents among `ids` (published and/or draft ids). */
+  /** Existing documents among exactly `ids` (pass draft ids explicitly). */
   getDocuments(ids: string[]): Promise<ExistingDoc[]>
+  /** Full documents among exactly `ids`. */
+  fetchDocs(ids: string[]): Promise<Record<string, any>[]>
   /** The region document by slug; `published` is false when only a draft exists. */
   findRegion(slug: string): Promise<{ _id: string; published: boolean } | null>
   /** Word documents (published or draft) that use any of `wordIds`. */
   findWordsByWordId(wordIds: string[]): Promise<{ _id: string; wordId: string }[]>
-  /** Published story `story` and published words whose id starts with `wordPrefix`. */
-  listNarratable(q: { story: string; wordPrefix: string }): Promise<NarratableDoc[]>
   /** One transaction: createOrReplace `docs`, delete `deleteIds`. */
   commit(docs: SanityDoc[], deleteIds: string[]): Promise<void>
   /** Uploads an mp3 file asset and returns its asset id. */
   uploadAudio(bytes: Buffer, filename: string): Promise<string>
+  /** Creates a document; fails if one with that id already exists. */
+  createIfAbsent(doc: SanityDoc): Promise<void>
   /** Sets fields on one document, only if it is still at `ifRevisionId`. */
   patch(id: string, set: Record<string, unknown>, ifRevisionId?: string): Promise<void>
 }
@@ -91,9 +83,12 @@ export class ApprovedConflictError extends Error {
   }
 }
 
-/** Throws when any published version of `ids` is approved. */
+/**
+ * Throws when any published version of `ids` is approved. Returns the
+ * existing published and draft documents for `ids`.
+ */
 export async function assertWritable(store: ContentStore, ids: string[]): Promise<ExistingDoc[]> {
-  const existing = await store.getDocuments(ids)
+  const existing = await store.getDocuments([...ids, ...ids.map(draftId)])
   const approved = existing.filter((d) => !d._id.startsWith('drafts.') && d.status === 'approved').map((d) => d._id)
   if (approved.length) throw new ApprovedConflictError(approved)
   return existing
@@ -267,8 +262,11 @@ export class SanitySdkStore implements ContentStore {
   constructor(private readonly client: SanityClient) {}
 
   async getDocuments(ids: string[]): Promise<ExistingDoc[]> {
-    const all = [...ids, ...ids.map(draftId)]
-    return this.client.fetch(`*[_id in $ids]{_id, _type, status}`, { ids: all })
+    return this.client.fetch(`*[_id in $ids]{_id, _type, status}`, { ids })
+  }
+
+  async fetchDocs(ids: string[]): Promise<Record<string, any>[]> {
+    return this.client.fetch(`*[_id in $ids]`, { ids })
   }
 
   async findRegion(slug: string) {
@@ -282,20 +280,15 @@ export class SanitySdkStore implements ContentStore {
     return this.client.fetch(`*[_type == "word" && wordId in $wordIds]{_id, wordId}`, { wordIds })
   }
 
-  async listNarratable(q: { story: string; wordPrefix: string }): Promise<NarratableDoc[]> {
-    return this.client.fetch(
-      `*[(_type == "story" && _id == $story) || (_type == "word" && string::startsWith(_id, $wordPrefix))]{
-        _id, _type, _rev, status, body, italian, article, "hasAudio": defined(audio.asset)
-      }`,
-      q,
-    )
-  }
-
   async commit(docs: SanityDoc[], deleteIds: string[]): Promise<void> {
     let tx = this.client.transaction()
     for (const d of docs) tx = tx.createOrReplace(d)
     for (const id of deleteIds) tx = tx.delete(id)
     await tx.commit()
+  }
+
+  async createIfAbsent(doc: SanityDoc): Promise<void> {
+    await this.client.create(doc)
   }
 
   async uploadAudio(bytes: Buffer, filename: string): Promise<string> {

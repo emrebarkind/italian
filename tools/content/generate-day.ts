@@ -1,12 +1,14 @@
 // npm --prefix tools/content run generate -- --region rome --day 2 --plan plans/rome.yaml
+//   [--overwrite-drafts] [--from-draft runs/draft-rome-2-<time>.json]
 //
 // Drafts one day with Claude Opus 5.5, has Claude Sonnet 5.5 review it
 // independently, and writes everything to Sanity as `in_review` drafts.
 // Never approves anything and never overwrites approved documents.
-import { resolve } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appendRunLog, CostMeter } from './cost'
-import { arg, createAnthropic, createStore, intArg, isMain, RUNS_DIR, type Out } from './cli'
+import { arg, createAnthropic, createStore, flag, intArg, isMain, optArg, RUNS_DIR, type Out } from './cli'
 import { callStructured, type StreamingClient } from './llm'
 import { loadPlan, planDay, wordIdsOf, type Plan } from './plan'
 import { dayBrief, loadPrompt } from './prompts'
@@ -20,7 +22,7 @@ import {
   type ContentStore,
   type SanityDoc,
 } from './sanity'
-import { draftFormat, parseDraft } from './schema'
+import { draftJsonSchema, parseDraft, type Draft } from './schema'
 
 export const DRAFT_MODEL = 'claude-opus-5-5'
 export const DRAFT_EFFORT = 'high'
@@ -31,19 +33,46 @@ export interface GenerateDeps {
   store: ContentStore
   meter: CostMeter
   out: Out
+  /** Keeps a paid-for draft so a failed later step can resume; returns the file path. */
+  saveDraft: (draft: Draft, region: string, dayNumber: number) => Promise<string>
 }
 
-export async function generateDay(
-  deps: GenerateDeps,
-  opts: { plan: Plan; region: string; dayNumber: number },
-): Promise<{ docs: SanityDoc[] }> {
+export interface GenerateOpts {
+  plan: Plan
+  region: string
+  dayNumber: number
+  /** Replace drafts that already exist for this day (unpublished Studio edits are lost). */
+  overwriteDrafts?: boolean
+  /** Draft JSON saved by an earlier run: skips the draft call. */
+  fromDraft?: string
+}
+
+export class ExistingDraftsError extends Error {
+  constructor(readonly ids: string[]) {
+    super(
+      `Drafts already exist for this day: ${ids.join(', ')}.\n` +
+        'Re-running replaces them and loses any unpublished edits made in Studio. ' +
+        'Publish or discard what you want to keep, or re-run with --overwrite-drafts.',
+    )
+    this.name = 'ExistingDraftsError'
+  }
+}
+
+export async function generateDay(deps: GenerateDeps, opts: GenerateOpts): Promise<{ docs: SanityDoc[] }> {
   const { plan, region, dayNumber } = opts
   if (plan.region !== region) throw new Error(`The plan is for region "${plan.region}", not "${region}".`)
   const day = planDay(plan, dayNumber)
   const ids = docIds(region, dayNumber)
   const wordIds = wordIdsOf(day)
+  const ctx = { plan, day }
 
   // Checks that cost nothing come before any model call.
+  let resumed: Draft | undefined
+  if (opts.fromDraft !== undefined) {
+    const r = parseDraft(opts.fromDraft, ctx)
+    if (!r.ok) throw new Error(`The saved draft does not validate for ${region} day ${dayNumber}:\n${r.errors.map((e) => `  - ${e}`).join('\n')}`)
+    resumed = r.value
+  }
   const regionDoc = await deps.store.findRegion(region)
   if (!regionDoc) throw new Error(`No region "${region}" in Sanity. Create it in Studio (slug "${region}") first.`)
   const conflicts = (await deps.store.findWordsByWordId(wordIds)).filter(
@@ -57,52 +86,87 @@ export async function generateDay(
     )
   }
   const targets = targetIds(plan, day)
-  await assertWritable(deps.store, targets)
-
-  deps.out.log(`Drafting ${region} day ${dayNumber} (“${day.theme}”) with ${DRAFT_MODEL}…`)
-  const ctx = { plan, day }
-  const draft = await callStructured(deps.anthropic, deps.meter, {
-    label: 'draft',
-    model: DRAFT_MODEL,
-    effort: DRAFT_EFFORT,
-    maxTokens: DRAFT_MAX_TOKENS,
-    system: await loadPrompt('draft-day', { cefr: plan.cefr }),
-    user: dayBrief(plan, day),
-    format: draftFormat(ctx),
-    parse: (text) => parseDraft(text, ctx),
-  })
-
-  deps.out.log('Reviewing the draft independently…')
-  const review = await reviewDay(deps.anthropic, deps.meter, { plan, day, draft })
-
-  // Re-check right before writing: the editor may have approved meanwhile.
   const existing = await assertWritable(deps.store, targets)
-  const published = new Set(existing.filter((d) => !d._id.startsWith('drafts.')).map((d) => d._id))
-  const { docs, deleteIds } = buildDraftDocuments({ plan, day, draft, review, region: regionDoc, published })
-  await writeDrafts(deps.store, docs, deleteIds)
+  const drafts = existing.filter((d) => d._id.startsWith('drafts.')).map((d) => d._id)
+  if (drafts.length) {
+    if (!opts.overwriteDrafts) throw new ExistingDraftsError(drafts)
+    deps.out.warn(`Overwriting existing drafts: ${drafts.join(', ')}`)
+  }
 
-  const fixes = review.items.filter((i) => i.verdict === 'fix').length
-  deps.out.log(`Wrote ${docs.length} drafts (status in_review). Review: ${fixes} item(s) to fix.`)
-  deps.out.log(review.summary)
-  return { docs }
+  let draft: Draft
+  if (resumed) {
+    deps.out.log(`Using the saved draft for ${region} day ${dayNumber}; no draft call.`)
+    draft = resumed
+  } else {
+    deps.out.log(`Drafting ${region} day ${dayNumber} (“${day.theme}”) with ${DRAFT_MODEL}…`)
+    draft = await callStructured(deps.anthropic, deps.meter, {
+      label: 'draft',
+      model: DRAFT_MODEL,
+      effort: DRAFT_EFFORT,
+      maxTokens: DRAFT_MAX_TOKENS,
+      system: await loadPrompt('draft-day', { cefr: plan.cefr }),
+      user: dayBrief(plan, day),
+      schema: draftJsonSchema(ctx),
+      parse: (text) => parseDraft(text, ctx),
+    })
+  }
+
+  try {
+    deps.out.log('Reviewing the draft independently…')
+    const review = await reviewDay(deps.anthropic, deps.meter, { plan, day, draft })
+
+    // Re-check right before writing: the editor may have approved meanwhile.
+    const now = await assertWritable(deps.store, targets)
+    const published = new Set(now.filter((d) => !d._id.startsWith('drafts.')).map((d) => d._id))
+    const { docs, deleteIds } = buildDraftDocuments({ plan, day, draft, review, region: regionDoc, published })
+    await writeDrafts(deps.store, docs, deleteIds)
+
+    const fixes = review.items.filter((i) => i.verdict === 'fix').length
+    deps.out.log(`Wrote ${docs.length} drafts (status in_review). Review: ${fixes} item(s) to fix.`)
+    deps.out.log(review.summary)
+    return { docs }
+  } catch (e) {
+    if (!resumed) {
+      const file = await deps.saveDraft(draft, region, dayNumber)
+      deps.out.warn(`The draft was kept in ${file}. Resume without paying for it again with --from-draft ${file}`)
+    }
+    throw e
+  }
+}
+
+/** Default `saveDraft`: runs/draft-<region>-<day>-<time>.json. */
+export function draftSaver(dir: string) {
+  return async (draft: Draft, region: string, dayNumber: number) => {
+    await mkdir(dir, { recursive: true })
+    const file = join(dir, `draft-${region}-${dayNumber}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
+    await writeFile(file, JSON.stringify(draft, null, 2) + '\n')
+    return file
+  }
 }
 
 async function main() {
   const region = arg('region')
   const dayNumber = intArg('day')
   const planPath = resolve(process.cwd(), arg('plan'))
+  const fromDraftPath = optArg('from-draft')
+  const overwriteDrafts = flag('overwrite-drafts')
   const meter = new CostMeter()
   const out: Out = { log: (s) => console.log(s), warn: (s) => console.warn(s) }
   let error: string | undefined
   try {
     const plan = await loadPlan(planPath)
-    await generateDay({ anthropic: createAnthropic(), store: createStore(), meter, out }, { plan, region, dayNumber })
+    const fromDraft = fromDraftPath ? await readFile(resolve(process.cwd(), fromDraftPath), 'utf8') : undefined
+    await generateDay(
+      { anthropic: createAnthropic(), store: createStore(), meter, out, saveDraft: draftSaver(RUNS_DIR) },
+      { plan, region, dayNumber, overwriteDrafts, fromDraft },
+    )
   } catch (e) {
     error = (e as Error).message
     console.error(`\n${error}`)
     process.exitCode = 1
   } finally {
-    const file = await appendRunLog(RUNS_DIR, { command: 'generate', args: { region, day: dayNumber, plan: planPath }, error }, meter)
+    const args = { region, day: dayNumber, plan: planPath, fromDraft: fromDraftPath, overwriteDrafts }
+    const file = await appendRunLog(RUNS_DIR, { command: 'generate', args, error }, meter)
     console.log(`${meter.summary()} (logged to ${file})`)
   }
 }

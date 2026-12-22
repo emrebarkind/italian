@@ -1,21 +1,31 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CostMeter } from '../cost'
-import { alignmentPoints, ElevenLabsTts, narrateDay, wordSpeech, type Tts } from '../narrate'
+import { alignmentPoints, ElevenLabsTts, narrateDay, wordSpeech, writeNarrationDraft, type Tts } from '../narrate'
 import { FakeStore } from './helpers'
 
 const BODY = 'Order [[w_caffe|un caffè]] now. Then go.'
 const SURFACE = 'Order un caffè now. Then go.'
+const ref = (id: string) => ({ _type: 'reference', _ref: id })
 
 function seed(store: FakeStore) {
-  store.docs.set('story-rome-2', { _id: 'story-rome-2', _type: 'story', status: 'approved', body: BODY, _rev: 'r1' })
-  store.docs.set('drafts.story-rome-2', { _id: 'drafts.story-rome-2', _type: 'story', status: 'approved', body: 'x' })
+  store.docs.set('day-rome-2', {
+    _id: 'day-rome-2',
+    _type: 'day',
+    status: 'in_review',
+    story: ref('story-rome-2'),
+    words: [ref('word-rome-2-caffe'), ref('word-rome-2-acqua'), ref('word-rome-2-conto'), ref('word-other-x')],
+  })
+  store.docs.set('story-rome-2', { _id: 'story-rome-2', _type: 'story', status: 'approved', title: 'T', body: BODY, _rev: 'r1' })
   store.docs.set('word-rome-2-caffe', { _id: 'word-rome-2-caffe', _type: 'word', status: 'approved', italian: 'caffè', article: 'il', _rev: 'r2' })
-  store.docs.set('word-rome-2-acqua', { _id: 'word-rome-2-acqua', _type: 'word', status: 'approved', italian: 'acqua', article: "l'" })
-  store.docs.set('word-rome-2-conto', { _id: 'word-rome-2-conto', _type: 'word', status: 'in_review', italian: 'conto', article: 'il' })
+  store.docs.set('word-rome-2-acqua', { _id: 'word-rome-2-acqua', _type: 'word', status: 'approved', italian: 'acqua', article: "l'", _rev: 'r3' })
+  store.docs.set('word-rome-2-conto', { _id: 'word-rome-2-conto', _type: 'word', status: 'in_review', italian: 'conto', article: 'il', _rev: 'r4' })
+  // Not referenced by the day: never narrated even though it matches the id prefix.
+  store.docs.set('word-rome-2-extra', { _id: 'word-rome-2-extra', _type: 'word', status: 'approved', italian: 'extra', _rev: 'r5' })
 }
 
 function fakeTts() {
   const texts: string[] = []
+  let built = 0
   const tts: Tts = {
     async withTimestamps(text) {
       texts.push(text)
@@ -26,69 +36,155 @@ function fakeTts() {
       }
     },
   }
-  return { tts, texts }
+  return {
+    factory: () => {
+      built++
+      return tts
+    },
+    texts,
+    built: () => built,
+  }
 }
 
-const run = (store: FakeStore, tts: Tts, yes: boolean, lines: string[] = [], force = false) =>
+const run = (store: FakeStore, tts: () => Tts, yes: boolean, lines: string[] = [], force = false) =>
   narrateDay(
     { store, tts, meter: new CostMeter(), out: { log: (s: string) => lines.push(s), warn: (s: string) => lines.push(s) } },
     { region: 'rome', dayNumber: 2, yes, force, usdPer1kChars: 0.08 },
   )
 
 describe('narrateDay', () => {
-  it('without --yes prints the estimate and calls no API', async () => {
+  it('without --yes prints the estimate, builds no TTS client and calls no API', async () => {
     const store = new FakeStore()
     seed(store)
-    const { tts, texts } = fakeTts()
+    const t = fakeTts()
     const lines: string[] = []
-    await run(store, tts, false, lines)
-    expect(texts).toHaveLength(0)
+    await run(store, t.factory, false, lines)
+    expect(t.built()).toBe(0)
+    expect(t.texts).toHaveLength(0)
     expect(store.uploads).toHaveLength(0)
     expect(store.patches).toHaveLength(0)
+    expect(store.created).toHaveLength(0)
     const chars = SURFACE.length + 'il caffè'.length + "l'acqua".length
     const out = lines.join('\n')
     expect(out).toContain(`${chars} characters`)
     expect(out).toMatch(/--yes/)
   })
 
-  it('skips unapproved documents and never narrates drafts', async () => {
+  it("narrates only the published day's approved story and words", async () => {
     const store = new FakeStore()
     seed(store)
-    const { tts, texts } = fakeTts()
+    const t = fakeTts()
     const lines: string[] = []
-    await run(store, tts, true, lines)
-    expect(texts).toEqual([SURFACE, "l'acqua", 'il caffè'])
-    expect(store.patches.map((p) => p.id).sort()).toEqual(['story-rome-2', 'word-rome-2-acqua', 'word-rome-2-caffe'])
-    expect(lines.join('\n')).toMatch(/word-rome-2-conto.*not approved/)
-    expect(lines.join('\n')).toMatch(/drafts\.story-rome-2 has unpublished edits/)
+    await run(store, t.factory, true, lines)
+    expect(t.texts).toEqual([SURFACE, 'il caffè', "l'acqua"])
+    const out = lines.join('\n')
+    expect(out).toMatch(/word-rome-2-conto.*not approved/)
+    expect(out).toMatch(/word-other-x.*not published/)
+    expect(out).not.toMatch(/word-rome-2-extra/)
   })
 
-  it('writes the audio asset and alignment on the published story', async () => {
+  it('fails clearly when the day is not published', async () => {
     const store = new FakeStore()
     seed(store)
-    const { tts } = fakeTts()
-    await run(store, tts, true)
-    const p = store.patches.find((x) => x.id === 'story-rome-2')!
-    expect(p.ifRevisionId).toBe('r1')
-    expect(p.set.audio).toEqual({ _type: 'file', asset: { _type: 'reference', _ref: 'file-1-mp3' } })
-    const points = p.set.alignment as any[]
+    store.docs.delete('day-rome-2')
+    await expect(run(store, fakeTts().factory, true)).rejects.toThrow(/day-rome-2 is not published/)
+  })
+
+  it('never patches published documents: audio goes on a draft copy for the editor to hear', async () => {
+    const store = new FakeStore()
+    seed(store)
+    await run(store, fakeTts().factory, true)
+    expect(store.patches).toHaveLength(0)
+    expect(store.docs.get('story-rome-2')!.audio).toBeUndefined()
+
+    const draft = store.docs.get('drafts.story-rome-2')!
+    expect(draft).toMatchObject({ _type: 'story', status: 'approved', title: 'T', body: BODY })
+    expect(draft._rev).toBeUndefined()
+    expect(draft.audio).toEqual({ _type: 'file', asset: { _type: 'reference', _ref: 'file-1-mp3' } })
+    const points = draft.alignment as any[]
     expect(points.map((a) => a.charStart)).toEqual([0, 6, 9, 15, 20, 25])
     expect(points[1]).toMatchObject({ _type: 'alignmentPoint', charStart: 6, startSec: 0.6 })
     expect(points.every((a) => typeof a._key === 'string')).toBe(true)
-    const w = store.patches.find((x) => x.id === 'word-rome-2-caffe')!
-    expect(w.set.alignment).toBeUndefined()
+
+    const word = store.docs.get('drafts.word-rome-2-caffe')!
+    expect(word).toMatchObject({ status: 'approved', italian: 'caffè' })
+    expect(word.audio).toBeTruthy()
+    expect(word.alignment).toBeUndefined()
+    expect(store.created.map((d) => d._id).sort()).toEqual([
+      'drafts.story-rome-2',
+      'drafts.word-rome-2-acqua',
+      'drafts.word-rome-2-caffe',
+    ])
+  })
+
+  it('patches an existing draft at its revision when its text matches', async () => {
+    const store = new FakeStore()
+    seed(store)
+    store.docs.set('drafts.word-rome-2-caffe', {
+      ...store.docs.get('word-rome-2-caffe'),
+      _id: 'drafts.word-rome-2-caffe',
+      exampleEn: 'edited',
+      _rev: 'd1',
+    })
+    await run(store, fakeTts().factory, true)
+    expect(store.patches).toEqual([
+      expect.objectContaining({ id: 'drafts.word-rome-2-caffe', ifRevisionId: 'd1', set: { audio: expect.anything() } }),
+    ])
+    expect(store.docs.get('drafts.word-rome-2-caffe')!.exampleEn).toBe('edited')
+  })
+
+  it('skips a document whose draft has different text', async () => {
+    const store = new FakeStore()
+    seed(store)
+    store.docs.set('drafts.story-rome-2', { ...store.docs.get('story-rome-2'), _id: 'drafts.story-rome-2', body: 'New text.' })
+    const t = fakeTts()
+    const lines: string[] = []
+    await run(store, t.factory, true, lines)
+    expect(t.texts).not.toContain(SURFACE)
+    expect(lines.join('\n')).toMatch(/story-rome-2: its draft has unpublished text edits/)
+  })
+
+  it('does not attach audio if the published document changed meanwhile', async () => {
+    const store = new FakeStore()
+    seed(store)
+    const t = fakeTts()
+    const realUpload = store.uploadAudio.bind(store)
+    store.uploadAudio = async (b, f) => {
+      store.docs.get('story-rome-2')!._rev = 'r1-changed'
+      return realUpload(b, f)
+    }
+    const lines: string[] = []
+    await run(store, t.factory, true, lines)
+    expect(store.docs.has('drafts.story-rome-2')).toBe(false)
+    expect(lines.join('\n')).toMatch(/story-rome-2 changed while narrating/)
   })
 
   it('skips already narrated documents unless --force', async () => {
     const store = new FakeStore()
     seed(store)
     store.docs.get('word-rome-2-caffe')!.audio = { asset: { _ref: 'old' } }
-    const { tts, texts } = fakeTts()
-    await run(store, tts, true)
-    expect(texts).not.toContain('il caffè')
+    const t = fakeTts()
+    await run(store, t.factory, true)
+    expect(t.texts).not.toContain('il caffè')
+    expect(t.texts).toContain("l'acqua")
+    // Narrated drafts await the editor; a second run skips them too.
     const again = fakeTts()
-    await run(store, again.tts, true, [], true)
-    expect(again.texts).toContain('il caffè')
+    await run(store, again.factory, true)
+    expect(again.texts).toEqual([])
+    const forced = fakeTts()
+    await run(store, forced.factory, true, [], true)
+    expect(forced.texts).toContain('il caffè')
+  })
+})
+
+describe('writeNarrationDraft', () => {
+  it('refuses to write any field other than audio/alignment', async () => {
+    const store = new FakeStore()
+    seed(store)
+    const published = store.docs.get('story-rome-2')!
+    await expect(
+      writeNarrationDraft(store, { id: 'story-rome-2', published, text: 'x' }, { status: 'approved' }),
+    ).rejects.toThrow(/only write audio\/alignment/)
   })
 })
 

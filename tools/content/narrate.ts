@@ -1,14 +1,15 @@
 // npm --prefix tools/content run narrate -- --region rome --day 2 [--yes] [--force]
 //
-// Narrates the day's *approved* (published) story and words with Giulia's
+// Narrates the published day's *approved* story and words with Giulia's
 // ElevenLabs voice. Prints characters and estimated cost first; spends
 // nothing without --yes. Uploads the mp3 to Sanity and sets `audio` (the
-// app reads `audio.asset->url`) and, for stories, `alignment`.
+// app reads `audio.asset->url`) and, for stories, `alignment` on a DRAFT of
+// each document: the editor listens in Studio and publishes (spec §5.4).
 import { fileURLToPath } from 'node:url'
 import { markupToText } from '../../cms/schemaTypes/storyBody'
 import { arg, createStore, env, flag, intArg, isMain, RUNS_DIR, type Out } from './cli'
 import { appendRunLog, CostMeter, DEFAULT_TTS_USD_PER_1K_CHARS, ttsUsd } from './cost'
-import { docIds, type ContentStore, type NarratableDoc } from './sanity'
+import { docIds, draftId, type ContentStore } from './sanity'
 
 export const TTS_MODEL = 'eleven_multilingual_v2'
 export const TTS_OUTPUT_FORMAT = 'mp3_44100_128'
@@ -86,14 +87,22 @@ export function wordSpeech(article: string | undefined, italian: string): string
   return /['’]$/.test(article) ? `${article}${italian}` : `${article} ${italian}`
 }
 
+/** What is read aloud for a story or word document. */
+export function narrationText(doc: Record<string, any>): string {
+  return doc._type === 'story' ? markupToText(doc.body ?? '') : wordSpeech(doc.article, doc.italian ?? '')
+}
+
 interface Job {
-  doc: NarratableDoc
+  id: string
+  published: Record<string, any>
+  draft?: Record<string, any>
   text: string
 }
 
 export interface NarrateDeps {
   store: ContentStore
-  tts: Tts
+  /** Built only when audio is actually generated (a dry run needs no keys). */
+  tts: () => Tts
   meter: CostMeter
   out: Out
 }
@@ -106,30 +115,72 @@ export interface NarrateOpts {
   usdPer1kChars: number
 }
 
+/** The only fields narration may write, and only onto a draft. */
+export const NARRATION_FIELDS = ['audio', 'alignment'] as const
+
+/**
+ * Puts narration onto `drafts.<id>` so the editor listens before it reaches
+ * the app: patches an existing draft (at its revision) or creates the draft
+ * as a copy of the published document plus the narration fields. Status and
+ * every other field stay as published.
+ */
+export async function writeNarrationDraft(store: ContentStore, job: Job, set: Record<string, unknown>): Promise<boolean> {
+  for (const k of Object.keys(set)) {
+    if (!(NARRATION_FIELDS as readonly string[]).includes(k)) throw new Error(`Narration may only write ${NARRATION_FIELDS.join('/')}, not ${k}.`)
+  }
+  if (job.draft) {
+    await store.patch(job.draft._id, set, job.draft._rev)
+    return true
+  }
+  const [now] = await store.fetchDocs([job.id])
+  if (!now || now._rev !== job.published._rev) return false // changed meanwhile
+  const { _rev, _createdAt, _updatedAt, ...rest } = job.published
+  await store.createIfAbsent({ ...rest, _id: draftId(job.id), _type: rest._type, status: rest.status, ...set })
+  return true
+}
+
 export async function narrateDay(deps: NarrateDeps, opts: NarrateOpts): Promise<void> {
   const ids = docIds(opts.region, opts.dayNumber)
-  const docs = await deps.store.listNarratable({ story: ids.story, wordPrefix: ids.wordPrefix })
+  const [day] = await deps.store.fetchDocs([ids.day])
+  if (!day) throw new Error(`${ids.day} is not published. Publish the day (with its story and words) first.`)
+  const refIds: string[] = [day.story?._ref, ...((day.words ?? []) as { _ref?: string }[]).map((w) => w._ref)].filter(
+    (r): r is string => typeof r === 'string',
+  )
+  const docs = await deps.store.fetchDocs([...refIds, ...refIds.map(draftId)])
+  const byId = new Map(docs.map((d) => [d._id as string, d]))
+
   const jobs: Job[] = []
-  for (const doc of docs.sort((a, b) => a._id.localeCompare(b._id))) {
-    if (doc._id.startsWith('drafts.')) continue
-    if (doc.status !== 'approved') {
-      deps.out.log(`skip ${doc._id}: not approved (status ${doc.status ?? 'none'})`)
+  for (const id of new Set(refIds)) {
+    const published = byId.get(id)
+    const draft = byId.get(draftId(id))
+    if (!published) {
+      deps.out.log(`skip ${id}: not published`)
       continue
     }
-    if (doc.hasAudio && !opts.force) {
-      deps.out.log(`skip ${doc._id}: already narrated (use --force to redo)`)
+    if (published.status !== 'approved') {
+      deps.out.log(`skip ${id}: not approved (status ${published.status ?? 'none'})`)
       continue
     }
-    const text = doc._type === 'story' ? markupToText(doc.body ?? '') : wordSpeech(doc.article, doc.italian ?? '')
+    const text = narrationText(published)
+    if (draft && narrationText(draft) !== text) {
+      deps.out.warn(`skip ${id}: its draft has unpublished text edits. Publish or discard the draft, then narrate.`)
+      continue
+    }
+    if (!opts.force && draft?.audio?.asset) {
+      deps.out.log(`skip ${id}: narrated, waiting for the editor to listen and publish (use --force to redo)`)
+      continue
+    }
+    if (!opts.force && !draft && published.audio?.asset) {
+      deps.out.log(`skip ${id}: already narrated (use --force to redo)`)
+      continue
+    }
     if (!text.trim()) {
-      deps.out.warn(`skip ${doc._id}: nothing to read`)
+      deps.out.warn(`skip ${id}: nothing to read`)
       continue
     }
-    if (text.length > TTS_MAX_CHARS) throw new Error(`${doc._id} is ${text.length} characters; the TTS limit is ${TTS_MAX_CHARS}.`)
-    jobs.push({ doc, text })
+    if (text.length > TTS_MAX_CHARS) throw new Error(`${id} is ${text.length} characters; the TTS limit is ${TTS_MAX_CHARS}.`)
+    jobs.push({ id, published, draft, text })
   }
-  // Story first, then words.
-  jobs.sort((a, b) => Number(a.doc._type !== 'story') - Number(b.doc._type !== 'story'))
 
   const chars = jobs.reduce((s, j) => s + j.text.length, 0)
   deps.out.log(
@@ -137,32 +188,31 @@ export async function narrateDay(deps: NarrateDeps, opts: NarrateOpts): Promise<
       `(≈ ${chars} ElevenLabs credits on ${TTS_MODEL}, ≈ $${ttsUsd(chars, opts.usdPer1kChars).toFixed(2)} at $${opts.usdPer1kChars}/1K chars).`,
   )
   if (!jobs.length) return
-  const pendingDrafts = await deps.store.getDocuments(jobs.map((j) => `drafts.${j.doc._id}`))
-  for (const d of pendingDrafts) {
-    deps.out.warn(
-      `warning: ${d._id} has unpublished edits. Audio goes on the published version; publish or discard the draft first, then narrate, or the next publish will drop the audio.`,
-    )
-  }
   if (!opts.yes) {
     deps.out.log('Nothing was sent. Re-run with --yes to narrate and spend the credits.')
     return
   }
 
+  const tts = deps.tts()
   for (const job of jobs) {
-    const { audio, alignment } = await deps.tts.withTimestamps(job.text)
-    deps.meter.addTts(job.doc._id, job.text.length, opts.usdPer1kChars)
-    const assetId = await deps.store.uploadAudio(audio, `${job.doc._id}.mp3`)
+    const { audio, alignment } = await tts.withTimestamps(job.text)
+    deps.meter.addTts(job.id, job.text.length, opts.usdPer1kChars)
+    const assetId = await deps.store.uploadAudio(audio, `${job.id}.mp3`)
     const set: Record<string, unknown> = { audio: { _type: 'file', asset: { _type: 'reference', _ref: assetId } } }
-    if (job.doc._type === 'story') {
+    if (job.published._type === 'story') {
       set.alignment = alignmentPoints(job.text, alignment).map((p, i) => ({
         _key: `a${i}`,
         _type: 'alignmentPoint',
         ...p,
       }))
     }
-    await deps.store.patch(job.doc._id, set, job.doc._rev)
-    deps.out.log(`narrated ${job.doc._id}`)
+    if (await writeNarrationDraft(deps.store, job, set)) {
+      deps.out.log(`narrated ${job.id} → drafts.${job.id} (listen in Studio, then publish)`)
+    } else {
+      deps.out.warn(`${job.id} changed while narrating; audio not attached. Run narrate again.`)
+    }
   }
+  deps.out.log('Audio is on drafts only. Listen to each in Sanity Studio and publish to release it to the app.')
 }
 
 async function main() {
@@ -170,12 +220,14 @@ async function main() {
   const dayNumber = intArg('day')
   const yes = flag('yes')
   const force = flag('force')
-  const rate = Number(process.env.TTS_USD_PER_1K_CHARS || DEFAULT_TTS_USD_PER_1K_CHARS)
+  const rawRate = process.env.TTS_USD_PER_1K_CHARS?.trim()
+  const rate = rawRate ? Number(rawRate) : DEFAULT_TTS_USD_PER_1K_CHARS
   const meter = new CostMeter()
   const out: Out = { log: (s) => console.log(s), warn: (s) => console.warn(s) }
   let error: string | undefined
   try {
-    const tts = new ElevenLabsTts(env('ELEVENLABS_API_KEY'), env('GIULIA_VOICE_ID'))
+    if (!Number.isFinite(rate) || rate < 0) throw new Error(`TTS_USD_PER_1K_CHARS must be a number ≥ 0, got "${rawRate}".`)
+    const tts = () => new ElevenLabsTts(env('ELEVENLABS_API_KEY'), env('GIULIA_VOICE_ID'))
     await narrateDay({ store: createStore(), tts, meter, out }, { region, dayNumber, yes, force, usdPer1kChars: rate })
   } catch (e) {
     error = (e as Error).message

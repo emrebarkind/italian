@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countStoryWords, markupToText } from '../../../cms/schemaTypes/storyBody'
 import { loadPlan, planDay } from '../plan'
-import { draftFormat, parseDraft, storyMarkerIds } from '../schema'
+import { draftJsonSchema, parseDraft, storyMarkerIds } from '../schema'
 import { FIXTURE_PLAN, day2Draft, day5Draft, filler } from './helpers'
 
 const plan = await loadPlan(FIXTURE_PLAN)
@@ -121,11 +121,12 @@ describe('parseDraft', () => {
   })
 })
 
-describe('draftFormat', () => {
-  it('is a json_schema output format whose word ids are the day words', () => {
-    const f = draftFormat({ plan, day: day2 })
-    expect(f.type).toBe('json_schema')
-    expect(JSON.stringify(f.schema)).toContain('w_cornetto')
-    expect(JSON.stringify(f.schema)).not.toContain('w_quadro')
+describe('draftJsonSchema', () => {
+  it('is a plain JSON schema whose word ids are the day words', () => {
+    const s = draftJsonSchema({ plan, day: day2 })
+    expect(s.type).toBe('object')
+    expect(s.additionalProperties).toBe(false)
+    expect(JSON.stringify(s)).toContain('w_cornetto')
+    expect(JSON.stringify(s)).not.toContain('w_quadro')
   })
 })

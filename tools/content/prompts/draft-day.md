@@ -6,7 +6,7 @@ The plan entry for the day, written by the editor, is in the user message. Follo
 
 The region's level is {{cefr}}. Apply the matching rule to the story and to Giulia's chat scene:
 
-- A0: the story is in English, with the day's Italian words and short phrases sprinkled in where a visitor would naturally hear or say them. A reader with no Italian must be able to follow it from context. `translationEn` is "".
+- A0: the story is in English, with the day's Italian words and short phrases sprinkled in where a visitor would naturally hear or say them. A reader with no Italian must be able to follow it from context. Use no other Italian besides the day's target words, the plan phrases and universally known words (ciao, grazie, pizza). `translationEn` is "".
 - A1-A2: short, simple Italian sentences (present tense, common words, one idea per sentence). `translationEn` is a full, faithful English translation.
 - B1 and above: the story is entirely in Italian. `translationEn` is "".
 

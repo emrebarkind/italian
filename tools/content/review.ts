@@ -1,11 +1,10 @@
 // Independent language review of a draft by a second model.
 import * as z from 'zod'
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import type { CostMeter } from './cost'
 import { callStructured, type StreamingClient } from './llm'
 import { wordIdsOf, type Plan, type PlanDay } from './plan'
 import { dayBrief, loadPrompt } from './prompts'
-import { parseWith, type Draft } from './schema'
+import { jsonSchemaOf, parseWith, type Draft } from './schema'
 
 export const REVIEW_MODEL = 'claude-sonnet-5-5'
 export const REVIEW_EFFORT = 'medium'
@@ -52,7 +51,7 @@ export async function reviewDay(
     maxTokens: 16000,
     system: await loadPrompt('review-day', { cefr: input.plan.cefr }),
     user: `${dayBrief(input.plan, input.day)}\n\n<draft>\n${JSON.stringify(input.draft, null, 2)}\n</draft>`,
-    format: betaZodOutputFormat(schema),
+    schema: jsonSchemaOf(schema),
     parse: (text) => parseWith(text, schema),
   })
 }
