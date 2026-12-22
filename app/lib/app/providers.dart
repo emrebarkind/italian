@@ -18,14 +18,14 @@ import '../features/chat/elevenlabs_transport.dart';
 import '../features/reminders/reminder_scheduler.dart';
 import '../features/story/narration_controller.dart';
 
-/// The signed-in user's repository. Overridden once Firebase is configured
-/// (and in tests with a fake Firestore).
+/// The signed-in user's repository. Overridden by app/bootstrap.dart after
+/// anonymous sign-in (and in tests with a fake Firestore).
 final userRepositoryProvider = Provider<UserRepository>(
   (ref) => throw UnimplementedError('Firebase not configured'),
 );
 
-/// Lesson content (Sanity). Overridden once Sanity is configured (and in
-/// tests with a fixture-backed fake).
+/// Lesson content (Sanity). Overridden by app/bootstrap.dart (and in tests
+/// with a fixture-backed fake).
 final contentRepositoryProvider = Provider<ContentRepository>(
   (ref) => throw UnimplementedError('Sanity not configured'),
 );
@@ -74,11 +74,6 @@ class CurrentDate extends Notifier<DateTime> {
   }
 }
 
-// TODO(firebase): once Firebase is configured (Firebase.initializeApp has run
-// in main), override [analyticsProvider] (defined in data/analytics.dart, a
-// no-op by default) with `FirebaseAnalyticsAdapter()` from
-// data/firebase_analytics_adapter.dart, next to the other Firebase overrides.
-
 /// Times flow steps and days and emits their analytics events.
 final flowTrackerProvider = Provider<FlowTracker>(
   (ref) => FlowTracker(
@@ -95,8 +90,8 @@ final audioPlayerFactoryProvider = Provider<NarrationPlayer Function()>(
 /// Source of randomness for shuffling game options; tests pin a seed.
 final gameRandomProvider = Provider<Random>((ref) => Random());
 
-/// Chat callables and session documents. Overridden once Firebase is
-/// configured (with [FirebaseChatApi]) and in tests with a fake.
+/// Chat callables and session documents. Overridden by app/bootstrap.dart
+/// (with [FirebaseChatApi]) and in tests with a fake.
 final chatApiProvider = Provider<ChatApi>(
   (ref) => throw UnimplementedError('Firebase not configured'),
 );
