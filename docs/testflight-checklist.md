@@ -27,11 +27,15 @@ Tick each item; none of it is automated.
 
 ## iOS project
 
-- [ ] After the first `pod install`, add `PERMISSION_MICROPHONE=1` to
-      `GCC_PREPROCESSOR_DEFINITIONS` in the Podfile `post_install` block
-      (permission_handler), otherwise the mic prompt never appears.
-- [ ] iOS deployment target is 15.0 (the Firebase plugins require it); keep
-      the Podfile `platform :ios, '15.0'` in sync.
+- [x] The iOS app builds for the simulator (2026-12-23, Xcode 27.3). Flutter
+      resolves iOS plugins with Swift Package Manager, so there is no Podfile;
+      `Package.resolved` is committed.
+- [ ] On a device, confirm the microphone permission prompt appears
+      (permission_handler). If it never appears, enable the permission_handler
+      microphone flag for the Swift Package Manager build (check the package's
+      current README) — the CocoaPods `PERMISSION_MICROPHONE=1` recipe does not
+      apply without a Podfile.
+- [ ] iOS deployment target is 15.0 (the Firebase plugins require it).
 - [ ] Display name shows "Viaggio" on the home screen.
 
 ## ElevenLabs (Giulia)
