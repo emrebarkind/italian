@@ -1,0 +1,176 @@
+import { FieldValue, type Firestore } from 'firebase-admin/firestore'
+import { anthropicUsd, costDate, voiceUsd } from '../cost/constants.js'
+import { logCost } from '../cost/logCost.js'
+import type { TargetWord } from './prompt.js'
+import { verifyElevenLabsSignature } from './signature.js'
+import { summarize, type MessagesClient, type TranscriptTurn } from './summarize.js'
+
+export interface PostCallDeps {
+  db: Firestore
+  webhookSecret: string
+  anthropic: MessagesClient
+  voiceUsdPerMin: number
+  now(): Date
+}
+
+export interface PostCallRequest {
+  method: string
+  rawBody: string
+  signature: string | undefined
+}
+
+export interface PostCallResponse {
+  status: number
+  body: Record<string, unknown>
+}
+
+const reply = (status: number, body: Record<string, unknown>): PostCallResponse => ({ status, body })
+
+/** ElevenLabs transcript entries -> our turns; drops tool-only turns. */
+export function normalizeTranscript(raw: unknown): TranscriptTurn[] {
+  if (!Array.isArray(raw)) return []
+  const out: TranscriptTurn[] = []
+  for (const t of raw) {
+    if (typeof t !== 'object' || t === null) continue
+    const { role, message } = t as Record<string, unknown>
+    if (typeof message !== 'string' || !message.trim()) continue
+    if (role === 'agent') out.push({ role: 'giulia', text: message.trim() })
+    else if (role === 'user') out.push({ role: 'user', text: message.trim() })
+  }
+  return out
+}
+
+/** "Empty": the learner never said (or typed) anything. */
+export const isEmptyTranscript = (t: TranscriptTurn[]) => !t.some((x) => x.role === 'user')
+
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
+
+/**
+ * ElevenLabs post-call webhook. Verifies the signature, binds the call to a
+ * `started` session via the dynamic variables we issued (`user_id`,
+ * `session_id`, and the conversation id when known), claims it exactly once
+ * (so retries never double-log cost or duplicate cards/memories), logs the
+ * voice cost, then summarizes and writes summary, cards and memories.
+ */
+export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): Promise<PostCallResponse> {
+  if (req.method !== 'POST') return reply(405, { error: 'method not allowed' })
+  if (!verifyElevenLabsSignature(req.rawBody, req.signature, deps.webhookSecret, deps.now().getTime())) {
+    return reply(401, { error: 'invalid signature' })
+  }
+  let event: Record<string, any>
+  try {
+    event = JSON.parse(req.rawBody)
+  } catch {
+    return reply(400, { error: 'invalid json' })
+  }
+  if (event?.type !== 'post_call_transcription') return reply(200, { ignored: event?.type ?? 'unknown' })
+
+  const data = (event.data ?? {}) as Record<string, any>
+  const dv = (data.conversation_initiation_client_data?.dynamic_variables ?? {}) as Record<string, unknown>
+  const uid = dv.user_id
+  const sessionId = dv.session_id
+  if (typeof uid !== 'string' || typeof sessionId !== 'string' || !uid || !sessionId || uid.includes('/') || sessionId.includes('/')) {
+    return reply(404, { error: 'unknown session' })
+  }
+
+  const { db } = deps
+  const sessionRef = db.doc(`users/${uid}/chatSessions/${sessionId}`)
+  const transcript = normalizeTranscript(data.transcript)
+  const empty = isEmptyTranscript(transcript)
+  const durationSecs = num(data.metadata?.call_duration_secs)
+  const llmPriceUsd = num(data.metadata?.charging?.llm_price)
+  const conversationId = typeof data.conversation_id === 'string' ? data.conversation_id : null
+
+  // Claim: started -> ended/empty, exactly once.
+  const claim = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(sessionRef)
+    if (!snap.exists) return { kind: 'missing' as const }
+    const s = snap.data()!
+    if (s.conversationId && conversationId && s.conversationId !== conversationId) return { kind: 'missing' as const }
+    if (s.status !== 'started') return { kind: 'done' as const }
+    tx.update(sessionRef, {
+      status: empty ? 'empty' : 'ended',
+      endedAt: FieldValue.serverTimestamp(),
+      conversationId: conversationId ?? s.conversationId ?? null,
+      durationSecs,
+      transcript,
+      ...(empty ? { summary: null } : {}),
+    })
+    return {
+      kind: 'claimed' as const,
+      mode: s.mode as string,
+      targetWords: (Array.isArray(s.targetWords) ? s.targetWords : []) as TargetWord[],
+    }
+  })
+  if (claim.kind === 'missing') return reply(404, { error: 'unknown session' })
+  if (claim.kind === 'done') return reply(200, { ignored: 'already processed' })
+
+  const profile = await db.doc(`users/${uid}`).get()
+  const date = costDate(profile.get('timezone') as string | undefined, deps.now())
+  const minutes = durationSecs / 60
+  await logCost(
+    uid,
+    { kind: 'voice_minutes', amount: minutes, usd: voiceUsd({ durationSecs, usdPerMin: deps.voiceUsdPerMin, llmPriceUsd }) },
+    { db, date, freeChatMinutes: claim.mode === 'free' ? minutes : undefined },
+  )
+  if (empty) return reply(200, { status: 'empty' })
+
+  let result
+  try {
+    result = await summarize(deps.anthropic, { transcript, targetWords: claim.targetWords })
+  } catch (e) {
+    console.error('summarize failed', sessionId, e)
+    await sessionRef.update({ summary: null, summaryError: 'request_failed' })
+    return reply(200, { status: 'ended', summary: false })
+  }
+  if (result.usage) {
+    await logCost(
+      uid,
+      { kind: 'llm_tokens', amount: result.usage.input_tokens + result.usage.output_tokens, usd: anthropicUsd(result.usage) },
+      { db, date },
+    )
+  }
+  const summary = result.summary
+  if (!summary) {
+    await sessionRef.update({ summary: null, summaryError: 'invalid_or_refused' })
+    return reply(200, { status: 'ended', summary: false })
+  }
+
+  const byId = new Map(claim.targetWords.map((w) => [w.id, w]))
+  const cardIds = [...new Set(summary.corrections.flatMap((c) => (c.wordId ? [c.wordId] : [])))]
+  const now = deps.now()
+  await db.runTransaction(async (tx) => {
+    const cardRefs = cardIds.map((id) => db.doc(`users/${uid}/cards/${id}`))
+    const existing = cardRefs.length ? await tx.getAll(...cardRefs) : []
+    existing.forEach((snap, i) => {
+      // Never reset a schedule already being learned.
+      if (snap.exists) return
+      tx.set(cardRefs[i], {
+        cardId: cardIds[i],
+        ease: 2.5,
+        intervalDays: 0,
+        repetitions: 0,
+        due: now,
+        source: 'chat',
+      })
+    })
+    for (const fact of summary.memories) {
+      tx.set(db.collection(`users/${uid}/memories`).doc(), {
+        fact,
+        createdAt: FieldValue.serverTimestamp(),
+        sourceSessionId: sessionId,
+      })
+    }
+    tx.update(sessionRef, {
+      summary: {
+        usedWordIds: summary.usedWordIds,
+        usedWords: summary.usedWordIds.flatMap((id) => {
+          const w = byId.get(id)
+          return w ? [{ id: w.id, italian: w.italian, english: w.english }] : []
+        }),
+        corrections: summary.corrections,
+      },
+    })
+  })
+  return reply(200, { status: 'ended', summary: true })
+}

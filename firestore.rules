@@ -28,6 +28,12 @@ service cloud.firestore {
       }
     }
 
+    // Learner reports of Giulia's replies, for editor review. Written by the
+    // flagMessage function (admin SDK) only.
+    match /flags/{id} {
+      allow read, write: if false;
+    }
+
     // AI cost records: written by Cloud Functions (admin SDK) only.
     match /costs/{day}/users/{uid} {
       allow read, write: if false;

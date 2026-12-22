@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single pre-commit gate. Later tasks append cms/ and functions/ checks.
+# Single pre-commit gate: app, cms and functions.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Homebrew OpenJDK is keg-only; expose it for the Firestore emulator.
@@ -14,7 +14,10 @@ echo "==> app: flutter test"
 echo "==> cms: npm test"
 npm --prefix "$ROOT/cms" test
 
-echo "==> functions: firestore rules tests"
+echo "==> functions: typecheck"
+npm --prefix "$ROOT/functions" run typecheck
+
+echo "==> functions: tests (Firestore emulator)"
 if command -v java >/dev/null 2>&1 && java -version >/dev/null 2>&1; then
   (cd "$ROOT" && npx -y firebase-tools@16.0.1 emulators:exec --project demo-viaggio --only firestore "npm --prefix functions test")
 else

@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DYNAMIC_VARIABLE_NAMES,
+  FIRST_MESSAGE_TEMPLATE,
+  PROMPT_VERSION,
+  SYSTEM_PROMPT_TEMPLATE,
+  buildDynamicVariables,
+  italianRatio,
+  renderTemplate,
+} from '../../src/chat/prompt.js'
+
+const vars = (t: string) => [...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
+
+describe('Giulia prompt', () => {
+  it('system prompt and first message match the snapshot', () => {
+    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"giulia-2026-12-22.1"`)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatchSnapshot()
+    expect(FIRST_MESSAGE_TEMPLATE).toMatchSnapshot()
+  })
+
+  it('uses only the declared dynamic variables, including interests', () => {
+    const used = new Set([...vars(SYSTEM_PROMPT_TEMPLATE), ...vars(FIRST_MESSAGE_TEMPLATE)])
+    for (const v of used) expect(DYNAMIC_VARIABLE_NAMES).toContain(v)
+    for (const v of [
+      'user_name',
+      'interests',
+      'cefr',
+      'scenario',
+      'target_words',
+      'target_phrases',
+      'culture_notes',
+      'memories',
+      'italian_ratio',
+    ]) {
+      expect(used).toContain(v)
+    }
+  })
+
+  it('culture facts come only from {{culture_notes}}', () => {
+    // The only culture source is the approved notes variable, fenced and
+    // referenced by an explicit "ONLY" rule plus a "check and steer back" rule.
+    expect(vars(SYSTEM_PROMPT_TEMPLATE).filter((v) => v === 'culture_notes')).toHaveLength(1)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/culture facts ONLY from the notes below/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/<culture_notes>\n\{\{culture_notes\}\}\n<\/culture_notes>/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/you'll check/)
+    // No built-in facts: no years, museums or artworks beyond Giulia's bio line.
+    const withoutBio = SYSTEM_PROMPT_TEMPLATE.replace(/^- 29, from Florence.*$/m, '')
+    expect(withoutBio).not.toMatch(/\b1[0-9]{3}\b|Uffizi|Colosseum|Botticelli|Michelangelo/)
+  })
+
+  it('italian ratio follows the CEFR level', () => {
+    expect(italianRatio('A0')).toBe('mostly English with Italian words sprinkled in')
+    expect(italianRatio('A1')).toMatch(/mostly English/)
+    expect(italianRatio('A2')).toMatch(/half/)
+    for (const l of ['B1', 'B2', 'C1', 'C2']) expect(italianRatio(l)).toBe('mostly Italian')
+    expect(italianRatio('??')).toBe('mostly English with Italian words sprinkled in')
+  })
+
+  it('builds dynamic variables from the scenario, profile and memories', () => {
+    const dv = buildDynamicVariables({
+      uid: 'u1',
+      sessionId: 's1',
+      profile: { name: 'Emre', measuredLevel: 'A0', interests: ['art', 'food'] },
+      scenario: {
+        giuliaRole: 'A barista at a coffee bar in Rome',
+        userTask: 'Order an espresso and ask for the bill.',
+        targetWords: [
+          { id: 'w_caffe', italian: 'il caffè', english: 'coffee' },
+          { id: 'w_conto', italian: 'il conto', english: 'the bill' },
+        ],
+        targetPhrases: ['Un caffè, per favore.', 'Il conto, per favore.'],
+        cultureNotes: [{ title: 'Al banco', body: 'Romans often drink coffee standing at the bar.' }],
+      },
+      memories: ['Has a dog called Pippo'],
+    })
+    expect(dv.user_id).toBe('u1')
+    expect(dv.session_id).toBe('s1')
+    expect(dv.user_name).toBe('Emre')
+    expect(dv.interests).toBe('art, food')
+    expect(dv.cefr).toBe('A0')
+    expect(dv.target_words).toBe('il caffè (coffee), il conto (the bill)')
+    expect(dv.target_phrases).toBe('"Un caffè, per favore." / "Il conto, per favore."')
+    expect(dv.culture_notes).toBe('- Al banco: Romans often drink coffee standing at the bar.')
+    expect(dv.memories).toBe('- Has a dog called Pippo')
+    expect(dv.scenario).toContain('A barista at a coffee bar in Rome')
+    expect(dv.scenario).toContain('Order an espresso')
+    expect(Object.values(dv).every((v) => typeof v === 'string')).toBe(true)
+    for (const name of DYNAMIC_VARIABLE_NAMES) expect(dv).toHaveProperty(name)
+
+    const rendered = renderTemplate(SYSTEM_PROMPT_TEMPLATE, dv)
+    expect(rendered).not.toMatch(/\{\{\w+\}\}/)
+    expect(rendered).toContain('Romans often drink coffee standing at the bar.')
+  })
+
+  it('without notes, the prompt says there are no culture facts to share', () => {
+    const dv = buildDynamicVariables({
+      uid: 'u1',
+      sessionId: 's1',
+      profile: { name: 'Ann', measuredLevel: 'B1', interests: [] },
+      scenario: null,
+      memories: [],
+    })
+    expect(dv.culture_notes).toMatch(/no notes/i)
+    expect(dv.memories).toMatch(/nothing yet/i)
+    expect(dv.italian_ratio).toBe('mostly Italian')
+    expect(dv.scenario).toMatch(/free chat/i)
+  })
+})

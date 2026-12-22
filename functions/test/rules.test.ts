@@ -90,6 +90,18 @@ describe('costs', () => {
   })
 })
 
+describe('flags', () => {
+  it('clients cannot read or write flags (server writes them)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'flags/f1'), { uid: 'alice', sessionId: 's1' })
+    })
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertFails(getDoc(doc(alice, 'flags/f1')))
+    await assertFails(setDoc(doc(alice, 'flags/f2'), { uid: 'alice', sessionId: 's1' }))
+    await assertFails(deleteDoc(doc(alice, 'flags/f1')))
+  })
+})
+
 describe('chatSessions', () => {
   it('owner can read but not write; other user cannot read', async () => {
     const alice = env.authenticatedContext('alice').firestore()

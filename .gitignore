@@ -31,3 +31,6 @@ npm-debug.log*
 service-account*.json
 GoogleService-Info.plist
 google-services.json
+
+# Cloud Functions build output
+functions/lib/

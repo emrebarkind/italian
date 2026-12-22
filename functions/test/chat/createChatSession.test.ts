@@ -1,0 +1,130 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { HttpsError } from 'firebase-functions/v2/https'
+import {
+  createChatSession,
+  type CreateChatSessionDeps,
+} from '../../src/chat/createChatSession.js'
+import type { ContentSource } from '../../src/chat/content.js'
+import { testDb, uniqueUid } from '../support/emulator.js'
+
+const db = testDb()
+const now = new Date('2026-12-22T10:00:00Z')
+
+const content: ContentSource = {
+  dailyScenario: async (dayId) =>
+    dayId === 'rome-2'
+      ? {
+          giuliaRole: 'A barista at a coffee bar in Rome',
+          userTask: 'Order an espresso and ask for the bill.',
+          targetWords: [{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }],
+          targetPhrases: ['Un caffè, per favore.'],
+          cultureNotes: [{ title: 'Al banco', body: 'Coffee at the bar is cheaper.' }],
+        }
+      : null,
+  word: async (id) => (id === 'w_grazie' ? { id, italian: 'grazie', english: 'thank you' } : null),
+}
+
+let uid: string
+let deps: CreateChatSessionDeps
+let tokenCalls: ReturnType<typeof vi.fn>
+
+beforeEach(async () => {
+  uid = uniqueUid()
+  tokenCalls = vi.fn(async () => ({ token: 'lk-token', conversationId: 'conv_1' }))
+  deps = {
+    db,
+    content,
+    conversationToken: tokenCalls,
+    freeChatMinutesPerDay: async () => 5,
+    now: () => now,
+  }
+  await db.doc(`users/${uid}`).set({
+    name: 'Emre',
+    measuredLevel: 'A0',
+    interests: ['art'],
+    timezone: 'Europe/Istanbul',
+  })
+})
+
+async function useFreeMinutes(minutes: number) {
+  await db.doc(`costs/2026-12-22/users/${uid}`).set({ freeChatMinutes: minutes })
+}
+
+describe('createChatSession', () => {
+  it('requires sign-in', async () => {
+    await expect(createChatSession(deps, undefined, { mode: 'free' })).rejects.toMatchObject({
+      code: 'unauthenticated',
+    })
+  })
+
+  it('rejects bad input', async () => {
+    await expect(createChatSession(deps, uid, { mode: 'nope' })).rejects.toBeInstanceOf(HttpsError)
+    await expect(createChatSession(deps, uid, { mode: 'daily' })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    })
+  })
+
+  it('daily: creates a started session and returns token + dynamic variables', async () => {
+    const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
+    expect(r.conversationToken).toBe('lk-token')
+    expect(r.dynamicVariables.user_id).toBe(uid)
+    expect(r.dynamicVariables.session_id).toBe(r.sessionId)
+    expect(r.dynamicVariables.culture_notes).toContain('Coffee at the bar is cheaper.')
+    const s = (await db.doc(`users/${uid}/chatSessions/${r.sessionId}`).get()).data()!
+    expect(s.status).toBe('started')
+    expect(s.mode).toBe('daily')
+    expect(s.dayId).toBe('rome-2')
+    expect(s.conversationId).toBe('conv_1')
+    expect(s.startedAt).toBeDefined()
+    expect(s.targetWords).toEqual([{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }])
+  })
+
+  it('daily: unknown day is not-found', async () => {
+    await expect(
+      createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-99' }),
+    ).rejects.toMatchObject({ code: 'not-found' })
+  })
+
+  it('free: returns resource-exhausted once 5 minutes are used today', async () => {
+    await useFreeMinutes(5)
+    await expect(createChatSession(deps, uid, { mode: 'free' })).rejects.toMatchObject({
+      code: 'resource-exhausted',
+    })
+    expect(tokenCalls).not.toHaveBeenCalled()
+  })
+
+  it('free: under the cap works, with the focus word as target', async () => {
+    await useFreeMinutes(4.5)
+    const r = await createChatSession(deps, uid, { mode: 'free', focusWordId: 'w_grazie' })
+    expect(r.conversationToken).toBe('lk-token')
+    expect(r.dynamicVariables.target_words).toBe('grazie (thank you)')
+    const s = (await db.doc(`users/${uid}/chatSessions/${r.sessionId}`).get()).data()!
+    expect(s.mode).toBe('free')
+    expect(s.dayId).toBeNull()
+  })
+
+  it('daily: still returns a token when the free cap is used up', async () => {
+    await useFreeMinutes(50)
+    const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
+    expect(r.conversationToken).toBe('lk-token')
+  })
+
+  it('uses the user timezone for "today"', async () => {
+    // 2026-12-22T23:30Z is already 2026-12-23 in Istanbul: yesterday's usage
+    // does not count.
+    await useFreeMinutes(5)
+    const late = { ...deps, now: () => new Date('2026-12-22T23:30:00Z') }
+    const r = await createChatSession(late, uid, { mode: 'free' })
+    expect(r.sessionId).toBeTruthy()
+  })
+
+  it('passes the latest memories to Giulia', async () => {
+    await db.collection(`users/${uid}/memories`).add({
+      fact: 'Has a dog called Pippo',
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+      sourceSessionId: 'old',
+    })
+    const r = await createChatSession(deps, uid, { mode: 'free' })
+    expect(r.dynamicVariables.memories).toBe('- Has a dog called Pippo')
+  })
+})
