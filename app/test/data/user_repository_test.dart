@@ -39,6 +39,29 @@ void main() {
     expect(await repo.watchProfile().first, profile);
   });
 
+  test('saveProfile merges: fields it does not write survive', () async {
+    await db.doc('users/u1').set({'createdBy': 'server', 'name': 'Old'});
+    await repo.saveProfile(profile);
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['createdBy'], 'server');
+    expect(d['name'], 'Emre');
+  });
+
+  test('saveOnboarding never overwrites a returning user\'s streak', () async {
+    await repo.saveProfile(profile);
+    await repo.saveOnboarding(
+      profile.copyWith(streak: const StreakState.initial()),
+    );
+    expect((await repo.watchProfile().first)!.streak, profile.streak);
+  });
+
+  test('saveOnboarding for a new user reads back the initial streak', () async {
+    await repo.saveOnboarding(profile);
+    final read = (await repo.watchProfile().first)!;
+    expect(read.streak, const StreakState.initial());
+    expect(read.name, 'Emre');
+  });
+
   test('markStepDone twice does not duplicate doneSteps', () async {
     await repo.markStepDone('day-1', FlowStep.game);
     await repo.markStepDone('day-1', FlowStep.game);

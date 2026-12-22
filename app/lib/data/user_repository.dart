@@ -48,14 +48,9 @@ class UserRepository {
   Stream<UserProfile?> watchProfile() =>
       _user.snapshots().map((s) => s.exists ? _profileFrom(s.data()!) : null);
 
+  /// Merges, so fields this does not write (server-side ones) survive.
   Future<void> saveProfile(UserProfile p) => _user.set({
-    'name': p.name,
-    'reason': p.reason,
-    'interests': p.interests,
-    'measuredLevel': p.measuredLevel,
-    'dailyMinutes': p.dailyMinutes,
-    'reminderTime': p.reminderTime,
-    'timezone': p.timezone,
+    ..._profileFields(p),
     'streak': {
       'current': p.streak.current,
       'longest': p.streak.longest,
@@ -64,7 +59,22 @@ class UserRepository {
           ? null
           : dateOnlyString(p.streak.lastActiveDate!),
     },
-  });
+  }, SetOptions(merge: true));
+
+  /// Saves onboarding answers without touching the streak: a returning user
+  /// who onboards again keeps it, and a new user reads back the initial one.
+  Future<void> saveOnboarding(UserProfile p) =>
+      _user.set(_profileFields(p), SetOptions(merge: true));
+
+  static Map<String, Object?> _profileFields(UserProfile p) => {
+    'name': p.name,
+    'reason': p.reason,
+    'interests': p.interests,
+    'measuredLevel': p.measuredLevel,
+    'dailyMinutes': p.dailyMinutes,
+    'reminderTime': p.reminderTime,
+    'timezone': p.timezone,
+  };
 
   /// Records when a day was first opened. Write-only (no read, works
   /// offline); the Today screen must call it once, when the day is first

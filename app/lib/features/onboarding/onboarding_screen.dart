@@ -167,7 +167,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     try {
       await ref
           .read(userRepositoryProvider)
-          .saveProfile(
+          .saveOnboarding(
             UserProfile(
               name: _name,
               reason: _reason,

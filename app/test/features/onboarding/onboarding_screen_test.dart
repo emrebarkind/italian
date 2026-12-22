@@ -24,12 +24,12 @@ class _FailingSaveRepo extends UserRepository {
   int failures = 1;
 
   @override
-  Future<void> saveProfile(UserProfile p) {
+  Future<void> saveOnboarding(UserProfile p) {
     if (failures > 0) {
       failures--;
       return Future.error(Exception('offline'));
     }
-    return super.saveProfile(p);
+    return super.saveOnboarding(p);
   }
 }
 
