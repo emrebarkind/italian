@@ -1,0 +1,18 @@
+import {chatScenario} from './chatScenario'
+import {cultureNote} from './cultureNote'
+import {day} from './day'
+import {paintingWordGame, wordMatchGame} from './game'
+import {region} from './region'
+import {story} from './story'
+import {word} from './word'
+
+export const schemaTypes = [
+  region,
+  day,
+  word,
+  story,
+  wordMatchGame,
+  paintingWordGame,
+  chatScenario,
+  cultureNote,
+]

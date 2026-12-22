@@ -9,4 +9,7 @@ echo "==> app: flutter analyze"
 echo "==> app: flutter test"
 (cd "$ROOT/app" && flutter test)
 
+echo "==> cms: npm test"
+npm --prefix "$ROOT/cms" test
+
 echo "All checks passed."

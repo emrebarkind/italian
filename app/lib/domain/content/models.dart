@@ -1,0 +1,290 @@
+import 'package:meta/meta.dart';
+
+/// Fractions (0..1) of an image's width/height. Pure-Dart stand-in for Rect.
+@immutable
+class HotspotBox {
+  const HotspotBox({
+    required this.x,
+    required this.y,
+    required this.w,
+    required this.h,
+  });
+
+  factory HotspotBox.fromJson(Map<String, dynamic> json) => HotspotBox(
+        x: (json['x'] as num).toDouble(),
+        y: (json['y'] as num).toDouble(),
+        w: (json['w'] as num).toDouble(),
+        h: (json['h'] as num).toDouble(),
+      );
+
+  final double x;
+  final double y;
+  final double w;
+  final double h;
+}
+
+@immutable
+class Region {
+  const Region({
+    required this.id,
+    required this.name,
+    required this.order,
+    required this.cefr,
+    required this.isOpen,
+  });
+
+  factory Region.fromJson(Map<String, dynamic> json) => Region(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        order: (json['order'] as num).toInt(),
+        cefr: json['cefr'] as String,
+        isOpen: json['isOpen'] as bool? ?? false,
+      );
+
+  final String id;
+  final String name;
+  final int order;
+  final String cefr;
+  final bool isOpen;
+}
+
+@immutable
+class Word {
+  const Word({
+    required this.id,
+    required this.italian,
+    required this.english,
+    required this.partOfSpeech,
+    required this.ipa,
+    required this.exampleIt,
+    required this.exampleEn,
+    this.article,
+    this.audioUrl,
+    this.imageUrl,
+  });
+
+  factory Word.fromJson(Map<String, dynamic> json) => Word(
+        id: json['id'] as String,
+        italian: json['italian'] as String,
+        article: json['article'] as String?,
+        english: json['english'] as String,
+        partOfSpeech: json['partOfSpeech'] as String,
+        ipa: json['ipa'] as String,
+        exampleIt: json['exampleIt'] as String,
+        exampleEn: json['exampleEn'] as String,
+        audioUrl: json['audioUrl'] as String?,
+        imageUrl: json['imageUrl'] as String?,
+      );
+
+  final String id;
+  final String italian;
+  final String? article;
+  final String english;
+  final String partOfSpeech;
+  final String ipa;
+  final String exampleIt;
+  final String exampleEn;
+  final String? audioUrl;
+  final String? imageUrl;
+}
+
+typedef AlignmentPoint = ({int charStart, double startSec});
+
+@immutable
+class Story {
+  const Story({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.body,
+    this.coverUrl,
+    this.translationEn,
+    this.audioUrl,
+    this.alignment,
+  });
+
+  factory Story.fromJson(Map<String, dynamic> json) => Story(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        category: json['category'] as String,
+        coverUrl: json['coverUrl'] as String?,
+        body: json['body'] as String,
+        translationEn: json['translationEn'] as String?,
+        audioUrl: json['audioUrl'] as String?,
+        alignment: (json['alignment'] as List?)
+            ?.cast<Map<String, dynamic>>()
+            .map<AlignmentPoint>((a) => (
+                  charStart: (a['charStart'] as num).toInt(),
+                  startSec: (a['startSec'] as num).toDouble(),
+                ))
+            .toList(growable: false),
+      );
+
+  final String id;
+  final String title;
+  final String category;
+  final String? coverUrl;
+  final String body;
+  final String? translationEn;
+  final String? audioUrl;
+
+  /// ElevenLabs character timestamps (start of each aligned chunk).
+  final List<AlignmentPoint>? alignment;
+}
+
+typedef WordMatchItem = ({String wordId, String imageUrl});
+typedef PaintingHotspot = ({
+  HotspotBox box,
+  String correctWordId,
+  List<String> optionWordIds,
+});
+
+@immutable
+sealed class Game {
+  const Game();
+
+  factory Game.fromJson(Map<String, dynamic> json) {
+    switch (json['_type']) {
+      case 'wordMatchGame':
+        return WordMatchGame.fromJson(json);
+      case 'paintingWordGame':
+        return PaintingWordGame.fromJson(json);
+      default:
+        throw FormatException('Unknown game type: ${json['_type']}');
+    }
+  }
+}
+
+@immutable
+final class WordMatchGame extends Game {
+  const WordMatchGame({required this.items, required this.listenRound});
+
+  factory WordMatchGame.fromJson(Map<String, dynamic> json) => WordMatchGame(
+        items: (json['items'] as List)
+            .cast<Map<String, dynamic>>()
+            .map<WordMatchItem>((i) => (
+                  wordId: i['wordId'] as String,
+                  imageUrl: i['imageUrl'] as String,
+                ))
+            .toList(growable: false),
+        listenRound: json['listenRound'] as bool? ?? false,
+      );
+
+  final List<WordMatchItem> items;
+  final bool listenRound;
+}
+
+@immutable
+final class PaintingWordGame extends Game {
+  const PaintingWordGame({
+    required this.imageUrl,
+    required this.artworkTitle,
+    required this.artist,
+    required this.year,
+    required this.hotspots,
+    this.storyAfter,
+  });
+
+  factory PaintingWordGame.fromJson(Map<String, dynamic> json) =>
+      PaintingWordGame(
+        imageUrl: json['imageUrl'] as String,
+        artworkTitle: json['artworkTitle'] as String,
+        artist: json['artist'] as String,
+        year: json['year'].toString(),
+        hotspots: (json['hotspots'] as List)
+            .cast<Map<String, dynamic>>()
+            .map<PaintingHotspot>((h) => (
+                  box: HotspotBox.fromJson(h['box'] as Map<String, dynamic>),
+                  correctWordId: h['correctWordId'] as String,
+                  optionWordIds:
+                      (h['optionWordIds'] as List).cast<String>().toList(),
+                ))
+            .toList(growable: false),
+        storyAfter: json['storyAfter'] as String?,
+      );
+
+  final String imageUrl;
+  final String artworkTitle;
+  final String artist;
+  final String year;
+  final List<PaintingHotspot> hotspots;
+
+  /// Short text shown after the game completes.
+  final String? storyAfter;
+}
+
+@immutable
+class ChatScenario {
+  const ChatScenario({
+    required this.id,
+    required this.giuliaRole,
+    required this.userTask,
+    required this.targetWordIds,
+    required this.targetPhrases,
+    required this.cultureNoteIds,
+  });
+
+  factory ChatScenario.fromJson(Map<String, dynamic> json) => ChatScenario(
+        id: json['id'] as String,
+        giuliaRole: json['giuliaRole'] as String,
+        userTask: json['userTask'] as String,
+        targetWordIds: _strings(json['targetWordIds']),
+        targetPhrases: _strings(json['targetPhrases']),
+        cultureNoteIds: _strings(json['cultureNoteIds']),
+      );
+
+  final String id;
+  final String giuliaRole;
+  final String userTask;
+  final List<String> targetWordIds;
+  final List<String> targetPhrases;
+  final List<String> cultureNoteIds;
+}
+
+List<String> _strings(Object? v) =>
+    List.unmodifiable((v as List?)?.cast<String>() ?? const <String>[]);
+
+/// A day of the journey. [story], [game] and [chat] are null when the
+/// referenced document is not editor-approved (the query drops it).
+@immutable
+class Day {
+  const Day({
+    required this.id,
+    required this.regionId,
+    required this.number,
+    required this.theme,
+    required this.words,
+    this.story,
+    this.game,
+    this.chat,
+  });
+
+  factory Day.fromJson(Map<String, dynamic> json) => Day(
+        id: json['id'] as String,
+        regionId: json['regionId'] as String,
+        number: (json['number'] as num).toInt(),
+        theme: json['theme'] as String,
+        words: ((json['words'] as List?) ?? const [])
+            .cast<Map<String, dynamic>>()
+            .map(Word.fromJson)
+            .toList(growable: false),
+        story: json['story'] == null
+            ? null
+            : Story.fromJson(json['story'] as Map<String, dynamic>),
+        game: json['game'] == null
+            ? null
+            : Game.fromJson(json['game'] as Map<String, dynamic>),
+        chat: json['chat'] == null
+            ? null
+            : ChatScenario.fromJson(json['chat'] as Map<String, dynamic>),
+      );
+
+  final String id;
+  final String regionId;
+  final int number;
+  final String theme;
+  final List<Word> words;
+  final Story? story;
+  final Game? game;
+  final ChatScenario? chat;
+}

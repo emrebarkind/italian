@@ -1,0 +1,95 @@
+import {describe, expect, it} from 'vitest'
+import {schemaTypes} from './index'
+import {countStoryWords, validateStoryBody} from './storyBody'
+
+const documents = schemaTypes.filter((t) => t.type === 'document')
+const fieldNames = (t: any): string[] => (t.fields ?? []).map((f: any) => f.name)
+
+describe('schemas', () => {
+  it('defines every content type', () => {
+    expect(documents.map((d) => d.name).sort()).toEqual(
+      [
+        'chatScenario',
+        'cultureNote',
+        'day',
+        'paintingWordGame',
+        'region',
+        'story',
+        'word',
+        'wordMatchGame',
+      ].sort(),
+    )
+  })
+
+  it.each(documents.map((d) => [d.name, d] as const))(
+    '%s has status, explanationLang and reviewReport',
+    (_name, doc) => {
+      const names = fieldNames(doc)
+      expect(names).toContain('status')
+      expect(names).toContain('explanationLang')
+      expect(names).toContain('reviewReport')
+      const fields = (doc as any).fields
+      const status = fields.find((f: any) => f.name === 'status')
+      expect(status.initialValue).toBe('draft')
+      expect(status.options.list.map((o: any) => o.value)).toEqual([
+        'draft',
+        'in_review',
+        'approved',
+      ])
+      expect(fields.find((f: any) => f.name === 'explanationLang').initialValue).toBe('en')
+      expect(fields.find((f: any) => f.name === 'reviewReport').readOnly).toBe(true)
+    },
+  )
+
+  it('day references words, story, game and chatScenario', () => {
+    const day = documents.find((d) => d.name === 'day') as any
+    for (const n of ['words', 'story', 'game', 'chatScenario']) {
+      expect(fieldNames(day)).toContain(n)
+    }
+  })
+})
+
+const words = (n: number) => Array.from({length: n}, (_, i) => `w${i}`).join(' ')
+
+describe('story body validation', () => {
+  it('counts markup by its surface text', () => {
+    expect(countStoryWords('Order [[w_caffe|un caffè]] at the bar.')).toBe(6)
+    expect(countStoryWords('')).toBe(0)
+  })
+
+  it('rejects fewer than 150 words', () => {
+    expect(validateStoryBody(words(149))).toMatch(/150/)
+  })
+
+  it('rejects more than 400 words', () => {
+    expect(validateStoryBody(words(401))).toMatch(/400/)
+  })
+
+  it('accepts the 150 and 400 boundaries', () => {
+    expect(validateStoryBody(words(150))).toBe(true)
+    expect(validateStoryBody(words(400))).toBe(true)
+  })
+
+  it('markup surface text is what counts', () => {
+    const body = `[[w_a|per favore]] ${words(148)}`
+    expect(countStoryWords(body)).toBe(150)
+    expect(validateStoryBody(body)).toBe(true)
+  })
+
+  it('is wired into story.body', () => {
+    const story = documents.find((d) => d.name === 'story') as any
+    const body = story.fields.find((f: any) => f.name === 'body')
+    expect(body.validation).toBeTypeOf('function')
+    let custom: any
+    const rule: any = {
+      required: () => rule,
+      custom: (fn: any) => {
+        custom = fn
+        return rule
+      },
+    }
+    body.validation(rule)
+    expect(custom(words(10))).toMatch(/150/)
+    expect(custom(words(200))).toBe(true)
+  })
+})

@@ -1,0 +1,151 @@
+{
+  "result": {
+    "id": "day_rome_1",
+    "regionId": "rome",
+    "number": 1,
+    "theme": "Ciao, Roma!",
+    "words": [
+      {
+        "id": "w_ciao",
+        "italian": "ciao",
+        "article": null,
+        "english": "hello / bye (informal)",
+        "partOfSpeech": "interjection",
+        "ipa": "/ˈtʃa.o/",
+        "exampleIt": "Ciao, come stai?",
+        "exampleEn": "Hi, how are you?",
+        "audioUrl": "https://cdn.sanity.io/files/test/production/w_ciao.mp3",
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_ciao.png"
+      },
+      {
+        "id": "w_buongiorno",
+        "italian": "buongiorno",
+        "article": null,
+        "english": "good morning / good day",
+        "partOfSpeech": "interjection",
+        "ipa": "/bwɔn ˈdʒor.no/",
+        "exampleIt": "Buongiorno, signora Rossi!",
+        "exampleEn": "Good morning, Mrs Rossi!",
+        "audioUrl": "https://cdn.sanity.io/files/test/production/w_buongiorno.mp3",
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_buongiorno.png"
+      },
+      {
+        "id": "w_grazie",
+        "italian": "grazie",
+        "article": null,
+        "english": "thank you",
+        "partOfSpeech": "interjection",
+        "ipa": "/ˈɡrat.tsje/",
+        "exampleIt": "Grazie mille per l'aiuto.",
+        "exampleEn": "Thanks a lot for the help.",
+        "audioUrl": "https://cdn.sanity.io/files/test/production/w_grazie.mp3",
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_grazie.png"
+      },
+      {
+        "id": "w_per_favore",
+        "italian": "per favore",
+        "article": null,
+        "english": "please",
+        "partOfSpeech": "phrase",
+        "ipa": "/per faˈvo.re/",
+        "exampleIt": "Un caffè, per favore.",
+        "exampleEn": "A coffee, please.",
+        "audioUrl": "https://cdn.sanity.io/files/test/production/w_per_favore.mp3",
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_per_favore.png"
+      },
+      {
+        "id": "w_mi_chiamo",
+        "italian": "mi chiamo",
+        "article": null,
+        "english": "my name is",
+        "partOfSpeech": "phrase",
+        "ipa": "/mi ˈkja.mo/",
+        "exampleIt": "Mi chiamo Sam e sono americano.",
+        "exampleEn": "My name is Sam and I am American.",
+        "audioUrl": "https://cdn.sanity.io/files/test/production/w_mi_chiamo.mp3",
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_mi_chiamo.png"
+      },
+      {
+        "id": "w_piacere",
+        "italian": "piacere",
+        "article": null,
+        "english": "pleased to meet you",
+        "partOfSpeech": "interjection",
+        "ipa": "/pjaˈtʃe.re/",
+        "exampleIt": "Piacere, sono Giulia.",
+        "exampleEn": "Pleased to meet you, I'm Giulia.",
+        "audioUrl": "https://cdn.sanity.io/files/test/production/w_piacere.mp3",
+        "imageUrl": "https://cdn.sanity.io/images/test/production/w_piacere.png"
+      }
+    ],
+    "story": {
+      "id": "story_rome_1",
+      "title": "Ciao, Roma!",
+      "category": "Arrival",
+      "coverUrl": "https://cdn.sanity.io/images/test/production/rome_cover.jpg",
+      "body": "You step off the train at Roma Termini with a small suitcase and a very big smile. The morning air is warm, and the station hums with a hundred conversations. You take a breath and try your first word out loud. [[w_ciao|Ciao]], you say to a woman selling newspapers, and she grins back at you as if you had told her a wonderful secret. It works. Ciao means both hello and goodbye, so you will use it all day long.\n\nYour apartment is a short walk away, down a narrow street lined with orange buildings and green shutters. An older man is sweeping his doorstep. It is still early, so you try the polite greeting. [[w_buongiorno|Buongiorno]], you say. He nods warmly and answers with the same word, adding a few quick sentences you do not understand yet. That is fine. You catch the tone, and the tone is kind.\n\nAt the corner, a neighbour named Giulia is carrying a heavy bag of groceries. She drops a lemon, and you pick it up and hand it back. [[w_grazie|Grazie]], she says, laughing. Then she smiles and asks, in the politest way, whether you could hold the door, [[w_per_favore|per favore]]. You hold it open, and she walks through with a nod of thanks. Per favore is the little phrase that means please, and Italians sprinkle it everywhere.\n\nNow it is your turn to introduce yourself. You point to your chest. [[w_mi_chiamo|Mi chiamo]] Sam, you say, which literally means I call myself Sam. Giulia puts out her hand and tells you her name. Then she says [[w_piacere|piacere]], which is the Italian way of saying pleased to meet you. You repeat it, a little clumsily, and she nods with approval.\n\nBy the time you reach your door, you have used six Italian words and made a friend. Rome does not feel so big anymore. Tomorrow you will learn how to order your very first coffee, but today belongs to the simple, perfect words that open every conversation.",
+      "translationEn": null,
+      "audioUrl": "https://cdn.sanity.io/files/test/production/story_rome_1.mp3",
+      "alignment": [
+        {
+          "charStart": 0,
+          "startSec": 0.0
+        },
+        {
+          "charStart": 84,
+          "startSec": 4.2
+        }
+      ]
+    },
+    "game": {
+      "_type": "wordMatchGame",
+      "items": [
+        {
+          "wordId": "w_ciao",
+          "imageUrl": "https://cdn.sanity.io/images/test/production/w_ciao.png"
+        },
+        {
+          "wordId": "w_buongiorno",
+          "imageUrl": "https://cdn.sanity.io/images/test/production/w_buongiorno.png"
+        },
+        {
+          "wordId": "w_grazie",
+          "imageUrl": "https://cdn.sanity.io/images/test/production/w_grazie.png"
+        },
+        {
+          "wordId": "w_per_favore",
+          "imageUrl": "https://cdn.sanity.io/images/test/production/w_per_favore.png"
+        },
+        {
+          "wordId": "w_mi_chiamo",
+          "imageUrl": "https://cdn.sanity.io/images/test/production/w_mi_chiamo.png"
+        },
+        {
+          "wordId": "w_piacere",
+          "imageUrl": "https://cdn.sanity.io/images/test/production/w_piacere.png"
+        }
+      ],
+      "listenRound": true
+    },
+    "chat": {
+      "id": "chat_rome_1",
+      "giuliaRole": "Giulia, a friendly neighbour who meets you on the stairs of your apartment building in Rome",
+      "userTask": "Greet Giulia, introduce yourself by name, and thank her for welcoming you.",
+      "targetWordIds": [
+        "w_buongiorno",
+        "w_mi_chiamo",
+        "w_piacere",
+        "w_grazie"
+      ],
+      "targetPhrases": [
+        "Buongiorno!",
+        "Mi chiamo ...",
+        "Piacere!",
+        "Grazie!"
+      ],
+      "cultureNoteIds": [
+        "culture_greetings"
+      ]
+    }
+  }
+}
