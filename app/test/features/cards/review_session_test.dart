@@ -314,6 +314,11 @@ void main() {
     await pump(t, dayId: 'rome-7');
     expect(find.byKey(const ValueKey('rome-stamp')), findsOneWidget);
     expect(find.textContaining('Complimenti'), findsOneWidget);
+    expect(
+      find.textContaining("Rome's stamp is in your travel journal!"),
+      findsOneWidget,
+    );
+    expect(find.textContaining('assport'), findsNothing);
   });
 
   testWidgets('re-entering a completed day does not rewrite its completion', (

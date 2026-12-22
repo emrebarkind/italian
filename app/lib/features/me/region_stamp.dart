@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/region_palette.dart';
 
-/// A passport stamp for one region; greyed out until earned.
-class PassportStamp extends StatelessWidget {
-  const PassportStamp({
+/// A travel-journal stamp for one region; greyed out until earned.
+class RegionStamp extends StatelessWidget {
+  const RegionStamp({
     super.key,
     required this.regionId,
     required this.label,

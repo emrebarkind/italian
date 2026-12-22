@@ -6,7 +6,7 @@ import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../journey/journey_progress.dart';
 import 'memories_screen.dart';
-import 'passport_stamp.dart';
+import 'region_stamp.dart';
 
 /// The Me tab: profile, streak, Rome progress, stamps, memories.
 class MeScreen extends ConsumerWidget {
@@ -93,12 +93,12 @@ class MeScreen extends ConsumerWidget {
             spacing: 20,
             runSpacing: 16,
             children: [
-              PassportStamp(
+              RegionStamp(
                 regionId: 'rome',
                 label: 'Rome',
                 earned: done == daysPerRegion,
               ),
-              const PassportStamp(
+              const RegionStamp(
                 regionId: 'tuscany',
                 label: 'Tuscany',
                 earned: false,

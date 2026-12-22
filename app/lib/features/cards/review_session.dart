@@ -12,7 +12,7 @@ import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/streak.dart';
 import '../giulia/giulia_avatar.dart';
 import '../journey/journey_progress.dart';
-import '../me/passport_stamp.dart';
+import '../me/region_stamp.dart';
 import '../story/narration_controller.dart';
 import '../../domain/content/models.dart';
 
@@ -472,7 +472,7 @@ class _Celebration extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             if (romeStamp) ...[
-              const PassportStamp(
+              const RegionStamp(
                 regionId: 'rome',
                 label: 'Rome',
                 earned: true,
@@ -480,8 +480,8 @@ class _Celebration extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Complimenti! You finished Rome. Your passport has its first '
-                'stamp.',
+                "Complimenti! You finished Rome. Rome's stamp is in your "
+                'travel journal!',
                 style: text.titleLarge,
                 textAlign: TextAlign.center,
               ),
