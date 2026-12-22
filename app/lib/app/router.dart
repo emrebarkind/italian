@@ -1,16 +1,28 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import 'providers.dart';
+import '../features/onboarding/onboarding_screen.dart';
 
 import '../features/placeholder/placeholder_screen.dart';
 import '../features/shell/app_shell.dart';
 
-GoRouter buildRouter({required bool skipOnboarding}) {
+GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
   return GoRouter(
     initialLocation: skipOnboarding ? '/today' : '/onboarding',
+    redirect: (_, state) {
+      if (skipOnboarding) return null;
+      final hasProfile = ref.read(hasProfileProvider).value;
+      if (hasProfile == null) return null;
+      final onboarding = state.matchedLocation == '/onboarding';
+      if (!hasProfile && !onboarding) return '/onboarding';
+      if (hasProfile && onboarding) return '/today';
+      return null;
+    },
     routes: [
       GoRoute(
         path: '/onboarding',
-        builder: (_, _) =>
-            const PlaceholderScreen(title: 'Onboarding', keyName: 'onboarding'),
+        builder: (_, _) => const OnboardingScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(navigationShell: shell),

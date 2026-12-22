@@ -1,0 +1,75 @@
+/// One thing Giulia says. [audioAssetKey] is reserved for pre-recorded audio.
+class ScriptLine {
+  const ScriptLine(this.id, this.text, {this.audioAssetKey});
+
+  final String id;
+  final String text;
+  final String? audioAssetKey;
+}
+
+class Choice {
+  const Choice(this.id, this.label);
+  final String id;
+  final String label;
+}
+
+const maxInterests = 4;
+
+const reasonChoices = <Choice>[
+  Choice('travel', 'Travel'),
+  Choice('food', 'Food'),
+  Choice('art', 'Art'),
+  Choice('work', 'Work'),
+  Choice('someone_special', 'Someone special'),
+  Choice('moving', 'Moving to Italy'),
+  Choice('other', 'Other'),
+];
+
+const interestChoices = <Choice>[
+  Choice('food', 'Food'),
+  Choice('art', 'Art'),
+  Choice('history', 'History'),
+  Choice('music', 'Music'),
+  Choice('nature', 'Nature'),
+  Choice('fashion', 'Fashion'),
+  Choice('cinema', 'Cinema'),
+  Choice('football', 'Football'),
+];
+
+const minuteChoices = <int>[5, 10, 15];
+
+/// Reminder times as "HH:mm".
+const reminderChoices = <String>['08:00', '12:30', '19:00', '21:00'];
+
+const greeting = ScriptLine(
+  'greeting',
+  "Allora! I'm Giulia. I'm from Florence, and I'll be your guide across Italy. What's your name?",
+);
+const askReason = ScriptLine(
+  'reason',
+  'What brings you to Italian?',
+);
+const askInterests = ScriptLine(
+  'interests',
+  'Dai, tell me what you love. Pick up to $maxInterests and I will build your trip around them.',
+);
+const askLevel = ScriptLine(
+  'level',
+  "Let's see which words you already know. Careful: a few are invented, and they only look Italian!",
+);
+const askMinutes = ScriptLine(
+  'minutes',
+  'How much time can you give me each day?',
+);
+const askReminder = ScriptLine(
+  'reminder',
+  'When should I nudge you?',
+);
+const startRome = ScriptLine('rome', 'We start in Rome');
+const skipAhead = ScriptLine(
+  'skip',
+  'Further regions are coming soon — you can breeze through Rome.',
+);
+
+ScriptLine nicePlan(String name) =>
+    ScriptLine('hello', 'Piacere, $name! Lovely to meet you.');
