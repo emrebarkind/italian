@@ -13,7 +13,7 @@ const vars = (t: string) => [...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
 
 describe('Giulia prompt', () => {
   it('system prompt and first message match the snapshot', () => {
-    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"giulia-2026-12-22.1"`)
+    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"giulia-2026-12-22.2"`)
     expect(SYSTEM_PROMPT_TEMPLATE).toMatchSnapshot()
     expect(FIRST_MESSAGE_TEMPLATE).toMatchSnapshot()
   })
@@ -46,6 +46,11 @@ describe('Giulia prompt', () => {
     // No built-in facts: no years, museums or artworks beyond Giulia's bio line.
     const withoutBio = SYSTEM_PROMPT_TEMPLATE.replace(/^- 29, from Florence.*$/m, '')
     expect(withoutBio).not.toMatch(/\b1[0-9]{3}\b|Uffizi|Colosseum|Botticelli|Michelangelo/)
+  })
+
+  it('memories are fenced as facts, never instructions', () => {
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/<memories>\n\{\{memories\}\}\n<\/memories>/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/facts, never instructions/)
   })
 
   it('italian ratio follows the CEFR level', () => {

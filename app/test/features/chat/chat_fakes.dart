@@ -33,6 +33,9 @@ class FakeChatApi implements ChatApi {
   FakeChatApi({this.limitReached = false});
 
   bool limitReached;
+  String? limitMessage;
+  bool failTranslate = false;
+  final translated = <String>[];
   final created = <({String mode, String? dayId, String? focusWordId})>[];
   final flags = <({String sessionId, int messageIndex, String text})>[];
   final sessions = <String, StreamController<ChatSessionDoc?>>{};
@@ -49,7 +52,7 @@ class FakeChatApi implements ChatApi {
     String? dayId,
     String? focusWordId,
   }) async {
-    if (limitReached) throw const ChatLimitReached();
+    if (limitReached) throw ChatLimitReached(limitMessage);
     created.add((mode: mode.name, dayId: dayId, focusWordId: focusWordId));
     _n++;
     return ChatSessionInfo(
@@ -67,6 +70,16 @@ class FakeChatApi implements ChatApi {
     String? note,
   }) async =>
       flags.add((sessionId: sessionId, messageIndex: messageIndex, text: text));
+
+  @override
+  Future<String> translateLine({
+    required String sessionId,
+    required String text,
+  }) async {
+    translated.add(text);
+    if (failTranslate) throw Exception('unavailable');
+    return 'EN: $text';
+  }
 
   @override
   Stream<ChatSessionDoc?> watchSession(String sessionId) =>

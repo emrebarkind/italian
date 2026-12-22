@@ -75,6 +75,7 @@ describe('createChatSession', () => {
     expect(s.mode).toBe('daily')
     expect(s.dayId).toBe('rome-2')
     expect(s.conversationId).toBe('conv_1')
+    expect(s.localDate).toBe('2026-12-22')
     expect(s.startedAt).toBeDefined()
     expect(s.targetWords).toEqual([{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }])
   })
@@ -107,6 +108,29 @@ describe('createChatSession', () => {
     await useFreeMinutes(50)
     const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
     expect(r.conversationToken).toBe('lk-token')
+  })
+
+  it('daily: at most 3 sessions per scene and local date', async () => {
+    for (let i = 0; i < 3; i++) {
+      await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
+    }
+    await expect(
+      createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' }),
+    ).rejects.toMatchObject({
+      code: 'resource-exhausted',
+      message: "You've practised this scene a lot today — try free chat or come back tomorrow.",
+    })
+    // Free chat (minutes-based) is still available.
+    await expect(createChatSession(deps, uid, { mode: 'free' })).resolves.toBeTruthy()
+    // Next local day (Istanbul: 2026-12-23 after 21:00Z) resets the count.
+    const tomorrow = { ...deps, now: () => new Date('2026-12-22T22:00:00Z') }
+    await expect(createChatSession(tomorrow, uid, { mode: 'daily', dayId: 'rome-2' })).resolves.toBeTruthy()
+  })
+
+  it('fails closed when the token has no conversation id', async () => {
+    const noId = { ...deps, conversationToken: async () => ({ token: 'lk-token' }) }
+    await expect(createChatSession(noId, uid, { mode: 'free' })).rejects.toMatchObject({ code: 'unavailable' })
+    expect((await db.collection(`users/${uid}/chatSessions`).get()).size).toBe(0)
   })
 
   it('uses the user timezone for "today"', async () => {

@@ -9,9 +9,12 @@ import 'chat_transport.dart';
 /// capped per day on the free plan.
 enum ChatMode { daily, free }
 
-/// The free-chat minutes for today are used up (`resource-exhausted`).
+/// A daily limit was reached (`resource-exhausted`): free-chat minutes, or
+/// too many replays of the day's scene. [message] is the server's
+/// learner-facing text, when given.
 class ChatLimitReached implements Exception {
-  const ChatLimitReached();
+  const ChatLimitReached([this.message]);
+  final String? message;
 }
 
 @immutable
@@ -107,6 +110,12 @@ abstract class ChatApi {
     String? note,
   });
 
+  /// English translation of one of Giulia's lines (cached server-side).
+  Future<String> translateLine({
+    required String sessionId,
+    required String text,
+  });
+
   /// Emits null while the document does not exist.
   Stream<ChatSessionDoc?> watchSession(String sessionId);
 }
@@ -143,7 +152,7 @@ class FirebaseChatApi implements ChatApi {
         ),
       );
     } on FirebaseFunctionsException catch (e) {
-      if (e.code == 'resource-exhausted') throw const ChatLimitReached();
+      if (e.code == 'resource-exhausted') throw ChatLimitReached(e.message);
       rethrow;
     }
   }
@@ -160,6 +169,18 @@ class FirebaseChatApi implements ChatApi {
     'text': text,
     'note': ?note,
   });
+
+  @override
+  Future<String> translateLine({
+    required String sessionId,
+    required String text,
+  }) async {
+    final res = await _functions.httpsCallable('translateLine').call({
+      'sessionId': sessionId,
+      'text': text,
+    });
+    return (res.data as Map)['translationEn'] as String;
+  }
 
   @override
   Stream<ChatSessionDoc?> watchSession(String sessionId) => _db

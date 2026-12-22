@@ -113,7 +113,11 @@ class ElevenLabsTransport implements ChatTransport {
       if (_sessionId != null) _emit(Ended(_sessionId!));
       return;
     }
-    await client.endSession();
+    try {
+      await client.endSession();
+    } catch (_) {
+      // Hanging up must not fail; the call is over either way.
+    }
     // endSession reports a 'user' disconnect; make sure we end even if not.
     if (_sessionId != null) _emit(Ended(_sessionId!));
   }

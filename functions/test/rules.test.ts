@@ -112,6 +112,17 @@ describe('chatSessions', () => {
     const bob = env.authenticatedContext('bob').firestore()
     await assertFails(getDoc(doc(bob, 'users/alice/chatSessions/s1')))
   })
+
+  it('translations cache: owner read-only, server-written', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/alice/chatSessions/s1/translations/t1'), { translationEn: 'Hi' })
+    })
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(getDoc(doc(alice, 'users/alice/chatSessions/s1/translations/t1')))
+    await assertFails(setDoc(doc(alice, 'users/alice/chatSessions/s1/translations/t2'), { translationEn: 'x' }))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(bob, 'users/alice/chatSessions/s1/translations/t1')))
+  })
 })
 
 describe('other paths', () => {

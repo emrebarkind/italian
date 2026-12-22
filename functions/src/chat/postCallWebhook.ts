@@ -1,6 +1,6 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { anthropicUsd, costDate, voiceUsd } from '../cost/constants.js'
-import { logCost } from '../cost/logCost.js'
+import { costIncrements, costRef, logCost } from '../cost/logCost.js'
 import type { TargetWord } from './prompt.js'
 import { verifyElevenLabsSignature } from './signature.js'
 import { summarize, type MessagesClient, type TranscriptTurn } from './summarize.js'
@@ -70,7 +70,9 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
   const uid = dv.user_id
   const sessionId = dv.session_id
   if (typeof uid !== 'string' || typeof sessionId !== 'string' || !uid || !sessionId || uid.includes('/') || sessionId.includes('/')) {
-    return reply(404, { error: 'unknown session' })
+    // Not one of our sessions (e.g. a test call from the dashboard). Answer
+    // 200 so ElevenLabs does not count it as a failing webhook.
+    return reply(200, { ignored: true })
   }
 
   const { db } = deps
@@ -81,7 +83,13 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
   const llmPriceUsd = num(data.metadata?.charging?.llm_price)
   const conversationId = typeof data.conversation_id === 'string' ? data.conversation_id : null
 
-  // Claim: started -> ended/empty, exactly once.
+  const profile = await db.doc(`users/${uid}`).get()
+  const date = costDate(profile.get('timezone') as string | undefined, deps.now())
+  const minutes = durationSecs / 60
+  const voiceCost = { kind: 'voice_minutes' as const, amount: minutes, usd: voiceUsd({ durationSecs, usdPerMin: deps.voiceUsdPerMin, llmPriceUsd }) }
+
+  // Claim: started -> ended/empty exactly once, together with the voice
+  // cost, so neither a retry nor a crash after the claim loses or repeats it.
   const claim = await db.runTransaction(async (tx) => {
     const snap = await tx.get(sessionRef)
     if (!snap.exists) return { kind: 'missing' as const }
@@ -96,23 +104,15 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
       transcript,
       ...(empty ? { summary: null } : {}),
     })
+    tx.set(costRef(db, date, uid), costIncrements(voiceCost, s.mode === 'free' ? minutes : undefined), { merge: true })
     return {
       kind: 'claimed' as const,
-      mode: s.mode as string,
       targetWords: (Array.isArray(s.targetWords) ? s.targetWords : []) as TargetWord[],
     }
   })
   if (claim.kind === 'missing') return reply(404, { error: 'unknown session' })
   if (claim.kind === 'done') return reply(200, { ignored: 'already processed' })
 
-  const profile = await db.doc(`users/${uid}`).get()
-  const date = costDate(profile.get('timezone') as string | undefined, deps.now())
-  const minutes = durationSecs / 60
-  await logCost(
-    uid,
-    { kind: 'voice_minutes', amount: minutes, usd: voiceUsd({ durationSecs, usdPerMin: deps.voiceUsdPerMin, llmPriceUsd }) },
-    { db, date, freeChatMinutes: claim.mode === 'free' ? minutes : undefined },
-  )
   if (empty) return reply(200, { status: 'empty' })
 
   let result

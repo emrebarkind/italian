@@ -2,14 +2,16 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { defineSecret, defineString } from 'firebase-functions/params'
+import { defineInt, defineSecret, defineString } from 'firebase-functions/params'
 import { onCall, onRequest } from 'firebase-functions/v2/https'
 import { SanityContentSource } from './chat/content.js'
 import { createChatSession as createChatSessionCore } from './chat/createChatSession.js'
 import { fetchConversationToken } from './chat/elevenlabs.js'
 import { flagMessage as flagMessageCore } from './chat/flagMessage.js'
 import { freeChatMinutesPerDay } from './chat/freeChatLimit.js'
+import { DEFAULT_MAX_CALL_SECONDS } from './chat/agentConfig.js'
 import { handlePostCall } from './chat/postCallWebhook.js'
+import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
 
 initializeApp()
@@ -21,6 +23,13 @@ const ELEVENLABS_AGENT_ID = defineString('ELEVENLABS_AGENT_ID')
 const SANITY_PROJECT_ID = defineString('SANITY_PROJECT_ID')
 const SANITY_DATASET = defineString('SANITY_DATASET', { default: 'production' })
 const VOICE_USD_PER_MIN = defineString('VOICE_USD_PER_MIN', { default: String(DEFAULT_VOICE_USD_PER_MIN) })
+/**
+ * Hard call limit, applied to the ElevenLabs agent as
+ * `conversation.max_duration_seconds` when it is created (see
+ * chat/agentConfig.ts `giuliaAgentConfig`). Declared here so the deployed
+ * value is recorded with the other chat settings (not used at runtime).
+ */
+const MAX_CALL_SECONDS = defineInt('MAX_CALL_SECONDS', { default: DEFAULT_MAX_CALL_SECONDS })
 
 export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (request) =>
   createChatSessionCore(
@@ -38,6 +47,14 @@ export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (requ
 
 export const flagMessage = onCall((request) =>
   flagMessageCore({ db: getFirestore(), now: () => new Date() }, request.auth?.uid, request.data),
+)
+
+export const translateLine = onCall({ secrets: [ANTHROPIC_API_KEY] }, (request) =>
+  translateLineCore(
+    { db: getFirestore(), anthropic: new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }), now: () => new Date() },
+    request.auth?.uid,
+    request.data,
+  ),
 )
 
 export const postCallWebhook = onRequest(

@@ -177,7 +177,7 @@ class _StoryViewState extends ConsumerState<_StoryView> {
         onAskGiulia: () {
           Navigator.of(sheetContext).pop();
           context.push(
-            '/day/${widget.dayId}/chat?focusWordId=${Uri.encodeQueryComponent(word.id)}',
+            '/chat?focusWordId=${Uri.encodeQueryComponent(word.id)}',
           );
         },
       ),

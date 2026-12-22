@@ -178,6 +178,7 @@ void main() {
     await t.tap(find.text('Translate'));
     await t.pump();
     expect(find.text('Hi!'), findsOneWidget);
+    expect(api.translated, isEmpty); // the transport already had it
 
     transport.emit(const UserTranscript('Mi chiamo Emre'));
     await t.pump();
@@ -186,11 +187,85 @@ void main() {
 
     transport.emit(const GiuliaSpeaking('Piacere!', null));
     await t.pump();
-    // No translation available: no Translate button on that bubble.
-    expect(find.text('Hide translation'), findsOneWidget);
-    expect(find.text('Translate'), findsNothing);
     await t.pump(const Duration(seconds: 10));
     expect(mood(t), GiuliaMood.listening);
+  });
+
+  testWidgets('Translate shows on every Giulia bubble and fetches once', (
+    t,
+  ) async {
+    await pump(t);
+    transport.emit(const GiuliaSpeaking('Piacere!', null));
+    await t.pump();
+    await t.tap(find.text('Translate'));
+    await t.pumpAndSettle();
+    expect(find.text('EN: Piacere!'), findsOneWidget);
+    expect(api.translated, ['Piacere!']);
+
+    await t.tap(find.text('Hide translation'));
+    await t.pump();
+    expect(find.text('EN: Piacere!'), findsNothing);
+    await t.tap(find.text('Translate'));
+    await t.pump();
+    expect(find.text('EN: Piacere!'), findsOneWidget);
+    expect(api.translated, hasLength(1)); // cached on the bubble
+  });
+
+  testWidgets('a failed translation shows a SnackBar', (t) async {
+    api.failTranslate = true;
+    await pump(t);
+    transport.emit(const GiuliaSpeaking('Piacere!', null));
+    await t.pump();
+    await t.tap(find.text('Translate'));
+    await t.pump();
+    expect(find.text('Translation unavailable right now.'), findsOneWidget);
+    expect(find.text('Translate'), findsOneWidget);
+  });
+
+  testWidgets('daily replay limit shows the server message', (t) async {
+    api
+      ..limitReached = true
+      ..limitMessage = "You've practised this scene a lot today — try free chat or come back tomorrow.";
+    await pump(t);
+    expect(find.byKey(const ValueKey('chat-limit')), findsOneWidget);
+    expect(
+      find.text(
+        "You've practised this scene a lot today — try free chat or come back tomorrow.",
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a dropped call with no learner speech does not mark the step', (
+    t,
+  ) async {
+    await pump(t);
+    transport.emit(const GiuliaSpeaking('Ciao!', null));
+    transport.emit(const Failed('network'));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('chat-end')));
+    await t.pumpAndSettle();
+    final days = await repo.watchDays().first;
+    expect(days['rome-1']!.doneSteps, isNot(contains(FlowStep.chat)));
+  });
+
+  testWidgets('continuing by typing after a drop then ending marks the step', (
+    t,
+  ) async {
+    await pump(t);
+    transport.emit(const Failed('network'));
+    await t.pump();
+    await t.tap(find.text('Continue by typing'));
+    // The banner hides at once, so a second tap cannot start another session.
+    await t.pump();
+    expect(find.text('Continue by typing'), findsNothing);
+    await t.pumpAndSettle();
+    expect(transport.started, hasLength(2));
+    expect(api.created, hasLength(2));
+    await t.tap(find.byKey(const ValueKey('chat-end')));
+    await t.pumpAndSettle();
+    final days = await repo.watchDays().first;
+    expect(days['rome-1']!.doneSteps, contains(FlowStep.chat));
   });
 
   testWidgets('hint shows the next target phrase not yet used', (t) async {

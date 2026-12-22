@@ -42,10 +42,7 @@ void main() {
           builder: (_, s) => StoryScreen(dayId: s.pathParameters['dayId']!),
         ),
         GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
-        GoRoute(
-          path: '/day/:dayId/chat',
-          builder: (_, _) => const Text('chat'),
-        ),
+        GoRoute(path: '/chat', builder: (_, _) => const Text('chat')),
       ],
     );
     await t.pumpWidget(
@@ -156,17 +153,14 @@ void main() {
     },
   );
 
-  testWidgets('Ask Giulia opens chat with the focus word', (t) async {
+  testWidgets('Ask Giulia opens free chat with the focus word', (t) async {
     await pump(t);
     await t.ensureVisible(find.byKey(const ValueKey('word-w_grazie')));
     await t.tap(find.byKey(const ValueKey('word-w_grazie')));
     await t.pumpAndSettle();
     await t.tap(find.text('Ask Giulia'));
     await t.pumpAndSettle();
-    expect(
-      router.state.uri.toString(),
-      '/day/rome-1/chat?focusWordId=w_grazie',
-    );
+    expect(router.state.uri.toString(), '/chat?focusWordId=w_grazie');
   });
 
   testWidgets('Done marks the story step and returns to Today', (t) async {

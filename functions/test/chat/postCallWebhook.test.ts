@@ -194,6 +194,25 @@ describe('postCallWebhook', () => {
     expect((await db.collection(`users/${uid}/cards`).get()).size).toBe(0)
   })
 
+  it('ignores signed payloads without our dynamic variables (200, not 404)', async () => {
+    const body = JSON.stringify({
+      type: 'post_call_transcription',
+      data: { conversation_id: 'conv_x', transcript: [], conversation_initiation_client_data: { dynamic_variables: {} } },
+    })
+    const r = await handlePostCall(deps, signed(body))
+    expect(r).toEqual({ status: 200, body: { ignored: true } })
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('logs the voice cost with the claim even if summarizing then fails', async () => {
+    create.mockRejectedValueOnce(new Error('network'))
+    const r = await handlePostCall(deps, signed(payload(talk)))
+    expect(r.status).toBe(200)
+    expect((await costDoc()).usdByKind.voice_minutes).toBeCloseTo(0.22)
+    const s = (await db.doc(`users/${uid}/chatSessions/${sessionId}`).get()).data()!
+    expect(s.summary).toBeNull()
+  })
+
   it('ignores other webhook types', async () => {
     const body = JSON.stringify({ type: 'post_call_audio', data: {} })
     const r = await handlePostCall(deps, signed(body))

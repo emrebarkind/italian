@@ -131,8 +131,11 @@ class _Message {
   _Message({required this.fromGiulia, required this.text, this.translationEn});
   final bool fromGiulia;
   final String text;
-  final String? translationEn;
+
+  /// From the transport, or fetched on the first "Translate" tap.
+  String? translationEn;
   bool showTranslation = false;
+  bool translating = false;
 }
 
 enum _Phase { starting, live, limit, error }
@@ -168,6 +171,11 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   bool _keyboard = false;
   bool _failed = false;
   bool _ended = false;
+  bool _restarting = false;
+
+  /// The learner said or typed something in the current session.
+  bool _userSpoke = false;
+  String? _limitMessage;
   String? _hint;
   GiuliaMood _mood = GiuliaMood.thinking;
   Timer? _moodTimer;
@@ -205,8 +213,13 @@ class _ChatViewState extends ConsumerState<_ChatView> {
             dayId: widget.dayId,
             focusWordId: widget.focusWordId,
           );
-    } on ChatLimitReached {
-      if (mounted) setState(() => _phase = _Phase.limit);
+    } on ChatLimitReached catch (e) {
+      if (mounted) {
+        setState(() {
+          _limitMessage = e.message;
+          _phase = _Phase.limit;
+        });
+      }
       return;
     } catch (_) {
       if (mounted) setState(() => _phase = _Phase.error);
@@ -220,6 +233,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       _voice = voice;
       _keyboard = !voice;
       _failed = false;
+      _userSpoke = false;
       _phase = _Phase.live;
       _mood = GiuliaMood.listening;
     });
@@ -253,6 +267,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         _moodTimer?.cancel();
         setState(() {
           _messages.add(_Message(fromGiulia: false, text: text));
+          _userSpoke = true;
           _mood = GiuliaMood.thinking;
           _hint = null;
         });
@@ -276,12 +291,12 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     });
   }
 
-  void _finish(String sessionId) {
+  void _finish(String sessionId, {bool markDone = true}) {
     if (_ended) return;
     _ended = true;
     _moodTimer?.cancel();
     final dayId = widget.dayId;
-    if (widget.mode == ChatMode.daily && dayId != null) {
+    if (markDone && widget.mode == ChatMode.daily && dayId != null) {
       // Ending the conversation completes the step; the summary may follow.
       unawaited(
         ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.chat),
@@ -295,7 +310,9 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     if (t == null || _failed) {
       final s = _session;
       if (s != null) {
-        _finish(s.sessionId);
+        // A dropped call where the learner said nothing does not complete
+        // the step (they can still continue by typing).
+        _finish(s.sessionId, markDone: !_failed || _userSpoke);
       } else if (context.canPop()) {
         context.pop();
       } else {
@@ -307,9 +324,43 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   }
 
   Future<void> _continueByTyping() async {
+    if (_restarting) return;
+    setState(() => _restarting = true);
     unawaited(_sub?.cancel());
     _sub = null;
-    await _begin(preferVoice: false);
+    try {
+      await _begin(preferVoice: false);
+    } finally {
+      if (mounted) setState(() => _restarting = false);
+    }
+  }
+
+  Future<void> _translate(int index) async {
+    final m = _messages[index];
+    if (m.translationEn != null) {
+      setState(() => m.showTranslation = !m.showTranslation);
+      return;
+    }
+    final session = _session;
+    if (session == null || m.translating) return;
+    setState(() => m.translating = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final t = await ref
+          .read(chatApiProvider)
+          .translateLine(sessionId: session.sessionId, text: m.text);
+      if (!mounted) return;
+      setState(() {
+        m.translationEn = t;
+        m.showTranslation = true;
+      });
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Translation unavailable right now.')),
+      );
+    } finally {
+      if (mounted) setState(() => m.translating = false);
+    }
   }
 
   Future<void> _send() async {
@@ -389,8 +440,9 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         return _Notice(
           key: const ValueKey('chat-limit'),
           text:
+              _limitMessage ??
               "You've used today's free chat minutes. Come back tomorrow, "
-              "or keep going with today's lesson.",
+                  "or keep going with today's lesson.",
           action: 'Back',
           onAction: () =>
               context.canPop() ? context.pop() : context.go('/today'),
@@ -451,15 +503,12 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               itemBuilder: (_, i) => _Bubble(
                 message: _messages[i],
                 palette: widget.palette,
-                onToggleTranslation: () => setState(
-                  () => _messages[i].showTranslation =
-                      !_messages[i].showTranslation,
-                ),
+                onTranslate: () => _translate(i),
                 onLongPress: _messages[i].fromGiulia ? () => _report(i) : null,
               ),
             ),
           ),
-          if (_failed)
+          if (_failed && !_restarting)
             _Banner(
               text: 'The call dropped.',
               action: 'Continue by typing',
@@ -548,13 +597,13 @@ class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.message,
     required this.palette,
-    required this.onToggleTranslation,
+    required this.onTranslate,
     required this.onLongPress,
   });
 
   final _Message message;
   final RegionPalette palette;
-  final VoidCallback onToggleTranslation;
+  final VoidCallback onTranslate;
   final VoidCallback? onLongPress;
 
   @override
@@ -583,8 +632,8 @@ class _Bubble extends StatelessWidget {
                   color: g ? AppColors.ink : palette.onAccent,
                 ),
               ),
-              if (g && translation != null) ...[
-                if (message.showTranslation)
+              if (g) ...[
+                if (message.showTranslation && translation != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(translation, style: text.bodySmall),
@@ -594,9 +643,13 @@ class _Bubble extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(0, 32),
                   ),
-                  onPressed: onToggleTranslation,
+                  onPressed: message.translating ? null : onTranslate,
                   child: Text(
-                    message.showTranslation ? 'Hide translation' : 'Translate',
+                    message.translating
+                        ? 'Translating…'
+                        : message.showTranslation
+                        ? 'Hide translation'
+                        : 'Translate',
                   ),
                 ),
               ] else
