@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/progress_retry.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/card_helpers.dart';
@@ -52,13 +53,16 @@ class StoryScreen extends ConsumerWidget {
                   child: Text('This story is not ready yet.'),
                 );
               }
-              final done =
-                  ref.watch(daysProgressProvider).value?[dayId]?.doneSteps ??
-                  const <FlowStep>{};
-              final progressKnown = ref.watch(daysProgressProvider).hasValue;
-              if (!progressKnown) {
-                return const Center(child: CircularProgressIndicator());
+              final progress = ref.watch(daysProgressProvider);
+              if (!progress.hasValue) {
+                return progress.hasError
+                    ? ProgressRetry(
+                        onRetry: () => ref.invalidate(daysProgressProvider),
+                      )
+                    : const Center(child: CircularProgressIndicator());
               }
+              final done =
+                  progress.value?[dayId]?.doneSteps ?? const <FlowStep>{};
               if (!isStepUnlocked(FlowStep.story, done)) {
                 return const Center(
                   child: Padding(
@@ -155,7 +159,12 @@ class _StoryViewState extends ConsumerState<_StoryView> {
 
   Future<void> _toggleSpeed() async {
     final n = _narration!;
-    await n.setSpeed(n.speed == 1.0 ? 0.75 : 1.0);
+    try {
+      await n.setSpeed(n.speed == 1.0 ? 0.75 : 1.0);
+    } catch (_) {
+      _audioUnavailable();
+      return;
+    }
     if (mounted) setState(() {});
   }
 

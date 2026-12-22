@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/progress_retry.dart';
 import '../../app/providers.dart';
 import '../../data/card_helpers.dart';
 import '../../domain/content/models.dart';
@@ -33,12 +34,17 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     setState(() => _result = result);
     final repo = ref.read(userRepositoryProvider);
     final now = ref.read(nowProvider)();
-    final tracker = ref.read(flowTrackerProvider);
-    for (final id in result.introducedWordIds) {
-      await addCardIfAbsent(repo, id, now, CardSource.game);
-    }
+    // Complete the step first, so a card failure can never lose it.
     unawaited(repo.markStepDone(widget.dayId, FlowStep.game));
-    tracker.stepCompleted(widget.dayId, FlowStep.game);
+    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.game);
+    for (final id in result.introducedWordIds) {
+      try {
+        await addCardIfAbsent(repo, id, now, CardSource.game);
+      } catch (_) {
+        // A missing card is recoverable (the word can be added from the
+        // story); keep going with the others.
+      }
+    }
   }
 
   @override
@@ -77,7 +83,11 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               };
               final progress = ref.watch(daysProgressProvider);
               if (!progress.hasValue) {
-                return const Center(child: CircularProgressIndicator());
+                return progress.hasError
+                    ? ProgressRetry(
+                        onRetry: () => ref.invalidate(daysProgressProvider),
+                      )
+                    : const Center(child: CircularProgressIndicator());
               }
               final done = progress.value![widget.dayId]?.doneSteps ?? const {};
               final result = _result;

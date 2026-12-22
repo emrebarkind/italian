@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/content_repository.dart';
+import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:viaggio/features/reminders/reminder_scheduler.dart';
@@ -84,6 +86,32 @@ class FakeContentRepository implements ContentRepository {
   }
 }
 
+/// A real (fake-Firestore) repository whose progress stream fails for the
+/// first [dayFailures] subscriptions and whose card reads can fail.
+class FlakyUserRepository extends UserRepository {
+  FlakyUserRepository(
+    FakeFirebaseFirestore db, {
+    this.dayFailures = 0,
+    this.failCards = false,
+  }) : super(firestore: db, uid: 'u1');
+
+  int dayFailures;
+  bool failCards;
+
+  @override
+  Stream<Map<String, DayProgress>> watchDays() {
+    if (dayFailures > 0) {
+      dayFailures--;
+      return Stream.error(Exception('offline'));
+    }
+    return super.watchDays();
+  }
+
+  @override
+  Stream<List<StoredCard>> watchCards() =>
+      failCards ? Stream.error(Exception('offline')) : super.watchCards();
+}
+
 /// Records calls; position/playing are driven by the test.
 class FakeNarrationPlayer implements NarrationPlayer {
   final positions = StreamController<Duration>.broadcast();
@@ -91,6 +119,7 @@ class FakeNarrationPlayer implements NarrationPlayer {
   final calls = <String>[];
   double speed = 1.0;
   bool throwOnLoad = false;
+  bool throwOnSpeed = false;
 
   @override
   Stream<Duration> get positionStream => positions.stream;
@@ -112,6 +141,7 @@ class FakeNarrationPlayer implements NarrationPlayer {
 
   @override
   Future<void> setSpeed(double s) async {
+    if (throwOnSpeed) throw Exception('platform');
     speed = s;
     calls.add('speed:$s');
   }

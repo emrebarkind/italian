@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/app.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/giulia/giulia_avatar.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
 
@@ -17,6 +18,21 @@ Future<void> tapText(WidgetTester t, String text) async {
   await t.pumpAndSettle();
 }
 
+/// saveProfile fails for the first [failures] calls.
+class _FailingSaveRepo extends UserRepository {
+  _FailingSaveRepo(FakeFirebaseFirestore db) : super(firestore: db, uid: 'u1');
+  int failures = 1;
+
+  @override
+  Future<void> saveProfile(UserProfile p) {
+    if (failures > 0) {
+      failures--;
+      return Future.error(Exception('offline'));
+    }
+    return super.saveProfile(p);
+  }
+}
+
 void main() {
   late FakeFirebaseFirestore db;
   late FakeReminderScheduler scheduler;
@@ -25,7 +41,11 @@ void main() {
     scheduler = FakeReminderScheduler();
   });
 
-  Future<void> pumpApp(WidgetTester t, {FakeReminderScheduler? sched}) async {
+  Future<void> pumpApp(
+    WidgetTester t, {
+    FakeReminderScheduler? sched,
+    UserRepository? repo,
+  }) async {
     if (sched != null) scheduler = sched;
     await t.binding.setSurfaceSize(const Size(430, 1200));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -33,7 +53,7 @@ void main() {
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(
-            UserRepository(firestore: db, uid: 'u1'),
+            repo ?? UserRepository(firestore: db, uid: 'u1'),
           ),
           reminderSchedulerProvider.overrideWithValue(scheduler),
         ],
@@ -157,6 +177,20 @@ void main() {
     await runA0Flow(t);
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['reminderTime'], '08:00');
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+  });
+
+  testWidgets('a failed save shows an error and lets the learner retry', (
+    t,
+  ) async {
+    await pumpApp(t, repo: _FailingSaveRepo(db));
+    await runA0Flow(t);
+    expect(find.byKey(const ValueKey('screen-onboarding')), findsOneWidget);
+    expect(find.textContaining("couldn't save"), findsOneWidget);
+    expect((await db.doc('users/u1').get()).exists, isFalse);
+
+    await tapText(t, "Let's go");
+    expect((await db.doc('users/u1').get()).exists, isTrue);
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 

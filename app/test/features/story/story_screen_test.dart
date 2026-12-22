@@ -34,6 +34,7 @@ void main() {
     WidgetTester t, {
     Story? Function(Story)? story,
     bool gameDone = true,
+    UserRepository? userRepo,
   }) async {
     if (gameDone) await repo.markStepDone('rome-1', FlowStep.game);
     await t.binding.setSurfaceSize(const Size(430, 1600));
@@ -52,7 +53,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
-          userRepositoryProvider.overrideWithValue(repo),
+          userRepositoryProvider.overrideWithValue(userRepo ?? repo),
           analyticsProvider.overrideWithValue(analytics),
           contentRepositoryProvider.overrideWithValue(
             FakeContentRepository(storyOverride: story),
@@ -112,6 +113,26 @@ void main() {
     await t.tap(find.byKey(const ValueKey('narration-speed')));
     await t.pump();
     expect(player.speed, 0.75);
+  });
+
+  testWidgets('a failing speed change shows a snackbar, no crash', (t) async {
+    await pump(t);
+    player.throwOnSpeed = true;
+    await t.tap(find.byKey(const ValueKey('narration-speed')));
+    await t.pumpAndSettle();
+    expect(find.text('Audio unavailable right now.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('progress error shows Retry instead of a spinner', (t) async {
+    final flaky = FlakyUserRepository(db, dayFailures: 1 << 20);
+    await pump(t, userRepo: flaky);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(const ValueKey('progress-retry')), findsOneWidget);
+    flaky.dayFailures = 0;
+    await t.tap(find.byKey(const ValueKey('progress-retry')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('story-done')), findsOneWidget);
   });
 
   testWidgets('no translation toggle at A0 (translationEn null)', (t) async {

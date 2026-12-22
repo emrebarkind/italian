@@ -41,6 +41,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _minutes = 10;
   String _reminder = '';
   bool _saving = false;
+  bool _saveError = false;
+  ({bool granted, String? timezone})? _reminderResult;
 
   @override
   void initState() {
@@ -150,28 +152,42 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveError = false;
+    });
     final router = GoRouter.of(context);
     // Ask for permission and schedule Giulia's reminders at the chosen time;
-    // a denial or platform failure never blocks onboarding.
-    final reminder = await applyReminder(
+    // a denial or platform failure never blocks onboarding. Done once, so a
+    // retried save does not ask again.
+    final reminder = _reminderResult ??= await applyReminder(
       ref.read(reminderSchedulerProvider),
       _reminder,
     );
-    await ref
-        .read(userRepositoryProvider)
-        .saveProfile(
-          UserProfile(
-            name: _name,
-            reason: _reason,
-            interests: List.of(_interests),
-            measuredLevel: _level.name,
-            dailyMinutes: _minutes,
-            reminderTime: _reminder,
-            timezone: reminder.timezone ?? DateTime.now().timeZoneName,
-            streak: const StreakState.initial(),
-          ),
-        );
+    try {
+      await ref
+          .read(userRepositoryProvider)
+          .saveProfile(
+            UserProfile(
+              name: _name,
+              reason: _reason,
+              interests: List.of(_interests),
+              measuredLevel: _level.name,
+              dailyMinutes: _minutes,
+              reminderTime: _reminder,
+              timezone: reminder.timezone ?? DateTime.now().timeZoneName,
+              streak: const StreakState.initial(),
+            ),
+          );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveError = true;
+        });
+      }
+      return;
+    }
     router.go('/today');
   }
 
@@ -316,9 +332,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ],
         );
       case _Step.finish:
-        return FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text("Let's go"),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_saveError)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  "Sorry, we couldn't save your answers. Check your "
+                  'connection and try again.',
+                  key: const ValueKey('onboarding-save-error'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: const Text("Let's go"),
+            ),
+          ],
         );
     }
   }

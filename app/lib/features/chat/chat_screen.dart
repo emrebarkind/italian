@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/progress_retry.dart';
 import '../../app/providers.dart';
 import '../../data/analytics.dart';
 import '../../app/region_palette.dart';
@@ -71,7 +72,11 @@ class ChatScreen extends ConsumerWidget {
           data: (day) {
             final progress = ref.watch(daysProgressProvider);
             if (!progress.hasValue) {
-              return const Center(child: CircularProgressIndicator());
+              return progress.hasError
+                  ? ProgressRetry(
+                      onRetry: () => ref.invalidate(daysProgressProvider),
+                    )
+                  : const Center(child: CircularProgressIndicator());
             }
             final done = progress.value?[id]?.doneSteps ?? const <FlowStep>{};
             if (!isStepUnlocked(FlowStep.chat, done)) {

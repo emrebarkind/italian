@@ -28,7 +28,11 @@ void main() {
     analytics = RecordingAnalytics();
   });
 
-  Future<void> pump(WidgetTester t, {FakeContentRepository? content}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    FakeContentRepository? content,
+    UserRepository? userRepo,
+  }) async {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final router = GoRouter(
@@ -47,7 +51,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
-          userRepositoryProvider.overrideWithValue(repo),
+          userRepositoryProvider.overrideWithValue(userRepo ?? repo),
           analyticsProvider.overrideWithValue(analytics),
           contentRepositoryProvider.overrideWithValue(
             content ?? FakeContentRepository(),
@@ -116,6 +120,40 @@ void main() {
       expect(find.text('at story'), findsOneWidget);
     },
   );
+
+  testWidgets('the step is marked done even if adding cards fails', (t) async {
+    final flaky = FlakyUserRepository(db, failCards: true);
+    final base = await FakeContentRepository().day('rome', 1);
+    final g = base.game! as WordMatchGame;
+    await pump(
+      t,
+      userRepo: flaky,
+      content: FakeContentRepository(
+        gameOverride: WordMatchGame(items: g.items, listenRound: false),
+      ),
+    );
+    for (final w in base.words) {
+      await t.tap(find.byKey(ValueKey('match-image-${w.id}')));
+      await t.pump();
+      await t.tap(find.byKey(ValueKey('match-word-${w.id}')));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
+    final days = await repo.watchDays().first;
+    expect(days['rome-1']!.doneSteps, contains(FlowStep.game));
+    expect(analytics.named('flow_step_complete'), hasLength(1));
+  });
+
+  testWidgets('progress error shows Retry instead of a spinner', (t) async {
+    final flaky = FlakyUserRepository(db, dayFailures: 1 << 20);
+    await pump(t, userRepo: flaky);
+    expect(find.byKey(const ValueKey('progress-retry')), findsOneWidget);
+    flaky.dayFailures = 0;
+    await t.tap(find.byKey(const ValueKey('progress-retry')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('match-image-w_ciao')), findsOneWidget);
+  });
 
   testWidgets('already played shows a link to the story', (t) async {
     await repo.markStepDone('rome-1', FlowStep.game);
