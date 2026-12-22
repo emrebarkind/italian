@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:viaggio/domain/content/models.dart';
@@ -12,10 +14,21 @@ class ContentUnavailable implements Exception {
   String toString() => 'ContentUnavailable: $message';
 }
 
+/// Sanity answered authoritatively that nothing approved exists (for
+/// example a day that is not approved yet, or was withdrawn). Unlike a plain
+/// [ContentUnavailable] this is not a load failure.
+class ContentNotApproved extends ContentUnavailable {
+  const ContentNotApproved(super.message);
+
+  @override
+  String toString() => 'ContentNotApproved: $message';
+}
+
 /// Stores the last successful raw response per query key.
 abstract class ContentCache {
   Future<String?> read(String key);
   Future<void> write(String key, String json);
+  Future<void> remove(String key);
 }
 
 class InMemoryContentCache implements ContentCache {
@@ -26,6 +39,58 @@ class InMemoryContentCache implements ContentCache {
 
   @override
   Future<void> write(String key, String json) async => _store[key] = json;
+
+  @override
+  Future<void> remove(String key) async => _store.remove(key);
+}
+
+/// One file per key in a directory (the app's support directory in
+/// production), so content stays available offline across launches.
+class FileContentCache implements ContentCache {
+  FileContentCache(this._directory);
+
+  final Future<Directory> Function() _directory;
+
+  /// Keys become safe file names (no separators, no `..`).
+  Future<File> _file(String key) async {
+    final dir = await _directory();
+    final name = base64Url.encode(utf8.encode(key));
+    return File('${dir.path}${Platform.pathSeparator}$name.json');
+  }
+
+  @override
+  Future<String?> read(String key) async {
+    try {
+      final f = await _file(key);
+      return await f.exists() ? await f.readAsString() : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> write(String key, String json) async {
+    try {
+      final f = await _file(key);
+      await f.parent.create(recursive: true);
+      // Write then rename, so a crash never leaves a half-written entry.
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(json, flush: true);
+      await tmp.rename(f.path);
+    } on Object {
+      // A cache write failure never breaks loading content.
+    }
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    try {
+      final f = await _file(key);
+      if (await f.exists()) await f.delete();
+    } on Object {
+      // ignore
+    }
+  }
 }
 
 abstract class ContentRepository {
@@ -91,19 +156,23 @@ const String regionsQuery =
     '*[_type == "region" && $_approved] | order(order){ "id": slug.current, name, order, cefr, isOpen }';
 
 class SanityContentRepository implements ContentRepository {
-  /// A disk-backed [ContentCache] is a later task; tests use
-  /// [InMemoryContentCache].
+  /// Production uses a [FileContentCache] (see app/bootstrap.dart); tests
+  /// use [InMemoryContentCache].
   SanityContentRepository({
     required this.projectId,
     required this.dataset,
     required this._client,
     required this._cache,
+    this.timeout = const Duration(seconds: 10),
   });
 
   final String projectId;
   final String dataset;
   final http.Client _client;
   final ContentCache _cache;
+
+  /// A request slower than this counts as offline (cache fallback).
+  final Duration timeout;
 
   static const String apiVersion = 'v2025-02-19';
 
@@ -125,15 +194,16 @@ class SanityContentRepository implements ContentRepository {
     (result) {
       if (result == null) {
         // A valid answer: nothing approved. Never fall back to stale cache.
-        throw ContentUnavailable('No approved day $number for $regionId.');
+        throw ContentNotApproved('No approved day $number for $regionId.');
       }
       return Day.fromJson(result as Map<String, dynamic>);
     },
   );
 
   /// Fetches, parses, and only then caches. A network error, non-200 or an
-  /// unparseable body falls back to the cache; [ContentUnavailable] thrown by
-  /// [parse] (an authoritative "nothing here") is not masked by the cache.
+  /// unparseable body falls back to the cache; [ContentNotApproved] thrown by
+  /// [parse] (an authoritative "nothing here") is not masked by the cache and
+  /// evicts the stale entry, so a withdrawn day is not served offline later.
   Future<T> _query<T>(
     String key,
     String groq,
@@ -145,7 +215,7 @@ class SanityContentRepository implements ContentRepository {
       {'query': groq},
     );
     try {
-      final res = await _client.get(uri);
+      final res = await _client.get(uri).timeout(timeout);
       if (res.statusCode == 200) {
         final body = utf8.decode(res.bodyBytes);
         final value = parse(
@@ -154,10 +224,13 @@ class SanityContentRepository implements ContentRepository {
         await _cache.write(key, body);
         return value;
       }
+    } on ContentNotApproved {
+      await _cache.remove(key);
+      rethrow;
     } on ContentUnavailable {
       rethrow;
     } on Object {
-      // network failure or malformed response: fall through to the cache
+      // network failure, timeout or malformed response: use the cache
     }
     final cached = await _cache.read(key);
     if (cached != null) {

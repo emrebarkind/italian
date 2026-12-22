@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -145,13 +146,79 @@ void main() {
   });
 
   group('SanityContentRepository', () {
-    SanityContentRepository repo(http.Client c, ContentCache cache) =>
-        SanityContentRepository(
-          projectId: 'proj',
-          dataset: 'production',
-          client: c,
-          cache: cache,
+    SanityContentRepository repo(
+      http.Client c,
+      ContentCache cache, {
+      Duration timeout = const Duration(seconds: 10),
+    }) => SanityContentRepository(
+      projectId: 'proj',
+      dataset: 'production',
+      client: c,
+      cache: cache,
+      timeout: timeout,
+    );
+
+    test(
+      'a request that hangs times out and falls back to the cache',
+      () async {
+        final cache = InMemoryContentCache();
+        await cache.write('day:rome:1', _fixture());
+        final r = repo(
+          MockClient((_) => Completer<http.Response>().future),
+          cache,
+          timeout: const Duration(milliseconds: 20),
         );
+        expect((await r.day('rome', 1)).regionId, 'rome');
+      },
+    );
+
+    test('a hanging request with no cache is ContentUnavailable', () async {
+      final r = repo(
+        MockClient((_) => Completer<http.Response>().future),
+        InMemoryContentCache(),
+        timeout: const Duration(milliseconds: 20),
+      );
+      await expectLater(r.day('rome', 1), throwsA(isA<ContentUnavailable>()));
+    });
+
+    test('the default timeout is 10 seconds', () {
+      final r = SanityContentRepository(
+        projectId: 'p',
+        dataset: 'd',
+        client: MockClient((_) async => http.Response('', 500)),
+        cache: InMemoryContentCache(),
+      );
+      expect(r.timeout, const Duration(seconds: 10));
+    });
+
+    test('an authoritative null evicts the cached day', () async {
+      final cache = InMemoryContentCache();
+      await cache.write('day:rome:1', _fixture());
+      final online = repo(
+        MockClient((_) async => http.Response('{"result":null}', 200)),
+        cache,
+      );
+      await expectLater(
+        online.day('rome', 1),
+        throwsA(isA<ContentNotApproved>()),
+      );
+      expect(await cache.read('day:rome:1'), isNull);
+      // Offline afterwards: the withdrawn day is not served from the cache.
+      final offline = repo(
+        MockClient((_) async => throw const SocketException('x')),
+        cache,
+      );
+      await expectLater(
+        offline.day('rome', 1),
+        throwsA(
+          isA<ContentUnavailable>().having(
+            (e) => e is ContentNotApproved,
+            'is not-approved',
+            isFalse,
+          ),
+        ),
+      );
+    });
 
     test('fetches from the CDN and caches the response', () async {
       late Uri seen;
@@ -271,6 +338,34 @@ void main() {
       final regions = await r.regions();
       expect(regions.single.name, 'Rome');
       expect(regions.single.isOpen, isTrue);
+    });
+  });
+
+  group('FileContentCache', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('content-cache'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('persists entries across instances and removes them', () async {
+      final a = FileContentCache(() async => dir);
+      expect(await a.read('day:rome:1'), isNull);
+      await a.write('day:rome:1', '{"result":1}');
+      await a.write('regions', '[]');
+      final b = FileContentCache(() async => dir);
+      expect(await b.read('day:rome:1'), '{"result":1}');
+      expect(await b.read('regions'), '[]');
+      await b.remove('day:rome:1');
+      expect(await a.read('day:rome:1'), isNull);
+      await b.remove('day:rome:1'); // removing twice is fine
+    });
+
+    test('keys never escape the directory', () async {
+      final c = FileContentCache(() async => dir);
+      await c.write('../evil/x', 'v');
+      expect(await c.read('../evil/x'), 'v');
+      for (final f in dir.parent.listSync()) {
+        expect(f.path.contains('evil'), isFalse);
+      }
     });
   });
 }
