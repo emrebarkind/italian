@@ -12,23 +12,25 @@ import { DEFAULT_MAX_CALL_SECONDS } from './chat/agentConfig.js'
 import { handlePostCall } from './chat/postCallWebhook.js'
 import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
-import { createLlmClient, DEFAULT_AWS_REGION, llmProvider, llmSecretNames } from './llm/client.js'
+import { createLlmClient, DEFAULT_AWS_REGION, llmProviderFromEnv, llmSecretNames } from './llm/client.js'
 
 initializeApp()
 
 /**
  * Which provider serves Claude: `bedrock` (default, billed to AWS credits) or
- * `anthropic` (direct API, fallback). Set it in functions/.env and redeploy.
- * Read at load (deploy) time as well, so only that provider's secrets are
+ * `anthropic` (direct API, fallback). One source only: `LLM_PROVIDER` in
+ * functions/.env (or .env.<project>); see functions/.env.example. It is read
+ * once at module load, so deploy-time secret binding and runtime use the same
+ * value; changing it needs a redeploy. Only that provider's secrets are
  * declared and bound: AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY, or ANTHROPIC_API_KEY.
  */
-const LLM_PROVIDER = defineString('LLM_PROVIDER', { default: 'bedrock' })
+const LLM_PROVIDER = llmProviderFromEnv()
 const AWS_REGION = defineString('AWS_REGION', { default: DEFAULT_AWS_REGION })
-const LLM_SECRETS = new Map(llmSecretNames(llmProvider(process.env.LLM_PROVIDER)).map((n) => [n, defineSecret(n)]))
+const LLM_SECRETS = new Map(llmSecretNames(LLM_PROVIDER).map((n) => [n, defineSecret(n)]))
 const llmSecrets = [...LLM_SECRETS.values()]
 const llmClient = () =>
   createLlmClient({
-    provider: llmProvider(LLM_PROVIDER.value()),
+    provider: LLM_PROVIDER,
     awsRegion: AWS_REGION.value(),
     secret: (name) => LLM_SECRETS.get(name)?.value() ?? '',
   })

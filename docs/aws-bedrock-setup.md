@@ -75,10 +75,14 @@ firebase functions:secrets:set AWS_ACCESS_KEY_ID
 firebase functions:secrets:set AWS_SECRET_ACCESS_KEY
 ```
 
-Each command asks you to paste the value. Then redeploy:
-`firebase deploy --only functions`. `LLM_PROVIDER` defaults to `bedrock` and
-`AWS_REGION` to `us-east-1`; to change them, add the lines to
-`functions/.env` (for example `AWS_REGION=us-east-1`).
+Each command asks you to paste the value. Then copy
+`functions/.env.example` to `functions/.env` (it holds no secrets, only
+`LLM_PROVIDER=bedrock` and `AWS_REGION=us-east-1`) and redeploy:
+`firebase deploy --only functions`.
+
+`functions/.env` (or `functions/.env.<project-id>`) is the only supported
+place to set `LLM_PROVIDER`. It decides which keys the functions are given at
+deploy time, so **any change to it needs a redeploy** to take effect.
 
 Content generator: copy `tools/content/.env.example` to `tools/content/.env`
 (if you have not yet) and fill in:
@@ -101,8 +105,9 @@ Bedrock price for the same model can differ, and the AWS bill is the real one.
 
 ## Switching back to the Anthropic API
 
-- Functions: put `LLM_PROVIDER=anthropic` in `functions/.env`, make sure the
-  `ANTHROPIC_API_KEY` secret is set, and redeploy. The AWS secrets are then
+- Functions: put `LLM_PROVIDER=anthropic` in `functions/.env` (the only
+  place it is read), make sure the `ANTHROPIC_API_KEY` secret is set, and
+  redeploy (required: the change does nothing until you do). The AWS secrets are then
   not used.
 - Content generator: set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in
   `tools/content/.env`.

@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { summarize } from '../../src/chat/summarize.js'
-import { createLlmClient, DEFAULT_AWS_REGION, llmProvider, llmSecretNames, modelId } from '../../src/llm/client.js'
+import {
+  createLlmClient,
+  DEFAULT_AWS_REGION,
+  llmProvider,
+  llmProviderFromEnv,
+  llmSecretNames,
+  modelId,
+} from '../../src/llm/client.js'
 
 const AWS = { AWS_ACCESS_KEY_ID: 'AKIAFAKEFAKEFAKE', AWS_SECRET_ACCESS_KEY: 'fake-secret-do-not-log' }
 
@@ -18,6 +25,22 @@ describe('llmProvider', () => {
 
   it('rejects anything else', () => {
     expect(() => llmProvider('openai')).toThrow(/LLM_PROVIDER/)
+  })
+})
+
+describe('llmProviderFromEnv', () => {
+  it('reads LLM_PROVIDER from the process env (the only source; set in functions/.env)', () => {
+    expect(llmProviderFromEnv({})).toBe('bedrock')
+    expect(llmProviderFromEnv({ LLM_PROVIDER: 'anthropic' })).toBe('anthropic')
+  })
+
+  it('binds and builds from the same value', () => {
+    const env = { LLM_PROVIDER: 'anthropic' }
+    const provider = llmProviderFromEnv(env)
+    expect(llmSecretNames(provider)).toEqual(['ANTHROPIC_API_KEY'])
+    const secret = vi.fn((_n: string) => 'sk-test')
+    createLlmClient({ provider, awsRegion: DEFAULT_AWS_REGION, secret })
+    expect(secret.mock.calls.map((c) => c[0])).toEqual(llmSecretNames(provider))
   })
 })
 

@@ -29,9 +29,19 @@ Steps in `docs/aws-bedrock-setup.md`.
 - [ ] IAM user `viaggio-claude` with the `viaggio-claude` policy and an access
       key; key stored with `firebase functions:secrets:set` and in
       `tools/content/.env`, nowhere else.
-- [ ] After deploy, one translate tap and one finished chat succeed (Bedrock
-      calls from functions), and one `generate` run succeeds (ask the owner
-      first: it spends credits).
+- [ ] `functions/.env` copied from `functions/.env.example`
+      (`LLM_PROVIDER=bedrock`, `AWS_REGION=us-east-1`); redeploy after any
+      change to it.
+- [ ] First real call smoke test (owner approves first; one cheap call):
+      tap "translate" on one Giulia line, or finish one short chat, with
+      `LLM_PROVIDER=bedrock`. It confirms that Bedrock's Messages endpoint
+      accepts `output_config.format` (JSON schema) and `effort`, and that the
+      IAM action `bedrock-mantle:CreateInference` is the right one (an
+      AccessDenied names the missing action). If AWS supports model ARNs for
+      that action, narrow its `Resource` from `*` to the two Claude models and
+      repeat the call.
+- [ ] Then one `generate` run succeeds (ask the owner first: it spends
+      credits).
 - [ ] Billing → Credits shows the Bedrock usage drawn from the AWS credits.
 
 ## Sanity

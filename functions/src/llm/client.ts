@@ -19,6 +19,16 @@ export function llmProvider(value: string | undefined): LlmProvider {
   throw new Error(`LLM_PROVIDER must be "bedrock" or "anthropic" (got "${value}").`)
 }
 
+/**
+ * The provider for this deployment, from `process.env.LLM_PROVIDER`. That env
+ * var is the only source: set it in `functions/.env` (or `.env.<project>`).
+ * The Firebase CLI loads that file at deploy time (secret binding) and at
+ * runtime, so both agree; changing it needs a redeploy.
+ */
+export function llmProviderFromEnv(env: Record<string, string | undefined> = process.env): LlmProvider {
+  return llmProvider(env.LLM_PROVIDER)
+}
+
 /** Provider model id for a logical Claude model id. Bedrock ids take an `anthropic.` prefix. */
 export function modelId(logical: string, provider: LlmProvider): string {
   const bare = logical.startsWith('anthropic.') ? logical.slice('anthropic.'.length) : logical
