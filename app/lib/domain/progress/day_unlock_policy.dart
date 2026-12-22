@@ -1,3 +1,5 @@
+import '../time/local_date.dart';
+
 enum DayAvailability {
   locked,
   available,
@@ -6,11 +8,7 @@ enum DayAvailability {
   comingTomorrow,
 }
 
-/// Calendar-day comparison key (local date, time stripped). DST-safe because
-/// it never relies on Duration differences.
-DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
-bool _isBefore(DateTime a, DateTime b) => _dateOnly(a).isBefore(_dateOnly(b));
+bool _isBefore(DateTime a, DateTime b) => dateOnly(a).isBefore(dateOnly(b));
 
 DayAvailability dayAvailability({
   required int dayNumber,

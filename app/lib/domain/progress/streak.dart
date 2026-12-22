@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import '../time/local_date.dart';
+
 const int _maxFreezes = 2;
 const int _initialFreezes = 1;
 const int _freezeEveryDays = 7;
-
-DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Whole calendar days from [a] to [b], DST-safe (computed in UTC).
 int _daysBetween(DateTime a, DateTime b) => DateTime.utc(
@@ -57,7 +57,7 @@ class StreakState {
 StreakState reconcile(StreakState s, DateTime todayLocal) {
   final last = s.lastActiveDate;
   if (last == null || s.current == 0) return s;
-  final today = _dateOnly(todayLocal);
+  final today = dateOnly(todayLocal);
   final gap = _daysBetween(last, today);
   if (gap <= 1) return s;
   if (gap == 2 && s.freezes > 0) {
@@ -79,7 +79,7 @@ StreakState reconcile(StreakState s, DateTime todayLocal) {
 /// Records a finished daily flow (or review session). Multiple calls on the
 /// same calendar date count once.
 StreakState recordActivity(StreakState s, DateTime localDate) {
-  final date = _dateOnly(localDate);
+  final date = dateOnly(localDate);
   final base = reconcile(s, date);
   final last = base.lastActiveDate;
   if (last != null && _daysBetween(last, date) == 0 && base.current > 0) {

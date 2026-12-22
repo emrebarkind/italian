@@ -4,6 +4,7 @@ import 'package:meta/meta.dart';
 import '../domain/cards/sm2.dart';
 import '../domain/progress/daily_flow.dart';
 import '../domain/progress/streak.dart';
+import '../domain/time/local_date.dart';
 import '../domain/user/memory.dart';
 import '../domain/user/user_profile.dart';
 
@@ -61,7 +62,7 @@ class UserRepository {
       'freezes': p.streak.freezes,
       'lastActiveDate': p.streak.lastActiveDate == null
           ? null
-          : _dateOnlyString(p.streak.lastActiveDate!),
+          : dateOnlyString(p.streak.lastActiveDate!),
     },
   });
 
@@ -160,11 +161,6 @@ class UserRepository {
 
   Future<void> deleteMemory(String id) =>
       _user.collection('memories').doc(id).delete();
-
-  static String _dateOnlyString(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
 
   static UserProfile _profileFrom(Map<String, dynamic> m) {
     final s = (m['streak'] as Map<String, dynamic>?) ?? const {};

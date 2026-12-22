@@ -10,6 +10,7 @@ import '../../data/user_repository.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
+import '../../domain/time/local_date.dart';
 import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import '../reminders/reminder_scheduler.dart';
@@ -33,8 +34,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// calendar day.
   void _reconcile(UserProfile? profile) {
     if (profile == null) return;
-    final now = ref.read(nowProvider)();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = dateOnly(ref.read(nowProvider)());
     if (_reconciledOn == today) return;
     _reconciledOn = today;
     final next = reconcile(profile.streak, today);
