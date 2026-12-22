@@ -72,7 +72,8 @@ class _DayView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final id = dayIdFor(_regionId, number);
     final mine = progress[id] ?? const DayProgress();
-    final day = ref.watch(dayContentProvider((regionId: _regionId, number: number)));
+    final key = (regionId: _regionId, number: number);
+    final day = ref.watch(dayContentProvider(key));
     final palette = RegionPalette.of(_regionId);
     final text = Theme.of(context).textTheme;
 
@@ -89,35 +90,100 @@ class _DayView extends ConsumerWidget {
       });
     }
 
+    Widget notice(String title, {String? subtitle, VoidCallback? retry}) =>
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: palette.accentSoft,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: palette.accent, width: 2),
+          ),
+          child: Column(
+            key: const ValueKey('day-notice'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: text.titleLarge),
+              if (subtitle != null) Text(subtitle, style: text.bodyMedium),
+              if (retry != null) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                    key: const ValueKey('day-retry'),
+                    onPressed: retry,
+                    child: const Text('Retry')),
+              ],
+            ],
+          ),
+        );
+
+    final Widget content = day.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, _) => Column(children: [
+        notice("Can't load today's chapter. Check your connection.",
+            retry: () => ref.invalidate(dayContentProvider(key))),
+        const SizedBox(height: 12),
+        const _ReviewEntry(),
+      ]),
+      data: (d) {
+        // A day is playable only when story, game and chat are all approved.
+        if (d.story == null || d.game == null || d.chat == null) {
+          return Column(children: [
+            notice("Today's chapter isn't ready yet \u2014 check back soon."),
+            const SizedBox(height: 12),
+            const _ReviewEntry(),
+          ]);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(d.theme, style: text.headlineLarge),
+            const SizedBox(height: 4),
+            Text('Four short steps. About ten minutes.',
+                style: text.bodyMedium),
+            const SizedBox(height: 20),
+            for (final step in FlowStep.values) ...[
+              StepCard(
+                key: ValueKey('step-${step.name}'),
+                step: step,
+                palette: palette,
+                done: mine.doneSteps.contains(step),
+                unlocked: isStepUnlocked(step, mine.doneSteps),
+                onOpen: () => open(step),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        );
+      },
+    );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
       children: [
         Text('Day $number',
-            style: text.labelLarge?.copyWith(
-                color: palette.accent, letterSpacing: 1.4)),
+            style: text.labelLarge
+                ?.copyWith(color: palette.accent, letterSpacing: 1.4)),
         const SizedBox(height: 4),
-        day.when(
-          data: (d) => Text(d.theme, style: text.headlineLarge),
-          loading: () => const SizedBox(height: 40),
-          error: (_, _) => Text('Rome', style: text.headlineLarge),
-        ),
-        const SizedBox(height: 4),
-        Text('Four short steps. About ten minutes.', style: text.bodyMedium),
-        const SizedBox(height: 20),
-        for (final step in FlowStep.values) ...[
-          StepCard(
-            key: ValueKey('step-${step.name}'),
-            step: step,
-            palette: palette,
-            done: mine.doneSteps.contains(step),
-            unlocked: isStepUnlocked(step, mine.doneSteps),
-            onOpen: () => open(step),
-          ),
-          const SizedBox(height: 12),
-        ],
+        content,
       ],
     );
   }
+}
+
+class _ReviewEntry extends StatelessWidget {
+  const _ReviewEntry();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(
+          key: const ValueKey('review-entry'),
+          onPressed: () => context.push('/review'),
+          child: const Text('Review your cards'),
+        ),
+      );
 }
 
 class _Finished extends StatelessWidget {

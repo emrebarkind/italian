@@ -8,6 +8,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/content/models.dart';
+import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/story/story_screen.dart';
 import 'package:viaggio/features/story/word_sheet.dart';
 
@@ -26,7 +27,8 @@ void main() {
   });
 
   Future<void> pump(WidgetTester t,
-      {Story? Function(Story)? story}) async {
+      {Story? Function(Story)? story, bool gameDone = true}) async {
+    if (gameDone) await repo.markStepDone('rome-1', FlowStep.game);
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
@@ -144,7 +146,34 @@ void main() {
     await t.tap(find.byKey(const ValueKey('story-done')));
     await t.pumpAndSettle();
     final day = await db.doc('users/u1/days/rome-1').get();
-    expect(day.data()!['doneSteps'], ['story']);
+    expect(day.data()!['doneSteps'], ['game', 'story']);
     expect(router.state.uri.path, '/today');
+  });
+
+  testWidgets('locked story shows the message instead of Done', (t) async {
+    await pump(t, gameDone: false);
+    expect(find.byKey(const ValueKey('story-locked')), findsOneWidget);
+    expect(find.byKey(const ValueKey('story-done')), findsNothing);
+  });
+
+  testWidgets('audio failure shows a snackbar and keeps the story',
+      (t) async {
+    player.throwOnLoad = true;
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('narration-play')));
+    await t.pump();
+    expect(find.text('Audio unavailable right now.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('story-done')), findsOneWidget);
+  });
+
+  testWidgets('word pronunciation failure shows the snackbar', (t) async {
+    player.throwOnLoad = true;
+    await pump(t);
+    await t.ensureVisible(find.byKey(const ValueKey('word-w_ciao')));
+    await t.tap(find.byKey(const ValueKey('word-w_ciao')));
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.volume_up_outlined));
+    await t.pumpAndSettle();
+    expect(find.text('Audio unavailable right now.'), findsOneWidget);
   });
 }

@@ -9,10 +9,19 @@ import 'package:viaggio/features/story/narration_controller.dart';
 /// Content repository backed by `test/fixtures/rome_day1.json`. Every Rome day
 /// number returns the same content with its own `number`.
 class FakeContentRepository implements ContentRepository {
-  FakeContentRepository({this.regionList, this.storyOverride});
+  FakeContentRepository(
+      {this.regionList,
+      this.storyOverride,
+      this.dropGame = false,
+      this.failDay = false});
 
   final List<Region>? regionList;
   final Story? Function(Story base)? storyOverride;
+  final bool dropGame;
+
+  /// While true, `day()` throws like an offline fetch.
+  bool failDay;
+  int dayCalls = 0;
 
   Map<String, dynamic> get _fixture =>
       (jsonDecode(File('test/fixtures/rome_day1.json').readAsStringSync())
@@ -30,6 +39,8 @@ class FakeContentRepository implements ContentRepository {
 
   @override
   Future<Day> day(String regionId, int number) async {
+    dayCalls++;
+    if (failDay) throw const ContentUnavailable('offline');
     final json = _fixture..['number'] = number;
     final base = Day.fromJson(json);
     final story = storyOverride == null ? base.story : storyOverride!(base.story!);
@@ -40,7 +51,7 @@ class FakeContentRepository implements ContentRepository {
       theme: base.theme,
       words: base.words,
       story: story,
-      game: base.game,
+      game: dropGame ? null : base.game,
       chat: base.chat,
     );
   }
@@ -52,6 +63,7 @@ class FakeNarrationPlayer implements NarrationPlayer {
   final playing = StreamController<bool>.broadcast();
   final calls = <String>[];
   double speed = 1.0;
+  bool throwOnLoad = false;
 
   @override
   Stream<Duration> get positionStream => positions.stream;
@@ -60,7 +72,10 @@ class FakeNarrationPlayer implements NarrationPlayer {
   Stream<bool> get playingStream => playing.stream;
 
   @override
-  Future<void> load(String url) async => calls.add('load:$url');
+  Future<void> load(String url) async {
+    if (throwOnLoad) throw Exception('offline');
+    calls.add('load:$url');
+  }
 
   @override
   Future<void> play() async => calls.add('play');

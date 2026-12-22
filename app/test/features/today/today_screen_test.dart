@@ -31,7 +31,7 @@ void main() {
         'streak': {'current': streak, 'longest': streak, 'freezes': 1},
       });
 
-  Future<void> pump(WidgetTester t) async {
+  Future<void> pump(WidgetTester t, {FakeContentRepository? content}) async {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(routes: [
@@ -45,7 +45,8 @@ void main() {
     await t.pumpWidget(ProviderScope(
       overrides: [
         userRepositoryProvider.overrideWithValue(repo),
-        contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+        contentRepositoryProvider
+            .overrideWithValue(content ?? FakeContentRepository()),
         nowProvider.overrideWithValue(() => now),
       ],
       child: MaterialApp.router(
@@ -139,5 +140,33 @@ void main() {
     await pump(t);
     expect(find.text('Tuscany is coming soon'), findsOneWidget);
     expect(find.byKey(const ValueKey('review-entry')), findsOneWidget);
+  });
+
+  testWidgets('day with a missing game is not ready: no cards, no startDay',
+      (t) async {
+    await saveProfile();
+    await pump(t, content: FakeContentRepository(dropGame: true));
+    expect(find.text("Today's chapter isn't ready yet \u2014 check back soon."),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('step-game')), findsNothing);
+    expect(find.byKey(const ValueKey('review-entry')), findsOneWidget);
+    expect(
+        (await db.collection('users/u1/days').get()).docs, isEmpty);
+  });
+
+  testWidgets('content error shows Retry, which refetches', (t) async {
+    await saveProfile();
+    final content = FakeContentRepository(failDay: true);
+    await pump(t, content: content);
+    expect(find.text("Can't load today's chapter. Check your connection."),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('step-game')), findsNothing);
+    expect(find.byKey(const ValueKey('review-entry')), findsOneWidget);
+    final before = content.dayCalls;
+    content.failDay = false;
+    await t.tap(find.byKey(const ValueKey('day-retry')));
+    await t.pumpAndSettle();
+    expect(content.dayCalls, greaterThan(before));
+    expect(find.byKey(const ValueKey('step-game')), findsOneWidget);
   });
 }

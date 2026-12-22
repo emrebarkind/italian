@@ -44,9 +44,30 @@ class StoryScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            data: (day) => day.story == null
-                ? const Center(child: Text('This story is not ready yet.'))
-                : _StoryView(dayId: dayId, day: day, story: day.story!),
+            data: (day) {
+              if (day.story == null) {
+                return const Center(child: Text('This story is not ready yet.'));
+              }
+              final done = ref.watch(daysProgressProvider).value?[dayId]
+                      ?.doneSteps ??
+                  const <FlowStep>{};
+              final progressKnown = ref.watch(daysProgressProvider).hasValue;
+              if (!progressKnown) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (!isStepUnlocked(FlowStep.story, done)) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Text(
+                        'Finish the game first to unlock this story.',
+                        key: ValueKey('story-locked'),
+                        textAlign: TextAlign.center),
+                  ),
+                );
+              }
+              return _StoryView(dayId: dayId, day: day, story: day.story!);
+            },
           );
     }
     return Scaffold(
@@ -106,12 +127,23 @@ class _StoryViewState extends ConsumerState<_StoryView> {
     super.dispose();
   }
 
+  void _audioUnavailable() {
+    if (!mounted) return;
+    setState(() => _playing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Audio unavailable right now.')));
+  }
+
   Future<void> _togglePlay() async {
     final n = _narration!;
-    if (_playing) {
-      await n.pause();
-    } else {
-      await n.play(widget.story.audioUrl!);
+    try {
+      if (_playing) {
+        await n.pause();
+      } else {
+        await n.play(widget.story.audioUrl!);
+      }
+    } catch (_) {
+      _audioUnavailable();
     }
   }
 
@@ -145,9 +177,13 @@ class _StoryViewState extends ConsumerState<_StoryView> {
   }
 
   Future<void> _playWord(String url) async {
-    final player = _wordPlayer ??= ref.read(audioPlayerFactoryProvider)();
-    await player.load(url);
-    await player.play();
+    try {
+      final player = _wordPlayer ??= ref.read(audioPlayerFactoryProvider)();
+      await player.load(url);
+      await player.play();
+    } catch (_) {
+      _audioUnavailable();
+    }
   }
 
   Future<void> _addToCards(Word word, ScaffoldMessengerState messenger) async {

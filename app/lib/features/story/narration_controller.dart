@@ -22,14 +22,22 @@ class JustAudioNarrationPlayer implements NarrationPlayer {
   @override
   Stream<Duration> get positionStream => _player.positionStream;
 
+  /// False once playback has finished, so the UI shows Play again.
   @override
-  Stream<bool> get playingStream => _player.playingStream;
+  Stream<bool> get playingStream => _player.playerStateStream
+      .map((s) => s.playing && s.processingState != ProcessingState.completed)
+      .distinct();
 
   @override
   Future<void> load(String url) => _player.setUrl(url);
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    if (_player.processingState == ProcessingState.completed) {
+      await _player.seek(Duration.zero);
+    }
+    await _player.play();
+  }
 
   @override
   Future<void> pause() => _player.pause();
