@@ -11,9 +11,20 @@
 //   default 300). The 2-3 minute target in the prompt is only a goal.
 // - Client overrides: only `conversation.text_only` (keyboard mode). The
 //   prompt, first message, language, voice and max duration are NOT
-//   overridable, so a client cannot change Giulia's instructions or extend a
-//   call. Dynamic variables need no override permission; they fill the
-//   placeholders below.
+//   overridable, so a client cannot replace the prompt or extend a call.
+// - Caveat: dynamic variables need no override permission and are sent by
+//   the client at session start. They fill the placeholders in the prompt
+//   (learner name, scenario, target words, memories, ...), so a modified
+//   client holding a valid conversation token CAN change what Giulia is told
+//   within those placeholders, and could also send `user_id`/`session_id`
+//   values that do not match the token (the webhook then ignores the call,
+//   see postCallWebhook.ts). The values we issue come from createChatSession,
+//   but nothing server-side enforces that the client passes them unchanged.
+// TODO(security, before public release): resolve dynamic variables
+//   server-side with ElevenLabs' conversation-initiation (client data)
+//   webhook, keyed by the conversation id createChatSession binds, so the client sends
+//   none; and enforce Firebase App Check on the callables. Tracked in
+//   docs/testflight-checklist.md.
 // - The `end_call` system tool is enabled so Giulia can hang up when done.
 // - The post-call transcription webhook points at `postCallWebhook`.
 import { DYNAMIC_VARIABLE_NAMES, FIRST_MESSAGE_TEMPLATE, PROMPT_VERSION, SYSTEM_PROMPT_TEMPLATE } from './prompt.js'

@@ -78,6 +78,7 @@ describe('createChatSession', () => {
     expect(s.localDate).toBe('2026-12-22')
     expect(s.startedAt).toBeDefined()
     expect(s.targetWords).toEqual([{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }])
+    expect(s.userSpoke).toBe(false)
   })
 
   it('daily: unknown day is not-found', async () => {
@@ -110,9 +111,36 @@ describe('createChatSession', () => {
     expect(r.conversationToken).toBe('lk-token')
   })
 
-  it('daily: at most 3 sessions per scene and local date', async () => {
-    for (let i = 0; i < 3; i++) {
+  /** Simulates the webhook marking a session in which the learner spoke. */
+  async function markSpoke(sessionId: string) {
+    await db.doc(`users/${uid}/chatSessions/${sessionId}`).update({ userSpoke: true })
+  }
+
+  async function finishChatStep(dayId = 'rome-2') {
+    await db.doc(`users/${uid}/days/${dayId}`).set({ doneSteps: ['game', 'story', 'chat'] }, { merge: true })
+  }
+
+  it('daily: never capped while the chat step is not done, even after many spoken sessions', async () => {
+    for (let i = 0; i < 5; i++) {
+      const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
+      await markSpoke(r.sessionId)
+    }
+    await expect(createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })).resolves.toBeTruthy()
+  })
+
+  it('daily replays: sessions where the learner never spoke do not count', async () => {
+    await finishChatStep()
+    for (let i = 0; i < 5; i++) {
       await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
+    }
+    await expect(createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })).resolves.toBeTruthy()
+  })
+
+  it('daily replays: at most 3 spoken sessions per scene and local date once the step is done', async () => {
+    await finishChatStep()
+    for (let i = 0; i < 3; i++) {
+      const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
+      await markSpoke(r.sessionId)
     }
     await expect(
       createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' }),

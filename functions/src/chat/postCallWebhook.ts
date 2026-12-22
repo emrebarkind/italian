@@ -102,6 +102,7 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
       conversationId: conversationId ?? s.conversationId ?? null,
       durationSecs,
       transcript,
+      userSpoke: !empty,
       ...(empty ? { summary: null } : {}),
     })
     tx.set(costRef(db, date, uid), costIncrements(voiceCost, s.mode === 'free' ? minutes : undefined), { merge: true })
@@ -110,7 +111,13 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
       targetWords: (Array.isArray(s.targetWords) ? s.targetWords : []) as TargetWord[],
     }
   })
-  if (claim.kind === 'missing') return reply(404, { error: 'unknown session' })
+  if (claim.kind === 'missing') {
+    // Signed by ElevenLabs but not bound to a session of ours (deleted, or a
+    // conversation id that does not match). Answer 200 so ElevenLabs does not
+    // retry or disable the webhook; log it for investigation.
+    console.warn('post-call webhook for unknown or mismatched session', { uid, sessionId, conversationId })
+    return reply(200, { ignored: true })
+  }
   if (claim.kind === 'done') return reply(200, { ignored: 'already processed' })
 
   if (empty) return reply(200, { status: 'empty' })

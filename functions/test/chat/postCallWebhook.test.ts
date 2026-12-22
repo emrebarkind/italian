@@ -104,13 +104,29 @@ describe('postCallWebhook', () => {
     expect((await handlePostCall(deps, stale)).status).toBe(401)
   })
 
-  it('returns 404 for an unknown session or forged ids', async () => {
+  it('ignores (200) an unknown session or mismatched conversation, and logs it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     sessionId = 'does-not-exist'
-    expect((await handlePostCall(deps, signed(payload(talk)))).status).toBe(404)
+    const unknown = await handlePostCall(deps, signed(payload(talk)))
+    expect(unknown).toEqual({ status: 200, body: { ignored: true } })
     sessionId = `s-${uid}`
     const other = payload(talk, { conversation_id: 'conv_other' })
-    expect((await handlePostCall(deps, signed(other))).status).toBe(404)
+    expect(await handlePostCall(deps, signed(other))).toEqual({ status: 200, body: { ignored: true } })
     expect(create).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(2)
+    // The real session is untouched.
+    expect((await db.doc(`users/${uid}/chatSessions/${sessionId}`).get()).get('status')).toBe('started')
+    warn.mockRestore()
+  })
+
+  it('marks whether the learner spoke', async () => {
+    await handlePostCall(deps, signed(payload(talk)))
+    expect((await db.doc(`users/${uid}/chatSessions/${sessionId}`).get()).get('userSpoke')).toBe(true)
+  })
+
+  it('marks a silent session as userSpoke false', async () => {
+    await handlePostCall(deps, signed(payload([{ role: 'agent', message: 'Ciao! Ci sei?' }])))
+    expect((await db.doc(`users/${uid}/chatSessions/${sessionId}`).get()).get('userSpoke')).toBe(false)
   })
 
   it('post-call handles empty transcript', async () => {

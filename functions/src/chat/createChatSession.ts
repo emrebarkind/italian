@@ -29,7 +29,10 @@ const DAY_ID = /^[a-z0-9-]+-\d+$/
 const WORD_ID = /^w_[a-z0-9_]+$/
 const MEMORY_LIMIT = 10
 
-/** Daily-scene sessions allowed per (user, day, local date). */
+/**
+ * Replays of a daily scene allowed per (user, day, local date) once its chat
+ * step is done. Only sessions in which the learner spoke count.
+ */
 export const DAILY_SESSIONS_PER_DAY = 3
 
 export const DAILY_LIMIT_MESSAGE =
@@ -44,9 +47,12 @@ export function isFreeChatCapped(usedMinutes: number, limitMinutes: number): boo
 /**
  * Creates `users/{uid}/chatSessions/{id}` (status "started") and returns the
  * token plus the dynamic variables the client must pass at session start.
- * Free mode is capped by minutes per day (user's timezone); daily mode never
- * uses free minutes but allows at most DAILY_SESSIONS_PER_DAY sessions per
- * day and scene. Fails closed without a conversation id.
+ * Free mode is capped by minutes per day (user's timezone). Daily mode never
+ * uses free minutes and is never capped while the day's chat step is still
+ * to do, so the learner can always finish the day; once the step is done,
+ * replays are limited to DAILY_SESSIONS_PER_DAY sessions per scene and local
+ * date in which the learner spoke (`userSpoke`, set by the post-call
+ * webhook). Fails closed without a conversation id.
  */
 export async function createChatSession(
   deps: CreateChatSessionDeps,
@@ -79,16 +85,23 @@ export async function createChatSession(
     const used = Number(usage.get('freeChatMinutes') ?? 0)
     if (isFreeChatCapped(used, limit)) throw new HttpsError('resource-exhausted', FREE_LIMIT_MESSAGE)
   } else {
-    // Daily mode never uses free minutes, but a scene can only be replayed a
-    // few times a day, so it cannot become unlimited free chat.
-    const started = await db
-      .collection(`users/${uid}/chatSessions`)
-      .where('dayId', '==', dayId)
-      .where('localDate', '==', localDate)
-      .count()
-      .get()
-    if (started.data().count >= DAILY_SESSIONS_PER_DAY) {
-      throw new HttpsError('resource-exhausted', DAILY_LIMIT_MESSAGE)
+    // Daily mode never uses free minutes. Until the chat step is done it is
+    // never blocked; afterwards a scene can only be replayed a few times a
+    // day, so it cannot become unlimited free chat.
+    const day = await db.doc(`users/${uid}/days/${dayId as string}`).get()
+    const doneSteps = day.get('doneSteps')
+    const chatDone = Array.isArray(doneSteps) && doneSteps.includes('chat')
+    if (chatDone) {
+      const spoken = await db
+        .collection(`users/${uid}/chatSessions`)
+        .where('dayId', '==', dayId)
+        .where('localDate', '==', localDate)
+        .where('userSpoke', '==', true)
+        .count()
+        .get()
+      if (spoken.data().count >= DAILY_SESSIONS_PER_DAY) {
+        throw new HttpsError('resource-exhausted', DAILY_LIMIT_MESSAGE)
+      }
     }
   }
 
@@ -136,6 +149,8 @@ export async function createChatSession(
     startedAt: FieldValue.serverTimestamp(),
     localDate,
     conversationId: token.conversationId,
+    // Set by the post-call webhook; counts toward the daily replay cap.
+    userSpoke: false,
     targetWords: sessionTargetWords({ scenario, focusWord }),
     promptVersion: PROMPT_VERSION,
   })
