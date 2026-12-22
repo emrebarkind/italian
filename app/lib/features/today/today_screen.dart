@@ -9,6 +9,8 @@ import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/day_unlock_policy.dart';
+import '../../domain/progress/streak.dart';
+import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import 'step_card.dart';
 import 'streak_badge.dart';
@@ -16,11 +18,38 @@ import 'streak_badge.dart';
 const String _regionId = 'rome';
 
 /// The daily flow: today's four steps, or what to do instead.
-class TodayScreen extends ConsumerWidget {
+class TodayScreen extends ConsumerStatefulWidget {
   const TodayScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends ConsumerState<TodayScreen> {
+  DateTime? _reconciledOn;
+
+  /// Covers a missed day with a freeze (or resets the streak), once per
+  /// calendar day.
+  void _reconcile(UserProfile? profile) {
+    if (profile == null) return;
+    final now = ref.read(nowProvider)();
+    final today = DateTime(now.year, now.month, now.day);
+    if (_reconciledOn == today) return;
+    _reconciledOn = today;
+    final next = reconcile(profile.streak, today);
+    if (next != profile.streak) {
+      unawaited(
+        ref
+            .read(userRepositoryProvider)
+            .saveProfile(profile.copyWith(streak: next)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(profileProvider, (_, next) => _reconcile(next.value));
+    _reconcile(ref.read(profileProvider).value);
     final progress = ref.watch(daysProgressProvider);
     final now = ref.watch(nowProvider)();
 
@@ -89,7 +118,7 @@ class _DayView extends ConsumerWidget {
         FlowStep.game => '/day/$id/game',
         FlowStep.story => '/day/$id/story',
         FlowStep.chat => '/day/$id/chat',
-        FlowStep.review => '/review',
+        FlowStep.review => '/review?dayId=$id',
       });
     }
 

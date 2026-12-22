@@ -9,7 +9,10 @@ import '../features/chat/chat_screen.dart';
 import '../features/chat/chat_summary_screen.dart';
 import '../features/games/game_screen.dart';
 import '../features/journey/journey_screen.dart';
-import '../features/placeholder/placeholder_screen.dart';
+import '../features/cards/cards_screen.dart';
+import '../features/cards/review_session.dart';
+import '../features/me/me_screen.dart';
+import '../features/me/settings_screen.dart';
 import '../features/story/story_screen.dart';
 import '../features/today/today_screen.dart';
 import '../features/shell/app_shell.dart';
@@ -46,19 +49,11 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/cards',
-                builder: (_, _) => const PlaceholderScreen(title: 'Cards'),
-              ),
+              GoRoute(path: '/cards', builder: (_, _) => const CardsScreen()),
             ],
           ),
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/me',
-                builder: (_, _) => const PlaceholderScreen(title: 'Me'),
-              ),
-            ],
+            routes: [GoRoute(path: '/me', builder: (_, _) => const MeScreen())],
           ),
         ],
       ),
@@ -92,8 +87,9 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
       ),
       GoRoute(
         path: '/review',
-        builder: (_, _) => const PlaceholderScreen(title: 'Review'),
+        builder: (_, s) => ReviewSession(dayId: s.uri.queryParameters['dayId']),
       ),
+      GoRoute(path: '/me/settings', builder: (_, _) => const SettingsScreen()),
     ],
   );
 }

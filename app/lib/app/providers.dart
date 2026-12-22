@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart'
+    show BuildContext, TimeOfDay, showTimePicker;
 
 import '../data/content_repository.dart';
 import '../data/user_repository.dart';
@@ -9,6 +11,7 @@ import '../domain/user/user_profile.dart';
 import '../features/chat/chat_api.dart';
 import '../features/chat/chat_transport.dart';
 import '../features/chat/elevenlabs_transport.dart';
+import '../features/reminders/reminder_scheduler.dart';
 import '../features/story/narration_controller.dart';
 
 /// The signed-in user's repository. Overridden once Firebase is configured
@@ -77,3 +80,35 @@ final dayContentProvider = FutureProvider.family<Day, DayKey>(
   (ref, key) =>
       ref.watch(contentRepositoryProvider).day(key.regionId, key.number),
 );
+
+/// Every word of the available Rome days, keyed by word id. Cards store only
+/// the word id, so this resolves their faces. Days that fail to load (offline,
+/// unapproved) are skipped.
+final wordsByIdProvider = FutureProvider<Map<String, Word>>((ref) async {
+  final content = ref.watch(contentRepositoryProvider);
+  final words = <String, Word>{};
+  for (var n = 1; n <= 7; n++) {
+    try {
+      final day = await content.day('rome', n);
+      for (final w in day.words) {
+        words[w.id] = w;
+      }
+    } catch (_) {
+      // Missing day: its cards are skipped until it loads.
+    }
+  }
+  return words;
+});
+
+/// Daily reminder scheduling; tests override it with a fake.
+final reminderSchedulerProvider = Provider<ReminderScheduler>(
+  (ref) => LocalReminderScheduler(),
+);
+
+/// Shows the time picker; tests override it.
+final timePickerProvider =
+    Provider<Future<TimeOfDay?> Function(BuildContext, TimeOfDay)>(
+      (ref) =>
+          (context, initial) =>
+              showTimePicker(context: context, initialTime: initial),
+    );

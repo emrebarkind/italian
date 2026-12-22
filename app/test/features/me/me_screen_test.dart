@@ -1,0 +1,88 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:viaggio/app/providers.dart';
+import 'package:viaggio/app/region_palette.dart';
+import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/features/me/me_screen.dart';
+
+void main() {
+  testWidgets('shows name, streak, freezes, progress and stamps', (t) async {
+    await t.binding.setSurfaceSize(const Size(430, 1800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final db = FakeFirebaseFirestore();
+    final repo = UserRepository(firestore: db, uid: 'u1');
+    await db.doc('users/u1').set({
+      'name': 'Emre',
+      'reason': 'travel',
+      'interests': <String>[],
+      'measuredLevel': 'a0',
+      'dailyMinutes': 10,
+      'reminderTime': '08:00',
+      'timezone': 'UTC',
+      'streak': {'current': 4, 'longest': 9, 'freezes': 2},
+    });
+    for (var n = 1; n <= 3; n++) {
+      await repo.completeDay('rome-$n', DateTime(2026, 12, 18 + n));
+    }
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(repo),
+          nowProvider.overrideWithValue(() => DateTime(2026, 12, 22, 9)),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(RegionPalette.rome),
+          home: const MeScreen(),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Emre'), findsOneWidget);
+    expect(find.byKey(const ValueKey('me-streak')), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('3/7'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rome-stamp')), findsNothing);
+    expect(find.byKey(const ValueKey('stamp-locked-rome')), findsOneWidget);
+    expect(find.text('What Giulia remembers'), findsOneWidget);
+  });
+
+  testWidgets('earned Rome stamp after 7 days', (t) async {
+    await t.binding.setSurfaceSize(const Size(430, 1800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final db = FakeFirebaseFirestore();
+    final repo = UserRepository(firestore: db, uid: 'u1');
+    await db.doc('users/u1').set({
+      'name': 'Emre',
+      'reason': 'travel',
+      'interests': <String>[],
+      'measuredLevel': 'a0',
+      'dailyMinutes': 10,
+      'reminderTime': '08:00',
+      'timezone': 'UTC',
+      'streak': {'current': 7, 'longest': 7, 'freezes': 1},
+    });
+    for (var n = 1; n <= 7; n++) {
+      await repo.completeDay('rome-$n', DateTime(2026, 12, 10 + n));
+    }
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(repo),
+          nowProvider.overrideWithValue(() => DateTime(2026, 12, 22, 9)),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(RegionPalette.rome),
+          home: const MeScreen(),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rome-stamp')), findsOneWidget);
+    expect(find.text('7/7'), findsOneWidget);
+  });
+}

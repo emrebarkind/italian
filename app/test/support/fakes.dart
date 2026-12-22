@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/content_repository.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/features/story/narration_controller.dart';
@@ -101,4 +102,15 @@ class FakeNarrationPlayer implements NarrationPlayer {
 
   @override
   Future<void> dispose() async => calls.add('dispose');
+}
+
+/// fake_cloud_firestore snapshots need real event-loop turns, which
+/// pumpAndSettle alone does not give.
+Future<void> settle(WidgetTester t) async {
+  for (var i = 0; i < 5; i++) {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
+    await t.pump(const Duration(milliseconds: 100));
+  }
 }

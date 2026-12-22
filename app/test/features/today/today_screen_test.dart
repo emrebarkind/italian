@@ -131,6 +131,42 @@ void main() {
     expect(location(), '/review');
   });
 
+  testWidgets('reconciles a missed day once on load (freeze consumed)', (
+    t,
+  ) async {
+    await db.collection('users').doc('u1').set({
+      'name': 'Emre',
+      'reason': 'travel',
+      'interests': <String>[],
+      'measuredLevel': 'a0',
+      'dailyMinutes': 10,
+      'reminderTime': '08:00',
+      'timezone': 'UTC',
+      'streak': {
+        'current': 3,
+        'longest': 3,
+        'freezes': 1,
+        'lastActiveDate': '2026-12-20',
+      },
+    });
+    await pump(t);
+    final s = (await db.doc('users/u1').get()).data()!['streak'] as Map;
+    expect(s['freezes'], 0);
+    expect(s['current'], 3);
+    expect(s['lastActiveDate'], '2026-12-21');
+  });
+
+  testWidgets('review step opens the review session for its day', (t) async {
+    await saveProfile();
+    await repo.markStepDone('rome-1', FlowStep.game);
+    await repo.markStepDone('rome-1', FlowStep.story);
+    await repo.markStepDone('rome-1', FlowStep.chat);
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('step-review')));
+    await t.pumpAndSettle();
+    expect(router.state.uri.toString(), '/review?dayId=rome-1');
+  });
+
   testWidgets('next calendar day shows day 2', (t) async {
     await saveProfile();
     await repo.completeDay('rome-1', DateTime(2026, 12, 21, 20));

@@ -1,0 +1,116 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/region_palette.dart';
+import '../journey/journey_progress.dart';
+import 'memories_screen.dart';
+import 'passport_stamp.dart';
+
+/// The Me tab: profile, streak, Rome progress, stamps, memories.
+class MeScreen extends ConsumerWidget {
+  const MeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileProvider).value;
+    final days = ref.watch(daysProgressProvider).value ?? const {};
+    final text = Theme.of(context).textTheme;
+    final done = [
+      for (var n = 1; n <= daysPerRegion; n++)
+        if (days[dayIdFor('rome', n)]?.completedAtLocal != null) n,
+    ].length;
+    final streak = profile?.streak;
+
+    Widget stat(Key key, String value, String label) => Expanded(
+      child: Column(
+        key: key,
+        children: [
+          Text(value, style: text.headlineMedium),
+          Text(label, style: text.bodySmall),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      key: const ValueKey('screen-me'),
+      appBar: AppBar(
+        title: const Text('Me'),
+        actions: [
+          IconButton(
+            key: const ValueKey('open-settings'),
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/me/settings'),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          Text(profile?.name ?? '', style: text.headlineLarge),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              stat(
+                const ValueKey('me-streak'),
+                '${streak?.current ?? 0}',
+                'Day streak',
+              ),
+              stat(
+                const ValueKey('me-longest'),
+                '${streak?.longest ?? 0}',
+                'Longest',
+              ),
+              stat(
+                const ValueKey('me-freezes'),
+                '${streak?.freezes ?? 0}',
+                'Freezes',
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text('Rome', style: text.titleLarge),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: LinearProgressIndicator(
+                  value: done / daysPerRegion,
+                  color: RegionPalette.rome.accent,
+                  backgroundColor: RegionPalette.rome.accentSoft,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text('$done/$daysPerRegion', style: text.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text('Passport', style: text.titleLarge),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 20,
+            runSpacing: 16,
+            children: [
+              PassportStamp(
+                regionId: 'rome',
+                label: 'Rome',
+                earned: done == daysPerRegion,
+              ),
+              const PassportStamp(
+                regionId: 'tuscany',
+                label: 'Tuscany',
+                earned: false,
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text('What Giulia remembers', style: text.titleLarge),
+          const SizedBox(height: 8),
+          const MemoriesList(),
+        ],
+      ),
+    );
+  }
+}

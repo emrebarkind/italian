@@ -31,6 +31,21 @@ class UserProfile {
   final String timezone;
   final StreakState streak;
 
+  UserProfile copyWith({
+    String? reminderTime,
+    String? timezone,
+    StreakState? streak,
+  }) => UserProfile(
+    name: name,
+    reason: reason,
+    interests: interests,
+    measuredLevel: measuredLevel,
+    dailyMinutes: dailyMinutes,
+    reminderTime: reminderTime ?? this.reminderTime,
+    timezone: timezone ?? this.timezone,
+    streak: streak ?? this.streak,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is UserProfile &&
