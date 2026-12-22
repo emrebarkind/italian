@@ -2,6 +2,8 @@
 # Single pre-commit gate. Later tasks append cms/ and functions/ checks.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Homebrew OpenJDK is keg-only; expose it for the Firestore emulator.
+if [ -d /opt/homebrew/opt/openjdk/bin ]; then PATH="/opt/homebrew/opt/openjdk/bin:$PATH"; fi
 
 echo "==> app: flutter analyze"
 (cd "$ROOT/app" && flutter analyze)
