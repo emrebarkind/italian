@@ -16,41 +16,54 @@ class FakeBackend implements ReminderBackend {
   Future<void> cancel(int id) async => calls.add('cancel:$id');
 
   @override
-  Future<void> scheduleDaily({
+  Future<void> scheduleWeekly({
     required int id,
+    required int weekday,
     required TimeOfDay time,
     required String body,
     required String timezone,
-  }) async => calls.add('schedule:$id:${time.hour}:${time.minute}:$body');
+  }) async =>
+      calls.add('schedule:$id:$weekday:${time.hour}:${time.minute}:$body');
 
   @override
   Future<String> localTimezone() async => 'Europe/Istanbul';
 }
 
 void main() {
-  test(
-    'schedule cancels the previous notification before scheduling',
-    () async {
-      final backend = FakeBackend();
-      final s = LocalReminderScheduler(backend);
-      await s.schedule(const TimeOfDay(hour: 8, minute: 0), 'one');
-      await s.schedule(const TimeOfDay(hour: 20, minute: 30), 'two');
-      final id = reminderNotificationId;
-      expect(backend.calls, [
-        'permission',
-        'cancel:$id',
-        'schedule:$id:8:0:one',
-        'permission',
-        'cancel:$id',
-        'schedule:$id:20:30:two',
-      ]);
-    },
-  );
+  test('schedules seven weekly reminders with distinct lines', () async {
+    final backend = FakeBackend();
+    await LocalReminderScheduler(backend)
+        .schedule(const TimeOfDay(hour: 8, minute: 0));
+    final scheduled = backend.calls.where((c) => c.startsWith('schedule'));
+    expect(scheduled, hasLength(7));
+    final weekdays = scheduled.map((c) => c.split(':')[2]).toList();
+    expect(weekdays, ['1', '2', '3', '4', '5', '6', '7']);
+    final bodies = scheduled.map((c) => c.split(':').skip(5).join(':')).toSet();
+    expect(bodies, hasLength(7));
+    expect(bodies, giuliaReminderLines.toSet());
+  });
+
+  test('cancels all previous reminders before scheduling again', () async {
+    final backend = FakeBackend();
+    final s = LocalReminderScheduler(backend);
+    await s.schedule(const TimeOfDay(hour: 8, minute: 0));
+    backend.calls.clear();
+    await s.schedule(const TimeOfDay(hour: 20, minute: 30));
+    final firstSchedule = backend.calls.indexWhere(
+      (c) => c.startsWith('schedule'),
+    );
+    final cancels = backend.calls.take(firstSchedule).toList();
+    expect(cancels.where((c) => c.startsWith('cancel')), hasLength(7));
+    expect(
+      backend.calls.where((c) => c.startsWith('schedule')),
+      everyElement(contains(':20:30:')),
+    );
+  });
 
   test('does not schedule when permission is denied', () async {
     final backend = FakeBackend()..granted = false;
-    final s = LocalReminderScheduler(backend);
-    final ok = await s.schedule(const TimeOfDay(hour: 8, minute: 0), 'x');
+    final ok = await LocalReminderScheduler(backend)
+        .schedule(const TimeOfDay(hour: 8, minute: 0));
     expect(ok, isFalse);
     expect(backend.calls.where((c) => c.startsWith('schedule')), isEmpty);
   });
@@ -62,14 +75,7 @@ void main() {
     );
   });
 
-  test('seven Giulia lines rotate by day of year', () {
-    expect(giuliaReminderLines, hasLength(7));
-    final a = reminderLineFor(DateTime(2026, 1, 1));
-    final b = reminderLineFor(DateTime(2026, 1, 2));
-    final c = reminderLineFor(DateTime(2026, 1, 8));
-    expect(a, isNot(b));
-    expect(a, c);
-  });
+  test('seven Giulia lines', () => expect(giuliaReminderLines, hasLength(7)));
 
   test('parseReminderTime reads HH:mm', () {
     expect(parseReminderTime('08:05'), const TimeOfDay(hour: 8, minute: 5));

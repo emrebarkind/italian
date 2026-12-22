@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Seven Giulia lines; one is chosen per day of the year.
+/// Seven Giulia lines, one per weekday (Monday first).
 const List<String> giuliaReminderLines = [
   "Allora! Your espresso — and today's chapter — are waiting.",
   'Ciao, bella! Rome has a few new words saved just for you.',
@@ -15,18 +15,6 @@ const List<String> giuliaReminderLines = [
   'Eccomi! Your cards are ready and I promise they are gentle today.',
 ];
 
-int _dayOfYear(DateTime d) =>
-    DateTime.utc(
-      d.year,
-      d.month,
-      d.day,
-    ).difference(DateTime.utc(d.year, 1, 1)).inDays +
-    1;
-
-/// The reminder text for [date], rotating through [giuliaReminderLines].
-String reminderLineFor(DateTime date) =>
-    giuliaReminderLines[_dayOfYear(date) % giuliaReminderLines.length];
-
 /// Parses "HH:mm".
 TimeOfDay parseReminderTime(String hhmm) {
   final parts = hhmm.split(':');
@@ -36,12 +24,16 @@ TimeOfDay parseReminderTime(String hhmm) {
 String formatReminderTime(TimeOfDay t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// Daily repeating local reminder.
+/// Weekly-repeating local reminders, one Giulia line per weekday (Monday
+/// first), so the text rotates instead of repeating one fixed body.
 abstract class ReminderScheduler {
-  /// Asks for notification permission, cancels the previous reminder and
-  /// schedules a new daily one. Returns false (and schedules nothing) when
-  /// permission is denied.
-  Future<bool> schedule(TimeOfDay time, String giuliaLine);
+  /// Asks for notification permission, cancels every previous reminder and
+  /// schedules seven weekly ones at [time]. Returns false (and schedules
+  /// nothing) when permission is denied.
+  Future<bool> schedule(
+    TimeOfDay time, {
+    List<String> lines = giuliaReminderLines,
+  });
 
   Future<void> cancel();
 
@@ -49,14 +41,18 @@ abstract class ReminderScheduler {
   Future<String> localTimezone();
 }
 
-const int reminderNotificationId = 4101;
+/// Notification ids are [reminderNotificationId] + weekday (1 = Monday).
+const int reminderNotificationId = 4100;
 
 /// The platform calls [LocalReminderScheduler] needs; faked in tests.
 abstract class ReminderBackend {
   Future<bool> requestPermission();
   Future<void> cancel(int id);
-  Future<void> scheduleDaily({
+
+  /// Repeats every week on [weekday] (DateTime.monday..sunday) at [time].
+  Future<void> scheduleWeekly({
     required int id,
+    required int weekday,
     required TimeOfDay time,
     required String body,
     required String timezone,
@@ -71,24 +67,53 @@ class LocalReminderScheduler implements ReminderScheduler {
   final ReminderBackend _backend;
 
   @override
-  Future<bool> schedule(TimeOfDay time, String giuliaLine) async {
+  Future<bool> schedule(
+    TimeOfDay time, {
+    List<String> lines = giuliaReminderLines,
+  }) async {
     final granted = await _backend.requestPermission();
     if (!granted) return false;
-    await _backend.cancel(reminderNotificationId);
-    await _backend.scheduleDaily(
-      id: reminderNotificationId,
-      time: time,
-      body: giuliaLine,
-      timezone: await _backend.localTimezone(),
-    );
+    await cancel();
+    final timezone = await _backend.localTimezone();
+    for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++) {
+      await _backend.scheduleWeekly(
+        id: reminderNotificationId + weekday,
+        weekday: weekday,
+        time: time,
+        body: lines[(weekday - 1) % lines.length],
+        timezone: timezone,
+      );
+    }
     return true;
   }
 
   @override
-  Future<void> cancel() => _backend.cancel(reminderNotificationId);
+  Future<void> cancel() async {
+    for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++) {
+      await _backend.cancel(reminderNotificationId + weekday);
+    }
+  }
 
   @override
   Future<String> localTimezone() => _backend.localTimezone();
+}
+
+/// Schedules the reminder and reads the IANA timezone without ever throwing:
+/// a platform failure or denied permission just reports `granted: false` (and
+/// a null timezone when it cannot be read).
+Future<({bool granted, String? timezone})> applyReminder(
+  ReminderScheduler scheduler,
+  String hhmm,
+) async {
+  var granted = false;
+  String? timezone;
+  try {
+    granted = await scheduler.schedule(parseReminderTime(hhmm));
+  } catch (_) {}
+  try {
+    timezone = await scheduler.localTimezone();
+  } catch (_) {}
+  return (granted: granted, timezone: timezone);
 }
 
 class PluginReminderBackend implements ReminderBackend {
@@ -135,8 +160,9 @@ class PluginReminderBackend implements ReminderBackend {
   }
 
   @override
-  Future<void> scheduleDaily({
+  Future<void> scheduleWeekly({
     required int id,
+    required int weekday,
     required TimeOfDay time,
     required String body,
     required String timezone,
@@ -152,12 +178,12 @@ class PluginReminderBackend implements ReminderBackend {
       time.hour,
       time.minute,
     );
-    if (!first.isAfter(now)) {
+    while (first.weekday != weekday || !first.isAfter(now)) {
       first = tz.TZDateTime(
         location,
-        now.year,
-        now.month,
-        now.day + 1,
+        first.year,
+        first.month,
+        first.day + 1,
         time.hour,
         time.minute,
       );
@@ -171,7 +197,7 @@ class PluginReminderBackend implements ReminderBackend {
         iOS: DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
     );
   }
 }

@@ -23,19 +23,8 @@ class SettingsScreen extends ConsumerWidget {
     final scheduler = ref.read(reminderSchedulerProvider);
     final profile = await repo.watchProfile().first;
     if (profile == null) return;
-    final now = ref.read(nowProvider)();
-    final bool granted;
-    String tzName;
-    try {
-      granted = await scheduler.schedule(picked, reminderLineFor(now));
-      tzName = await scheduler.localTimezone();
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("Couldn't set the reminder right now.")),
-      );
-      return;
-    }
-    if (!granted) {
+    final result = await applyReminder(scheduler, formatReminderTime(picked));
+    if (!result.granted) {
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
@@ -44,13 +33,12 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       );
-      return;
     }
     // Not awaited: Firestore completes writes on server acknowledgement.
     repo.saveProfile(
       profile.copyWith(
         reminderTime: formatReminderTime(picked),
-        timezone: tzName,
+        timezone: result.timezone ?? profile.timezone,
       ),
     );
   }

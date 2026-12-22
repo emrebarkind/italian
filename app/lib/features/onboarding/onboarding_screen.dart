@@ -7,6 +7,7 @@ import '../../app/region_palette.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/user/user_profile.dart';
 import '../giulia/giulia_avatar.dart';
+import '../reminders/reminder_scheduler.dart';
 import 'level_test.dart';
 import 'onboarding_script.dart';
 
@@ -143,6 +144,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (_saving) return;
     setState(() => _saving = true);
     final router = GoRouter.of(context);
+    // Ask for permission and schedule Giulia's reminders at the chosen time;
+    // a denial or platform failure never blocks onboarding.
+    final reminder = await applyReminder(
+      ref.read(reminderSchedulerProvider),
+      _reminder,
+    );
     await ref
         .read(userRepositoryProvider)
         .saveProfile(
@@ -153,7 +160,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             measuredLevel: _level.name,
             dailyMinutes: _minutes,
             reminderTime: _reminder,
-            timezone: DateTime.now().timeZoneName,
+            timezone: reminder.timezone ?? DateTime.now().timeZoneName,
             streak: const StreakState.initial(),
           ),
         );

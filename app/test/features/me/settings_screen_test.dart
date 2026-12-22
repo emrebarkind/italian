@@ -16,10 +16,13 @@ class FakeScheduler implements ReminderScheduler {
   bool grant = true;
 
   @override
-  Future<bool> schedule(TimeOfDay time, String giuliaLine) async {
+  Future<bool> schedule(
+    TimeOfDay time, {
+    List<String> lines = giuliaReminderLines,
+  }) async {
     calls.add('cancel');
     if (!grant) return false;
-    calls.add('schedule:${time.hour}:${time.minute}:$giuliaLine');
+    calls.add('schedule:${time.hour}:${time.minute}');
     return true;
   }
 
@@ -75,22 +78,19 @@ void main() {
     expect(find.text('08:00'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('reminder-time')));
     await settle(t);
-    expect(scheduler.calls, [
-      'cancel',
-      'schedule:19:45:${reminderLineFor(DateTime(2026, 12, 22, 9))}',
-    ]);
+    expect(scheduler.calls, ['cancel', 'schedule:19:45']);
     final data = (await db.doc('users/u1').get()).data()!;
     expect(data['reminderTime'], '19:45');
     expect(data['timezone'], 'Europe/Rome');
     expect(find.text('19:45'), findsOneWidget);
   });
 
-  testWidgets('denied permission keeps the old time and says so', (t) async {
+  testWidgets('denied permission still saves the time and says so', (t) async {
     await pump(t);
     scheduler.grant = false;
     await t.tap(find.byKey(const ValueKey('reminder-time')));
     await settle(t);
-    expect((await db.doc('users/u1').get()).data()!['reminderTime'], '08:00');
+    expect((await db.doc('users/u1').get()).data()!['reminderTime'], '19:45');
     expect(find.textContaining('notifications'), findsWidgets);
   });
 }

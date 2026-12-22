@@ -16,10 +16,12 @@ void main() {
   late FakeFirebaseFirestore db;
   late UserRepository repo;
   late GoRouter router;
+  late FakeReminderScheduler scheduler;
   final now = DateTime(2026, 12, 22, 9);
 
   setUp(() {
     db = FakeFirebaseFirestore();
+    scheduler = FakeReminderScheduler();
     repo = UserRepository(firestore: db, uid: 'u1');
   });
 
@@ -57,6 +59,7 @@ void main() {
             content ?? FakeContentRepository(),
           ),
           nowProvider.overrideWithValue(() => now),
+          reminderSchedulerProvider.overrideWithValue(scheduler),
         ],
         child: MaterialApp.router(
           theme: buildTheme(RegionPalette.rome),
@@ -154,6 +157,16 @@ void main() {
     expect(s['freezes'], 0);
     expect(s['current'], 3);
     expect(s['lastActiveDate'], '2026-12-21');
+  });
+
+  testWidgets('re-applies the reminder once on load and stores IANA tz', (
+    t,
+  ) async {
+    await saveProfile();
+    await pump(t);
+    await settle(t);
+    expect(scheduler.scheduled, ['08:00']);
+    expect((await db.doc('users/u1').get()).data()!['timezone'], 'Europe/Rome');
   });
 
   testWidgets('review step opens the review session for its day', (t) async {

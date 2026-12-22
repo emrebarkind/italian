@@ -84,21 +84,27 @@ final dayContentProvider = FutureProvider.family<Day, DayKey>(
 /// Every word of the available Rome days, keyed by word id. Cards store only
 /// the word id, so this resolves their faces. Days that fail to load (offline,
 /// unapproved) are skipped.
-final wordsByIdProvider = FutureProvider<Map<String, Word>>((ref) async {
-  final content = ref.watch(contentRepositoryProvider);
-  final words = <String, Word>{};
-  for (var n = 1; n <= 7; n++) {
-    try {
-      final day = await content.day('rome', n);
-      for (final w in day.words) {
-        words[w.id] = w;
+final wordsByIdProvider = FutureProvider<Map<String, Word>>(
+  retry: (_, _) => null,
+  (ref) async {
+    final content = ref.watch(contentRepositoryProvider);
+    final words = <String, Word>{};
+    Object? failure;
+    for (var n = 1; n <= 7; n++) {
+      try {
+        final day = await content.day('rome', n);
+        for (final w in day.words) {
+          words[w.id] = w;
+        }
+      } catch (e) {
+        failure = e;
       }
-    } catch (_) {
-      // Missing day: its cards are skipped until it loads.
     }
-  }
-  return words;
-});
+    // Nothing loaded: fail so the (empty) result is not cached as success.
+    if (words.isEmpty && failure != null) throw failure;
+    return words;
+  },
+);
 
 /// Daily reminder scheduling; tests override it with a fake.
 final reminderSchedulerProvider = Provider<ReminderScheduler>(

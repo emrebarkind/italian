@@ -12,6 +12,7 @@ import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
+import '../reminders/reminder_scheduler.dart';
 import 'step_card.dart';
 import 'streak_badge.dart';
 
@@ -37,13 +38,24 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     if (_reconciledOn == today) return;
     _reconciledOn = today;
     final next = reconcile(profile.streak, today);
+    final repo = ref.read(userRepositoryProvider);
     if (next != profile.streak) {
-      unawaited(
-        ref
-            .read(userRepositoryProvider)
-            .saveProfile(profile.copyWith(streak: next)),
-      );
+      unawaited(repo.saveProfile(profile.copyWith(streak: next)));
     }
+    unawaited(_resyncReminder(profile));
+  }
+
+  /// Re-applies the reminder schedule (survives reinstalls and OS resets) and
+  /// keeps the stored IANA timezone current.
+  Future<void> _resyncReminder(UserProfile profile) async {
+    final repo = ref.read(userRepositoryProvider);
+    final scheduler = ref.read(reminderSchedulerProvider);
+    final result = await applyReminder(scheduler, profile.reminderTime);
+    final tz = result.timezone;
+    if (tz == null || tz == profile.timezone) return;
+    final latest = await repo.watchProfile().first;
+    if (latest == null || latest.timezone == tz) return;
+    unawaited(repo.saveProfile(latest.copyWith(timezone: tz)));
   }
 
   @override

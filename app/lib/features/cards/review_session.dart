@@ -29,7 +29,7 @@ class ReviewSession extends ConsumerStatefulWidget {
   ConsumerState<ReviewSession> createState() => _ReviewSessionState();
 }
 
-enum _Phase { loading, reviewing, caughtUp, done, error }
+enum _Phase { loading, reviewing, caughtUp, done, error, saveError }
 
 class _ReviewSessionState extends ConsumerState<ReviewSession> {
   _Phase _phase = _Phase.loading;
@@ -77,10 +77,13 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
         if (words[s.cardId] != null)
           (card: byId[s.cardId]!, word: words[s.cardId]!),
     ];
+    // A due card whose word did not load must not look like "nothing due":
+    // that would complete the day without a review.
+    if (items.length < due.length) throw StateError('words unavailable');
     if (!mounted) return;
     if (items.isEmpty) {
       setState(() => _phase = _Phase.caughtUp);
-      await _finish();
+      await _finishSafely();
       return;
     }
     setState(() {
@@ -105,7 +108,15 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       });
     } else {
       setState(() => _phase = _Phase.done);
-      unawaited(_finish());
+      unawaited(_finishSafely());
+    }
+  }
+
+  Future<void> _finishSafely() async {
+    try {
+      await _finish();
+    } catch (_) {
+      if (mounted) setState(() => _phase = _Phase.saveError);
     }
   }
 
@@ -116,10 +127,10 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     final days = await repo.watchDays().first;
     final profile = await repo.watchProfile().first;
     var record = false;
+    final already = dayId != null && days[dayId]?.completedAtLocal != null;
 
     if (dayId != null) {
       record = true;
-      final already = days[dayId]?.completedAtLocal != null;
       if (!already) {
         unawaited(repo.markStepDone(dayId, FlowStep.review));
         unawaited(repo.completeDay(dayId, now));
@@ -146,6 +157,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     if (dayId != null) {
       final parsed = parseDayId(dayId);
       stamp =
+          !already &&
           parsed != null &&
           parsed.regionId == 'rome' &&
           parsed.number == daysPerRegion;
@@ -153,7 +165,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     if (!mounted) return;
     setState(() {
       _finished = true;
-      _celebrate = dayId != null;
+      _celebrate = dayId != null && !already;
       _streak = streak;
       _romeStamp = stamp;
     });
@@ -201,8 +213,27 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
               FilledButton(
                 key: const ValueKey('review-retry'),
                 onPressed: () {
+                  ref.invalidate(wordsByIdProvider);
                   setState(() => _phase = _Phase.loading);
                   unawaited(_load());
+                },
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        );
+      case _Phase.saveError:
+        body = Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text("Couldn't save your progress. Check your connection."),
+              const SizedBox(height: 12),
+              FilledButton(
+                key: const ValueKey('review-save-retry'),
+                onPressed: () {
+                  setState(() => _phase = _Phase.done);
+                  unawaited(_finishSafely());
                 },
                 child: const Text('Try again'),
               ),

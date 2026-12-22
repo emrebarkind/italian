@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/content_repository.dart';
 import 'package:viaggio/domain/content/models.dart';
+import 'package:material_ui/material_ui.dart' show TimeOfDay;
+import 'package:viaggio/features/reminders/reminder_scheduler.dart';
 import 'package:viaggio/features/story/narration_controller.dart';
 
 /// Content repository backed by `test/fixtures/rome_day1.json`. Every Rome day
@@ -112,5 +114,33 @@ Future<void> settle(WidgetTester t) async {
       () => Future<void>.delayed(const Duration(milliseconds: 30)),
     );
     await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Records scheduled times; can deny permission or fail outright.
+class FakeReminderScheduler implements ReminderScheduler {
+  FakeReminderScheduler({this.grant = true, this.throws = false});
+
+  final bool grant;
+  final bool throws;
+  final scheduled = <String>[];
+
+  @override
+  Future<bool> schedule(
+    TimeOfDay time, {
+    List<String> lines = giuliaReminderLines,
+  }) async {
+    if (throws) throw Exception('platform');
+    scheduled.add(formatReminderTime(time));
+    return grant;
+  }
+
+  @override
+  Future<void> cancel() async {}
+
+  @override
+  Future<String> localTimezone() async {
+    if (throws) throw Exception('platform');
+    return 'Europe/Rome';
   }
 }

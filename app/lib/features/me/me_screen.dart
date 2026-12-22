@@ -87,7 +87,7 @@ class MeScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 24),
-          Text('Passport', style: text.titleLarge),
+          Text('Stamps', style: text.titleLarge),
           const SizedBox(height: 12),
           Wrap(
             spacing: 20,

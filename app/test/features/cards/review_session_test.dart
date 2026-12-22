@@ -15,10 +15,28 @@ import 'package:viaggio/features/cards/review_session.dart';
 
 import '../../support/fakes.dart';
 
+/// Throws from [watchDays] for the first [failures] calls.
+class _FlakyRepo extends UserRepository {
+  _FlakyRepo(FakeFirebaseFirestore db, {required this.failures})
+    : super(firestore: db, uid: 'u1');
+
+  int failures;
+
+  @override
+  Stream<Map<String, DayProgress>> watchDays() {
+    if (failures > 0) {
+      failures--;
+      return Stream.error(Exception('offline'));
+    }
+    return super.watchDays();
+  }
+}
+
 void main() {
   late FakeFirebaseFirestore db;
   late UserRepository repo;
   late FakeNarrationPlayer player;
+  late FakeContentRepository content;
   late GoRouter router;
   final now = DateTime(2026, 12, 22, 9);
 
@@ -26,6 +44,7 @@ void main() {
     db = FakeFirebaseFirestore();
     repo = UserRepository(firestore: db, uid: 'u1');
     player = FakeNarrationPlayer();
+    content = FakeContentRepository();
   });
 
   Future<void> saveProfile({Map<String, dynamic>? streak}) =>
@@ -46,7 +65,11 @@ void main() {
         source,
       );
 
-  Future<void> pump(WidgetTester t, {String? dayId}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    String? dayId,
+    FakeContentRepository? content,
+  }) async {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
@@ -65,7 +88,9 @@ void main() {
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
-          contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+          contentRepositoryProvider.overrideWithValue(
+            content ?? FakeContentRepository(),
+          ),
           nowProvider.overrideWithValue(() => now),
           audioPlayerFactoryProvider.overrideWithValue(() => player),
         ],
@@ -104,13 +129,65 @@ void main() {
     expect(find.text('All caught up'), findsOneWidget);
   });
 
-  testWidgets('cards whose word cannot be found are skipped', (t) async {
+  testWidgets(
+    'a due card whose word is unavailable errors instead of completing the '
+    'day; Retry reloads',
+    (t) async {
+      await saveProfile();
+      await addCard('w_ciao');
+      await pump(t, dayId: 'rome-1', content: content..failDay = true);
+      expect(find.text("Can't load your cards."), findsOneWidget);
+      expect(find.text('All caught up'), findsNothing);
+      expect((await db.doc('users/u1/days/rome-1').get()).exists, isFalse);
+      expect((await profileData())['streak']['current'], 0);
+
+      content.failDay = false;
+      await t.tap(find.byKey(const ValueKey('review-retry')));
+      await settle(t);
+      expect(find.text('ciao'), findsOneWidget);
+      expect((await db.doc('users/u1/days/rome-1').get()).exists, isFalse);
+    },
+  );
+
+  testWidgets('an unknown word id also blocks completion', (t) async {
     await saveProfile();
     await addCard('w_missing');
+    await pump(t, dayId: 'rome-1');
+    expect(find.text("Can't load your cards."), findsOneWidget);
+    expect((await db.doc('users/u1/days/rome-1').get()).exists, isFalse);
+  });
+
+  testWidgets('a failing save shows an error with Retry, never a spinner', (
+    t,
+  ) async {
+    await saveProfile();
     await addCard('w_ciao');
-    await pump(t);
-    expect(find.text('ciao'), findsOneWidget);
-    expect(find.text('1 / 1'), findsOneWidget);
+    repo = _FlakyRepo(db, failures: 1);
+    await pump(t, dayId: 'rome-1');
+    await gradeGood(t);
+    expect(
+      find.text("Couldn't save your progress. Check your connection."),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await t.tap(find.byKey(const ValueKey('review-save-retry')));
+    await settle(t);
+    expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
+    final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
+    expect(day['doneSteps'], contains('review'));
+  });
+
+  testWidgets('revisiting a completed day shows no celebration or stamp', (
+    t,
+  ) async {
+    await saveProfile();
+    for (var n = 1; n <= 7; n++) {
+      await repo.completeDay('rome-$n', DateTime(2026, 12, 10 + n));
+    }
+    await pump(t, dayId: 'rome-7');
+    expect(find.byKey(const ValueKey('celebration')), findsNothing);
+    expect(find.byKey(const ValueKey('rome-stamp')), findsNothing);
+    expect(find.text('All caught up'), findsOneWidget);
   });
 
   testWidgets(

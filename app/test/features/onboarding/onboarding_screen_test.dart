@@ -8,6 +8,8 @@ import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/features/giulia/giulia_avatar.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
 
+import '../../support/fakes.dart';
+
 Future<void> tapText(WidgetTester t, String text) async {
   final f = find.text(text);
   await t.ensureVisible(f);
@@ -17,9 +19,14 @@ Future<void> tapText(WidgetTester t, String text) async {
 
 void main() {
   late FakeFirebaseFirestore db;
-  setUp(() => db = FakeFirebaseFirestore());
+  late FakeReminderScheduler scheduler;
+  setUp(() {
+    db = FakeFirebaseFirestore();
+    scheduler = FakeReminderScheduler();
+  });
 
-  Future<void> pumpApp(WidgetTester t) async {
+  Future<void> pumpApp(WidgetTester t, {FakeReminderScheduler? sched}) async {
+    if (sched != null) scheduler = sched;
     await t.binding.setSurfaceSize(const Size(430, 1200));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
@@ -28,6 +35,7 @@ void main() {
           userRepositoryProvider.overrideWithValue(
             UserRepository(firestore: db, uid: 'u1'),
           ),
+          reminderSchedulerProvider.overrideWithValue(scheduler),
         ],
         child: const ViaggioApp(),
       ),
@@ -100,7 +108,8 @@ void main() {
     expect(d['measuredLevel'], 'b1');
     expect(d['dailyMinutes'], 10);
     expect(d['reminderTime'], '19:00');
-    expect(d['timezone'], DateTime.now().timeZoneName);
+    expect(d['timezone'], 'Europe/Rome');
+    expect(scheduler.scheduled.first, '19:00');
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 
@@ -118,6 +127,37 @@ void main() {
     await tapText(t, '08:00');
     expect(find.text('We start in Rome'), findsOneWidget);
     expect(find.textContaining('Further regions'), findsNothing);
+  });
+
+  Future<void> runA0Flow(WidgetTester t) async {
+    await t.enterText(find.byType(TextField), 'Emre');
+    await tapText(t, 'Send');
+    await tapText(t, 'Travel');
+    await tapText(t, 'Food');
+    await tapText(t, 'Done');
+    for (var i = 0; i < levelTestWords.length; i++) {
+      await tapText(t, 'Not sure');
+    }
+    await tapText(t, '5 min');
+    await tapText(t, '08:00');
+    await tapText(t, "Let's go");
+  }
+
+  testWidgets('permission denied: no crash, time still saved', (t) async {
+    await pumpApp(t, sched: FakeReminderScheduler(grant: false));
+    await runA0Flow(t);
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['reminderTime'], '08:00');
+    expect(d['timezone'], 'Europe/Rome');
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+  });
+
+  testWidgets('scheduler failure: no crash, profile still saved', (t) async {
+    await pumpApp(t, sched: FakeReminderScheduler(throws: true));
+    await runA0Flow(t);
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['reminderTime'], '08:00');
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 
   testWidgets('interests are limited to four', (t) async {
