@@ -104,7 +104,7 @@ Sohbet uygulamadaki en pahalı parça. Hesap: günlük akışta 3 dakikalık soh
 
 **Önerimiz: A (ElevenLabs Agents).** En hızlı kurulan seçenek ve Giulia'nın tek sesi kuralını koruyor. Maliyet T15'teki panelle ölçülür. Dakika maliyeti kabul edilemezse yalnızca `functions/src/chat/` değişir, sohbet C'ye taşınır (istemci `ChatTransport` arayüzünün arkasında, bkz. T13). Kaynaklar: [ElevenLabs Agents fiyatı](https://elevenlabs.io/pricing/agents), [OpenAI Realtime maliyetleri](https://developers.openai.com/docs/guides/realtime-costs), [ElevenLabs API fiyatı](https://elevenlabs.io/pricing/api), [Deepgram fiyatı](https://deepgram.com/pricing).
 
-- [ ] **Step 1: 🛑 ONAY: ürün sahibi A, B ya da C'yi seçer.**
+- [x] **Step 1: 🛑 ONAY: ürün sahibi A, B ya da C'yi seçer.** → 2026-12-22: **A (ElevenLabs Agents) seçildi.**
 - [ ] **Step 2: 🛑 ONAY (~1 $ kredi): 10 dakikalık deneme.** ElevenLabs'te geçici bir "Giulia barista" ajanı kurulur (`agents_generate`), ürün sahibi `agents_get_link` bağlantısından telefonda konuşur ve gecikmeyle İtalyanca telaffuzu kendi kulağıyla değerlendirir. Sonuç bu Task'a not düşülür.
 
 ### Task 3: Yapay zekâ tasarım araçları (sırayla)
