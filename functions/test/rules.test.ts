@@ -16,7 +16,7 @@ let env: RulesTestEnvironment
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
-    projectId: 'viaggio-rules-test',
+    projectId: 'demo-viaggio',
     firestore: {
       rules: readFileSync(resolve(fileURLToPath(new URL('.', import.meta.url)), '../../firestore.rules'), 'utf8'),
     },
@@ -33,6 +33,7 @@ beforeEach(async () => {
     const db = ctx.firestore()
     await setDoc(doc(db, 'users/alice'), { name: 'Alice' })
     await setDoc(doc(db, 'users/bob'), { name: 'Bob' })
+    await setDoc(doc(db, 'users/alice/chatSessions/s1'), { turns: 1 })
     await setDoc(doc(db, 'users/alice/memories/m1'), { fact: 'Has a dog' })
     await setDoc(doc(db, 'costs/2026-12-22/users/alice'), { usd: 0.01 })
   })
@@ -48,9 +49,6 @@ describe('users tree', () => {
     )
     await assertSucceeds(
       setDoc(doc(db, 'users/alice/cards/w1'), { ease: 2.5 }),
-    )
-    await assertSucceeds(
-      setDoc(doc(db, 'users/alice/chatSessions/s1'), { turns: 1 }),
     )
     await assertSucceeds(getDoc(doc(db, 'users/alice/cards/w1')))
   })
@@ -89,5 +87,30 @@ describe('costs', () => {
     const db = env.authenticatedContext('alice').firestore()
     await assertFails(setDoc(doc(db, 'costs/2026-12-22/users/alice'), { usd: 0 }))
     await assertFails(getDoc(doc(db, 'costs/2026-12-22/users/alice')))
+  })
+})
+
+describe('chatSessions', () => {
+  it('owner can read but not write; other user cannot read', async () => {
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(getDoc(doc(alice, 'users/alice/chatSessions/s1')))
+    await assertFails(setDoc(doc(alice, 'users/alice/chatSessions/s2'), { turns: 1 }))
+    await assertFails(setDoc(doc(alice, 'users/alice/chatSessions/s1'), { turns: 2 }))
+    await assertFails(deleteDoc(doc(alice, 'users/alice/chatSessions/s1')))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(bob, 'users/alice/chatSessions/s1')))
+  })
+})
+
+describe('other paths', () => {
+  it('another user cannot read costs', async () => {
+    const db = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(db, 'costs/2026-12-22/users/alice')))
+  })
+
+  it('unknown top-level collections are denied', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    await assertFails(getDoc(doc(db, 'stuff/x')))
+    await assertFails(setDoc(doc(db, 'stuff/x'), { a: 1 }))
   })
 })

@@ -5,7 +5,6 @@
   },
   "emulators": {
     "firestore": { "port": 8080 },
-    "ui": { "enabled": false },
-    "singleProjectMode": true
+    "ui": { "enabled": false }
   }
 }

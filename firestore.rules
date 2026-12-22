@@ -21,8 +21,10 @@ service cloud.firestore {
       match /cards/{id} {
         allow read, write: if isOwner(uid);
       }
+      // Chat sessions and summaries are written by Cloud Functions only.
       match /chatSessions/{id}/{rest=**} {
-        allow read, write: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow write: if false;
       }
     }
 

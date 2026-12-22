@@ -48,26 +48,32 @@ class UserRepository {
     },
   });
 
-  /// Idempotent: repeated calls leave a single entry (arrayUnion).
-  /// `startedAt` is written on first touch only.
-  Future<void> markStepDone(String dayId, FlowStep step) async {
-    final ref = _user.collection('days').doc(dayId);
-    final existing = await ref.get();
-    await ref.set({
-      'doneSteps': FieldValue.arrayUnion([step.name]),
-      if (!existing.exists || existing.data()?['startedAt'] == null)
+  /// Records when a day was first opened. Write-only (no read, works
+  /// offline); the Today screen must call it once, when the day is first
+  /// opened, because repeating it overwrites `startedAt`.
+  Future<void> startDay(String dayId) =>
+      _user.collection('days').doc(dayId).set({
         'startedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-  }
+      }, SetOptions(merge: true));
+
+  /// Idempotent and write-only: repeated calls leave a single entry
+  /// (arrayUnion); works without a prior document and offline.
+  Future<void> markStepDone(String dayId, FlowStep step) =>
+      _user.collection('days').doc(dayId).set({
+        'doneSteps': FieldValue.arrayUnion([step.name]),
+      }, SetOptions(merge: true));
 
   /// Stores [localNow] as an ISO-8601 local date-time string without any
   /// timezone conversion or offset (e.g. `2026-12-22T21:05:07.000`), so the
   /// user's own calendar day is preserved regardless of where it is read.
-  Future<void> completeDay(String dayId, DateTime localNow) =>
-      _user.collection('days').doc(dayId).set({
-        'completedAtLocal': localNow.toIso8601String(),
-      }, SetOptions(merge: true));
+  Future<void> completeDay(String dayId, DateTime localNow) {
+    assert(!localNow.isUtc, 'completeDay expects a local DateTime, not UTC');
+    return _user.collection('days').doc(dayId).set({
+      'completedAtLocal': localNow.toIso8601String(),
+    }, SetOptions(merge: true));
+  }
 
+  /// `due` is stored as an instant; the UTC DateTime is the contract on read.
   Future<void> upsertCard(CardSchedule c, CardSource source) =>
       _user.collection('cards').doc(c.cardId).set({
         'cardId': c.cardId,
@@ -97,6 +103,7 @@ class UserRepository {
         ],
       );
 
+  /// `createdAt` is returned in UTC.
   Stream<List<Memory>> watchMemories() => _user
       .collection('memories')
       .orderBy('createdAt', descending: true)

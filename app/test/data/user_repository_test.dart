@@ -45,17 +45,35 @@ void main() {
     await repo.markStepDone('day-1', FlowStep.story);
     final doc = await db.doc('users/u1/days/day-1').get();
     expect(doc.data()!['doneSteps'], ['game', 'story']);
-    expect(doc.data()!['startedAt'], isA<Timestamp>());
   });
 
-  test('markStepDone keeps the first startedAt', () async {
-    await repo.markStepDone('day-1', FlowStep.game);
+  test(
+    'markStepDone works without a prior document and is write-only',
+    () async {
+      expect((await db.doc('users/u1/days/new').get()).exists, isFalse);
+      await repo.markStepDone('new', FlowStep.review);
+      final data = (await db.doc('users/u1/days/new').get()).data()!;
+      expect(data['doneSteps'], ['review']);
+      expect(data.containsKey('startedAt'), isFalse);
+    },
+  );
+
+  test('startDay sets startedAt and markStepDone preserves it', () async {
+    await repo.startDay('day-1');
     final first = (await db.doc('users/u1/days/day-1').get())
         .data()!['startedAt'];
+    expect(first, isA<Timestamp>());
     await repo.markStepDone('day-1', FlowStep.story);
-    final second = (await db.doc('users/u1/days/day-1').get())
-        .data()!['startedAt'];
-    expect(second, first);
+    final data = (await db.doc('users/u1/days/day-1').get()).data()!;
+    expect(data['startedAt'], first);
+    expect(data['doneSteps'], ['story']);
+  });
+
+  test('completeDay rejects UTC DateTime', () {
+    expect(
+      () => repo.completeDay('d', DateTime.utc(2026, 12, 22)),
+      throwsA(isA<AssertionError>()),
+    );
   });
 
   test('completeDay stores local ISO-8601 string without timezone', () async {

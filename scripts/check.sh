@@ -14,7 +14,7 @@ npm --prefix "$ROOT/cms" test
 
 echo "==> functions: firestore rules tests"
 if command -v java >/dev/null 2>&1 && java -version >/dev/null 2>&1; then
-  (cd "$ROOT" && npx -y firebase-tools@latest emulators:exec --only firestore "npm --prefix functions test")
+  (cd "$ROOT" && npx -y firebase-tools@16.0.1 emulators:exec --project demo-viaggio --only firestore "npm --prefix functions test")
 else
   echo "SKIP firestore rules tests (no java)"
 fi
