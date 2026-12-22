@@ -10,7 +10,6 @@ import '../../data/user_repository.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
-import '../../domain/time/local_date.dart';
 import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import '../reminders/reminder_scheduler.dart';
@@ -34,7 +33,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// calendar day.
   void _reconcile(UserProfile? profile) {
     if (profile == null) return;
-    final today = dateOnly(ref.read(nowProvider)());
+    final today = ref.read(currentDateProvider);
     if (_reconciledOn == today) return;
     _reconciledOn = today;
     final next = reconcile(profile.streak, today);
@@ -61,9 +60,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(profileProvider, (_, next) => _reconcile(next.value));
+    // A new calendar day (midnight or app resume) reconciles the streak and
+    // resyncs the reminder again.
+    ref.listen(
+      currentDateProvider,
+      (_, _) => _reconcile(ref.read(profileProvider).value),
+    );
     _reconcile(ref.read(profileProvider).value);
     final progress = ref.watch(daysProgressProvider);
-    final now = ref.watch(nowProvider)();
+    final now = ref.watch(currentDateProvider);
 
     final Widget body = progress.when(
       loading: () => const Center(child: CircularProgressIndicator()),

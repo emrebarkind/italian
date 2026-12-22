@@ -30,7 +30,7 @@ class JourneyScreen extends ConsumerWidget {
     // A content outage must not hide the map: fall back to the static list.
     final fetched = ref.watch(regionsProvider).value ?? const <Region>[];
     final progress = ref.watch(daysProgressProvider).value ?? const {};
-    final now = ref.watch(nowProvider)();
+    final now = ref.watch(currentDateProvider);
     final byId = {for (final r in fetched) r.id: r};
 
     final romeDays = regionAvailability(

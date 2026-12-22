@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart'
     show BuildContext, TimeOfDay, showTimePicker;
@@ -8,6 +10,7 @@ import '../data/analytics.dart';
 import '../data/content_repository.dart';
 import '../data/user_repository.dart';
 import '../domain/content/models.dart';
+import '../domain/time/local_date.dart';
 import '../domain/user/user_profile.dart';
 import '../features/chat/chat_api.dart';
 import '../features/chat/chat_transport.dart';
@@ -29,6 +32,47 @@ final contentRepositoryProvider = Provider<ContentRepository>(
 
 /// The current local time; tests pin it.
 final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Today's local calendar date. It changes at local midnight (a timer) and is
+/// re-checked whenever the app returns to the foreground, so an app left open
+/// or backgrounded overnight unlocks the next day without a restart.
+final currentDateProvider = NotifierProvider<CurrentDate, DateTime>(
+  CurrentDate.new,
+);
+
+class CurrentDate extends Notifier<DateTime> {
+  Timer? _midnight;
+
+  @override
+  DateTime build() {
+    final listener = AppLifecycleListener(onResume: refresh);
+    ref.onDispose(() {
+      _midnight?.cancel();
+      listener.dispose();
+    });
+    final today = dateOnly(ref.watch(nowProvider)());
+    _scheduleMidnight();
+    return today;
+  }
+
+  /// Re-reads the clock; listeners are notified only when the date changed.
+  void refresh() {
+    final today = dateOnly(ref.read(nowProvider)());
+    if (today != state) state = today;
+    _scheduleMidnight();
+  }
+
+  void _scheduleMidnight() {
+    _midnight?.cancel();
+    final now = ref.read(nowProvider)();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    // A second of slack so the clock is surely past midnight when it fires.
+    _midnight = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      _midnight = null;
+      refresh();
+    });
+  }
+}
 
 // TODO(firebase): once Firebase is configured (Firebase.initializeApp has run
 // in main), override [analyticsProvider] (defined in data/analytics.dart, a

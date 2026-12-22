@@ -41,7 +41,11 @@ void main() {
         'streak': {'current': streak, 'longest': streak, 'freezes': 1},
       });
 
-  Future<void> pump(WidgetTester t, {FakeContentRepository? content}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    FakeContentRepository? content,
+    DateTime Function()? clock,
+  }) async {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
@@ -63,7 +67,7 @@ void main() {
           contentRepositoryProvider.overrideWithValue(
             content ?? FakeContentRepository(),
           ),
-          nowProvider.overrideWithValue(() => now),
+          nowProvider.overrideWithValue(clock ?? () => now),
           reminderSchedulerProvider.overrideWithValue(scheduler),
         ],
         child: MaterialApp.router(
@@ -194,6 +198,49 @@ void main() {
     await t.tap(find.byKey(const ValueKey('step-game')));
     await t.pumpAndSettle();
     expect(location(), '/day/rome-2/game');
+  });
+
+  testWidgets('left open past midnight: the next day unlocks by itself', (
+    t,
+  ) async {
+    await saveProfile();
+    await repo.completeDay('rome-1', DateTime(2026, 12, 22, 8));
+    var clock = DateTime(2026, 12, 22, 23, 59, 50);
+    await pump(t, clock: () => clock);
+    expect(find.text('Come back tomorrow'), findsOneWidget);
+
+    clock = DateTime(2026, 12, 23, 0, 0, 5);
+    await t.pump(const Duration(seconds: 15));
+    await t.pumpAndSettle();
+    expect(find.text('Come back tomorrow'), findsNothing);
+    expect(find.text('Day 2'), findsOneWidget);
+  });
+
+  testWidgets('resuming the app on a new day unlocks the next day', (t) async {
+    await saveProfile();
+    await repo.completeDay('rome-1', DateTime(2026, 12, 22, 8));
+    var clock = DateTime(2026, 12, 22, 21);
+    await pump(t, clock: () => clock);
+    expect(find.text('Come back tomorrow'), findsOneWidget);
+
+    // Backgrounded overnight: the midnight timer may not have fired.
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    clock = DateTime(2026, 12, 23, 7);
+    for (final s in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    await t.pumpAndSettle();
+    expect(find.text('Day 2'), findsOneWidget);
   });
 
   testWidgets('all seven days done: Tuscany is coming soon', (t) async {
