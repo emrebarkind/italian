@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'providers.dart';
 import '../features/onboarding/onboarding_screen.dart';
 
+import '../features/chat/chat_api.dart';
+import '../features/chat/chat_screen.dart';
+import '../features/chat/chat_summary_screen.dart';
 import '../features/games/game_screen.dart';
 import '../features/journey/journey_screen.dart';
 import '../features/placeholder/placeholder_screen.dart';
@@ -69,10 +72,23 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
       ),
       GoRoute(
         path: '/day/:dayId/chat',
-        builder: (_, s) => PlaceholderScreen(
-          title: 'Chat ${s.pathParameters['dayId']}',
-          keyName: 'chat',
+        builder: (_, s) => ChatScreen(
+          mode: ChatMode.daily,
+          dayId: s.pathParameters['dayId'],
+          focusWordId: s.uri.queryParameters['focusWordId'],
         ),
+      ),
+      GoRoute(
+        path: '/chat',
+        builder: (_, s) => ChatScreen(
+          mode: ChatMode.free,
+          focusWordId: s.uri.queryParameters['focusWordId'],
+        ),
+      ),
+      GoRoute(
+        path: '/chat/summary/:sessionId',
+        builder: (_, s) =>
+            ChatSummaryScreen(sessionId: s.pathParameters['sessionId']!),
       ),
       GoRoute(
         path: '/review',

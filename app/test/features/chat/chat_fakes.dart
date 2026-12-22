@@ -1,0 +1,86 @@
+import 'dart:async';
+
+import 'package:viaggio/features/chat/chat_api.dart';
+import 'package:viaggio/features/chat/chat_transport.dart';
+
+/// A transport driven by the test: push events with [emit]. Synchronous, so
+/// a single `pump()` after [emit] shows the result.
+class FakeChatTransport implements ChatTransport {
+  final _events = StreamController<ChatEvent>.broadcast(sync: true);
+  final started = <ChatSessionInfo>[];
+  final sent = <String>[];
+  int endCalls = 0;
+
+  void emit(ChatEvent e) => _events.add(e);
+
+  @override
+  Stream<ChatEvent> start(ChatSessionInfo info) {
+    started.add(info);
+    return _events.stream;
+  }
+
+  @override
+  Future<void> sendText(String text) async => sent.add(text);
+
+  @override
+  Future<void> end() async {
+    endCalls++;
+    _events.add(Ended(started.last.sessionId));
+  }
+}
+
+class FakeChatApi implements ChatApi {
+  FakeChatApi({this.limitReached = false});
+
+  bool limitReached;
+  final created = <({String mode, String? dayId, String? focusWordId})>[];
+  final flags = <({String sessionId, int messageIndex, String text})>[];
+  final sessions = <String, StreamController<ChatSessionDoc?>>{};
+  int _n = 0;
+
+  StreamController<ChatSessionDoc?> session(String id) => sessions.putIfAbsent(
+    id,
+    () => StreamController<ChatSessionDoc?>.broadcast(sync: true),
+  );
+
+  @override
+  Future<ChatSessionInfo> createSession({
+    required ChatMode mode,
+    String? dayId,
+    String? focusWordId,
+  }) async {
+    if (limitReached) throw const ChatLimitReached();
+    created.add((mode: mode.name, dayId: dayId, focusWordId: focusWordId));
+    _n++;
+    return ChatSessionInfo(
+      sessionId: 's$_n',
+      conversationToken: 'tok$_n',
+      dynamicVariables: {'user_id': 'u1', 'session_id': 's$_n'},
+    );
+  }
+
+  @override
+  Future<void> flagMessage({
+    required String sessionId,
+    required int messageIndex,
+    required String text,
+    String? note,
+  }) async =>
+      flags.add((sessionId: sessionId, messageIndex: messageIndex, text: text));
+
+  @override
+  Stream<ChatSessionDoc?> watchSession(String sessionId) =>
+      session(sessionId).stream;
+}
+
+class FakeMicPermission implements MicPermission {
+  FakeMicPermission({required this.granted});
+  final bool granted;
+  int requests = 0;
+
+  @override
+  Future<bool> request() async {
+    requests++;
+    return granted;
+  }
+}

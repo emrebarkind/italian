@@ -1,0 +1,669 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/region_palette.dart';
+import '../../domain/content/models.dart';
+import '../../domain/progress/daily_flow.dart';
+import '../giulia/giulia_avatar.dart';
+import '../journey/journey_progress.dart';
+import 'chat_api.dart';
+import 'chat_transport.dart';
+
+/// Voice (or typed) conversation with Giulia.
+///
+/// `daily` (`/day/:dayId/chat`): the day's scene, unlocked after the story.
+/// `free` (`/chat`): open conversation, optionally about [focusWordId].
+class ChatScreen extends ConsumerWidget {
+  const ChatScreen({
+    super.key,
+    required this.mode,
+    this.dayId,
+    this.focusWordId,
+  }) : assert(mode == ChatMode.free || dayId != null);
+
+  final ChatMode mode;
+  final String? dayId;
+  final String? focusWordId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Widget body;
+    if (mode == ChatMode.free) {
+      body = _ChatView(mode: mode, focusWordId: focusWordId);
+    } else {
+      body = _daily(context, ref);
+    }
+    return Scaffold(
+      key: const ValueKey('screen-chat'),
+      appBar: AppBar(title: const Text('Giulia')),
+      body: body,
+    );
+  }
+
+  Widget _daily(BuildContext context, WidgetRef ref) {
+    final id = dayId!;
+    final key = parseDayId(id);
+    if (key == null) {
+      return const Center(child: Text('This day does not exist.'));
+    }
+    return ref
+        .watch(dayContentProvider(key))
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('We could not load this chat.'),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => ref.invalidate(dayContentProvider(key)),
+                  child: const Text('Try again'),
+                ),
+              ],
+            ),
+          ),
+          data: (day) {
+            final progress = ref.watch(daysProgressProvider);
+            if (!progress.hasValue) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final done = progress.value?[id]?.doneSteps ?? const <FlowStep>{};
+            if (!isStepUnlocked(FlowStep.chat, done)) {
+              return _Locked(focusWordId: focusWordId);
+            }
+            final scenario = day.chat;
+            if (scenario == null) {
+              return const Center(child: Text('This chat is not ready yet.'));
+            }
+            return _ChatView(
+              mode: mode,
+              dayId: id,
+              focusWordId: focusWordId,
+              scenario: scenario,
+              palette: RegionPalette.of(key.regionId),
+            );
+          },
+        );
+  }
+}
+
+class _Locked extends StatelessWidget {
+  const _Locked({this.focusWordId});
+
+  final String? focusWordId;
+
+  @override
+  Widget build(BuildContext context) {
+    final word = focusWordId;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Finish the story first to unlock this chat.',
+              key: ValueKey('chat-locked'),
+              textAlign: TextAlign.center,
+            ),
+            if (word != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: () => context.pushReplacement(
+                  '/chat?focusWordId=${Uri.encodeQueryComponent(word)}',
+                ),
+                child: const Text('Ask Giulia about this word'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Message {
+  _Message({required this.fromGiulia, required this.text, this.translationEn});
+  final bool fromGiulia;
+  final String text;
+  final String? translationEn;
+  bool showTranslation = false;
+}
+
+enum _Phase { starting, live, limit, error }
+
+class _ChatView extends ConsumerStatefulWidget {
+  const _ChatView({
+    required this.mode,
+    this.dayId,
+    this.focusWordId,
+    this.scenario,
+    this.palette = RegionPalette.rome,
+  });
+
+  final ChatMode mode;
+  final String? dayId;
+  final String? focusWordId;
+  final ChatScenario? scenario;
+  final RegionPalette palette;
+
+  @override
+  ConsumerState<_ChatView> createState() => _ChatViewState();
+}
+
+class _ChatViewState extends ConsumerState<_ChatView> {
+  final _messages = <_Message>[];
+  final _text = TextEditingController();
+  final _scroll = ScrollController();
+  _Phase _phase = _Phase.starting;
+  ChatTransport? _transport;
+  StreamSubscription<ChatEvent>? _sub;
+  ChatSessionInfo? _session;
+  bool _voice = false;
+  bool _keyboard = false;
+  bool _failed = false;
+  bool _ended = false;
+  String? _hint;
+  GiuliaMood _mood = GiuliaMood.thinking;
+  Timer? _moodTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_begin(preferVoice: true));
+  }
+
+  @override
+  void dispose() {
+    _moodTimer?.cancel();
+    unawaited(_sub?.cancel());
+    // Leaving mid-call hangs up; it does not count as finishing the step.
+    if (!_ended && _session != null) unawaited(_transport?.end());
+    _text.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _begin({required bool preferVoice}) async {
+    setState(() {
+      _phase = _Phase.starting;
+      _mood = GiuliaMood.thinking;
+    });
+    final voice =
+        preferVoice && await ref.read(micPermissionProvider).request();
+    final ChatSessionInfo info;
+    try {
+      info = await ref
+          .read(chatApiProvider)
+          .createSession(
+            mode: widget.mode,
+            dayId: widget.dayId,
+            focusWordId: widget.focusWordId,
+          );
+    } on ChatLimitReached {
+      if (mounted) setState(() => _phase = _Phase.limit);
+      return;
+    } catch (_) {
+      if (mounted) setState(() => _phase = _Phase.error);
+      return;
+    }
+    if (!mounted) return;
+    final transport = ref.read(chatTransportFactoryProvider)();
+    setState(() {
+      _session = info;
+      _transport = transport;
+      _voice = voice;
+      _keyboard = !voice;
+      _failed = false;
+      _phase = _Phase.live;
+      _mood = GiuliaMood.listening;
+    });
+    _sub = transport.start(info.withVoice(voice)).listen(_onEvent);
+  }
+
+  void _onEvent(ChatEvent e) {
+    if (!mounted) return;
+    switch (e) {
+      case GiuliaSpeaking(:final text, :final translationEn):
+        setState(() {
+          _messages.add(
+            _Message(
+              fromGiulia: true,
+              text: text,
+              translationEn: translationEn,
+            ),
+          );
+          _mood = GiuliaMood.talking;
+        });
+        _moodTimer?.cancel();
+        final words = text.split(RegExp(r'\s+')).length;
+        _moodTimer = Timer(
+          Duration(milliseconds: (words * 400).clamp(1500, 8000)),
+          () {
+            if (mounted) setState(() => _mood = GiuliaMood.listening);
+          },
+        );
+        _scrollToEnd();
+      case UserTranscript(:final text):
+        _moodTimer?.cancel();
+        setState(() {
+          _messages.add(_Message(fromGiulia: false, text: text));
+          _mood = GiuliaMood.thinking;
+          _hint = null;
+        });
+        _scrollToEnd();
+      case Ended(:final sessionId):
+        _finish(sessionId);
+      case Failed():
+        _moodTimer?.cancel();
+        setState(() {
+          _failed = true;
+          _mood = GiuliaMood.idle;
+        });
+    }
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
+    });
+  }
+
+  void _finish(String sessionId) {
+    if (_ended) return;
+    _ended = true;
+    _moodTimer?.cancel();
+    final dayId = widget.dayId;
+    if (widget.mode == ChatMode.daily && dayId != null) {
+      // Ending the conversation completes the step; the summary may follow.
+      unawaited(
+        ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.chat),
+      );
+    }
+    context.pushReplacement('/chat/summary/$sessionId');
+  }
+
+  Future<void> _end() async {
+    final t = _transport;
+    if (t == null || _failed) {
+      final s = _session;
+      if (s != null) {
+        _finish(s.sessionId);
+      } else if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/today');
+      }
+      return;
+    }
+    await t.end();
+  }
+
+  Future<void> _continueByTyping() async {
+    unawaited(_sub?.cancel());
+    _sub = null;
+    await _begin(preferVoice: false);
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim();
+    final t = _transport;
+    if (text.isEmpty || t == null) return;
+    _text.clear();
+    await t.sendText(text);
+  }
+
+  static String _norm(String s) => s
+      .toLowerCase()
+      .replaceAll('...', ' ')
+      .replaceAll('…', ' ')
+      .replaceAll(RegExp(r"[^\p{L}\p{N}' ]", unicode: true), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  List<String> get _phrases => widget.scenario?.targetPhrases ?? const [];
+
+  void _showHint() {
+    final said = _messages
+        .where((m) => !m.fromGiulia)
+        .map((m) => _norm(m.text))
+        .join(' | ');
+    final next = _phrases.where((p) {
+      final core = _norm(p);
+      return core.isNotEmpty && !said.contains(core);
+    }).firstOrNull;
+    setState(
+      () => _hint = next == null
+          ? "You've used all of today's phrases. Bravo!"
+          : 'Try saying: $next',
+    );
+  }
+
+  Future<void> _report(int index) async {
+    final session = _session;
+    if (session == null) return;
+    final choice = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.paper,
+      builder: (sheet) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.flag_outlined),
+          title: const Text('Report this reply'),
+          subtitle: const Text('Something wrong or inappropriate'),
+          onTap: () => Navigator.of(sheet).pop(true),
+        ),
+      ),
+    );
+    if (choice != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(chatApiProvider)
+          .flagMessage(
+            sessionId: session.sessionId,
+            messageIndex: index,
+            text: _messages[index].text,
+          );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Thanks, an editor will review it.')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not send the report. Try again.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    switch (_phase) {
+      case _Phase.limit:
+        return _Notice(
+          key: const ValueKey('chat-limit'),
+          text:
+              "You've used today's free chat minutes. Come back tomorrow, "
+              "or keep going with today's lesson.",
+          action: 'Back',
+          onAction: () =>
+              context.canPop() ? context.pop() : context.go('/today'),
+        );
+      case _Phase.error:
+        return _Notice(
+          text: 'We could not reach Giulia right now.',
+          action: 'Try again',
+          onAction: () => _begin(preferVoice: true),
+        );
+      case _Phase.starting:
+      case _Phase.live:
+        return _live(context);
+    }
+  }
+
+  Widget _live(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scenario = widget.scenario;
+    final starting = _phase == _Phase.starting;
+    return SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          const SizedBox(height: 8),
+          GiuliaAvatar(mood: _mood, size: 96),
+          if (starting)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Calling Giulia…', style: text.bodyMedium),
+            ),
+          if (scenario != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: widget.palette.accentSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.flag_circle_outlined),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Your task: ${scenario.userTask}',
+                      style: text.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: ListView.builder(
+              controller: _scroll,
+              padding: const EdgeInsets.all(16),
+              itemCount: _messages.length,
+              itemBuilder: (_, i) => _Bubble(
+                message: _messages[i],
+                palette: widget.palette,
+                onToggleTranslation: () => setState(
+                  () => _messages[i].showTranslation =
+                      !_messages[i].showTranslation,
+                ),
+                onLongPress: _messages[i].fromGiulia ? () => _report(i) : null,
+              ),
+            ),
+          ),
+          if (_failed)
+            _Banner(
+              text: 'The call dropped.',
+              action: 'Continue by typing',
+              onAction: _continueByTyping,
+            ),
+          if (_hint != null)
+            _Banner(
+              key: const ValueKey('chat-hint-text'),
+              text: _hint!,
+              action: 'OK',
+              onAction: () => setState(() => _hint = null),
+            ),
+          if (_keyboard && !_failed && !starting) _inputField(),
+          _controls(starting),
+        ],
+      ),
+    );
+  }
+
+  Widget _inputField() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+    child: Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('chat-text-field'),
+            controller: _text,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => _send(),
+            decoration: const InputDecoration(
+              hintText: 'Type in Italian (or English)',
+            ),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('chat-send'),
+          tooltip: 'Send',
+          onPressed: _send,
+          icon: const Icon(Icons.send),
+        ),
+      ],
+    ),
+  );
+
+  Widget _controls(bool starting) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton.filled(
+          key: const ValueKey('chat-end'),
+          tooltip: 'End chat',
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xFFC8553D),
+            foregroundColor: Colors.white,
+          ),
+          onPressed: _end,
+          icon: const Icon(Icons.call_end),
+        ),
+        const SizedBox(width: 16),
+        IconButton.filledTonal(
+          key: const ValueKey('chat-input-toggle'),
+          tooltip: _keyboard
+              ? (_voice ? 'Speak' : 'Microphone is off')
+              : 'Type instead',
+          onPressed: starting || (!_voice && _keyboard)
+              ? null
+              : () => setState(() => _keyboard = !_keyboard),
+          icon: Icon(_keyboard ? Icons.mic_none : Icons.keyboard),
+        ),
+        if (_phrases.isNotEmpty) ...[
+          const SizedBox(width: 16),
+          IconButton.filledTonal(
+            key: const ValueKey('chat-hint'),
+            tooltip: 'Hint',
+            onPressed: starting ? null : _showHint,
+            icon: const Icon(Icons.lightbulb_outline),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({
+    required this.message,
+    required this.palette,
+    required this.onToggleTranslation,
+    required this.onLongPress,
+  });
+
+  final _Message message;
+  final RegionPalette palette;
+  final VoidCallback onToggleTranslation;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = message.fromGiulia;
+    final text = Theme.of(context).textTheme;
+    final translation = message.translationEn;
+    return Align(
+      alignment: g ? Alignment.centerLeft : Alignment.centerRight,
+      child: GestureDetector(
+        onLongPress: onLongPress,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 320),
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          decoration: BoxDecoration(
+            color: g ? Colors.white : palette.accent,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message.text,
+                style: text.bodyLarge?.copyWith(
+                  color: g ? AppColors.ink : palette.onAccent,
+                ),
+              ),
+              if (g && translation != null) ...[
+                if (message.showTranslation)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(translation, style: text.bodySmall),
+                  ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                  ),
+                  onPressed: onToggleTranslation,
+                  child: Text(
+                    message.showTranslation ? 'Hide translation' : 'Translate',
+                  ),
+                ),
+              ] else
+                const SizedBox(height: 4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({
+    super.key,
+    required this.text,
+    required this.action,
+    required this.onAction,
+  });
+
+  final String text;
+  final String action;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+    padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF3E1BE),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        Expanded(child: Text(text)),
+        TextButton(onPressed: onAction, child: Text(action)),
+      ],
+    ),
+  );
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({
+    super.key,
+    required this.text,
+    required this.action,
+    required this.onAction,
+  });
+
+  final String text;
+  final String action;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const GiuliaAvatar(mood: GiuliaMood.idle, size: 96, animate: false),
+          const SizedBox(height: 16),
+          Text(text, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: onAction, child: Text(action)),
+        ],
+      ),
+    ),
+  );
+}

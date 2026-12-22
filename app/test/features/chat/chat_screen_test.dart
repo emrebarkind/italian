@@ -1,0 +1,220 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:viaggio/app/providers.dart';
+import 'package:viaggio/app/region_palette.dart';
+import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/progress/daily_flow.dart';
+import 'package:viaggio/features/chat/chat_api.dart';
+import 'package:viaggio/features/chat/chat_screen.dart';
+import 'package:viaggio/features/chat/chat_transport.dart';
+import 'package:viaggio/features/giulia/giulia_avatar.dart';
+
+import '../../support/fakes.dart';
+import 'chat_fakes.dart';
+
+void main() {
+  late FakeFirebaseFirestore db;
+  late UserRepository repo;
+  late FakeChatTransport transport;
+  late FakeChatApi api;
+
+  setUp(() {
+    db = FakeFirebaseFirestore();
+    repo = UserRepository(firestore: db, uid: 'u1');
+    transport = FakeChatTransport();
+    api = FakeChatApi();
+  });
+
+  Future<void> pump(
+    WidgetTester t, {
+    String location = '/day/rome-1/chat',
+    bool micGranted = true,
+    bool storyDone = true,
+  }) async {
+    if (storyDone) {
+      await repo.markStepDone('rome-1', FlowStep.game);
+      await repo.markStepDone('rome-1', FlowStep.story);
+    }
+    await t.binding.setSurfaceSize(const Size(430, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final router = GoRouter(
+      initialLocation: location,
+      routes: [
+        GoRoute(
+          path: '/day/:dayId/chat',
+          builder: (_, s) => ChatScreen(
+            mode: ChatMode.daily,
+            dayId: s.pathParameters['dayId'],
+            focusWordId: s.uri.queryParameters['focusWordId'],
+          ),
+        ),
+        GoRoute(
+          path: '/chat',
+          builder: (_, s) => ChatScreen(
+            mode: ChatMode.free,
+            focusWordId: s.uri.queryParameters['focusWordId'],
+          ),
+        ),
+        GoRoute(
+          path: '/chat/summary/:sessionId',
+          builder: (_, s) => Text('summary ${s.pathParameters['sessionId']}'),
+        ),
+        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
+      ],
+    );
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(repo),
+          contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+          chatApiProvider.overrideWithValue(api),
+          chatTransportFactoryProvider.overrideWithValue(() => transport),
+          micPermissionProvider.overrideWithValue(
+            FakeMicPermission(granted: micGranted),
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: buildTheme(RegionPalette.rome),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  GiuliaMood mood(WidgetTester t) =>
+      t.widget<GiuliaAvatar>(find.byType(GiuliaAvatar)).mood;
+
+  testWidgets('falls back to text when mic permission denied', (t) async {
+    await pump(t, micGranted: false);
+    expect(find.byKey(const ValueKey('chat-text-field')), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.textContaining('could not'), findsNothing);
+    expect(transport.started.single.voice, isFalse);
+
+    await t.enterText(
+      find.byKey(const ValueKey('chat-text-field')),
+      'Buongiorno!',
+    );
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pump();
+    expect(transport.sent, ['Buongiorno!']);
+  });
+
+  testWidgets('voice session starts with the server-issued session', (t) async {
+    await pump(t);
+    expect(api.created.single.mode, 'daily');
+    expect(api.created.single.dayId, 'rome-1');
+    final info = transport.started.single;
+    expect(info.voice, isTrue);
+    expect(info.conversationToken, 'tok1');
+    expect(info.dynamicVariables['session_id'], 's1');
+    expect(find.byKey(const ValueKey('chat-text-field')), findsNothing);
+  });
+
+  testWidgets('Failed shows a "Continue by typing" option', (t) async {
+    await pump(t);
+    transport.emit(const Failed('network'));
+    await t.pump();
+    expect(find.text('Continue by typing'), findsOneWidget);
+
+    await t.tap(find.text('Continue by typing'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-text-field')), findsOneWidget);
+    expect(transport.started.last.voice, isFalse);
+  });
+
+  testWidgets('daily chat marks the step done when the conversation ends', (
+    t,
+  ) async {
+    await pump(t);
+    transport.emit(const GiuliaSpeaking('Buongiorno!', null));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('chat-end')));
+    await t.pumpAndSettle();
+
+    final days = await repo.watchDays().first;
+    expect(days['rome-1']!.doneSteps, contains(FlowStep.chat));
+    expect(find.text('summary s1'), findsOneWidget);
+  });
+
+  testWidgets('free chat does not mark any step done', (t) async {
+    await pump(t, location: '/chat?focusWordId=w_grazie', storyDone: false);
+    expect(api.created.single.mode, 'free');
+    expect(api.created.single.focusWordId, 'w_grazie');
+    transport.emit(const Ended('s1'));
+    await t.pumpAndSettle();
+    expect(await repo.watchDays().first, isEmpty);
+    expect(find.text('summary s1'), findsOneWidget);
+  });
+
+  testWidgets('daily chat is locked until the story is done', (t) async {
+    await pump(t, storyDone: false);
+    expect(find.byKey(const ValueKey('chat-locked')), findsOneWidget);
+    expect(api.created, isEmpty);
+    expect(transport.started, isEmpty);
+  });
+
+  testWidgets('free chat limit shows a friendly message', (t) async {
+    api.limitReached = true;
+    await pump(t, location: '/chat');
+    expect(find.byKey(const ValueKey('chat-limit')), findsOneWidget);
+    expect(transport.started, isEmpty);
+  });
+
+  testWidgets('bubbles: transcript, translate toggle, mood follows events', (
+    t,
+  ) async {
+    await pump(t);
+    transport.emit(const GiuliaSpeaking('Ciao! Come ti chiami?', 'Hi!'));
+    await t.pump();
+    expect(find.text('Ciao! Come ti chiami?'), findsOneWidget);
+    expect(mood(t), GiuliaMood.talking);
+    expect(find.text('Hi!'), findsNothing);
+    await t.tap(find.text('Translate'));
+    await t.pump();
+    expect(find.text('Hi!'), findsOneWidget);
+
+    transport.emit(const UserTranscript('Mi chiamo Emre'));
+    await t.pump();
+    expect(find.text('Mi chiamo Emre'), findsOneWidget);
+    expect(mood(t), GiuliaMood.thinking);
+
+    transport.emit(const GiuliaSpeaking('Piacere!', null));
+    await t.pump();
+    // No translation available: no Translate button on that bubble.
+    expect(find.text('Hide translation'), findsOneWidget);
+    expect(find.text('Translate'), findsNothing);
+    await t.pump(const Duration(seconds: 10));
+    expect(mood(t), GiuliaMood.listening);
+  });
+
+  testWidgets('hint shows the next target phrase not yet used', (t) async {
+    await pump(t);
+    transport.emit(const UserTranscript('Buongiorno!'));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('chat-hint')));
+    await t.pump();
+    expect(find.textContaining('Mi chiamo ...'), findsOneWidget);
+  });
+
+  testWidgets('long-press a Giulia reply to report it', (t) async {
+    await pump(t);
+    transport.emit(const GiuliaSpeaking('Ciao!', null));
+    transport.emit(const UserTranscript('Ciao'));
+    transport.emit(const GiuliaSpeaking('Il Colosseo è a Milano.', null));
+    await t.pump();
+    await t.longPress(find.text('Il Colosseo è a Milano.'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Report this reply'));
+    await t.pumpAndSettle();
+    expect(api.flags.single.sessionId, 's1');
+    expect(api.flags.single.messageIndex, 2);
+    expect(api.flags.single.text, 'Il Colosseo è a Milano.');
+    expect(find.text('Thanks, an editor will review it.'), findsOneWidget);
+  });
+}

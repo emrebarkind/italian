@@ -6,6 +6,9 @@ import '../data/content_repository.dart';
 import '../data/user_repository.dart';
 import '../domain/content/models.dart';
 import '../domain/user/user_profile.dart';
+import '../features/chat/chat_api.dart';
+import '../features/chat/chat_transport.dart';
+import '../features/chat/elevenlabs_transport.dart';
 import '../features/story/narration_controller.dart';
 
 /// The signed-in user's repository. Overridden once Firebase is configured
@@ -30,6 +33,21 @@ final audioPlayerFactoryProvider = Provider<NarrationPlayer Function()>(
 
 /// Source of randomness for shuffling game options; tests pin a seed.
 final gameRandomProvider = Provider<Random>((ref) => Random());
+
+/// Chat callables and session documents. Overridden once Firebase is
+/// configured (with [FirebaseChatApi]) and in tests with a fake.
+final chatApiProvider = Provider<ChatApi>(
+  (ref) => throw UnimplementedError('Firebase not configured'),
+);
+
+/// Creates one transport per conversation; tests return a fake.
+final chatTransportFactoryProvider = Provider<ChatTransport Function()>(
+  (ref) => ElevenLabsTransport.new,
+);
+
+final micPermissionProvider = Provider<MicPermission>(
+  (ref) => const PermissionHandlerMic(),
+);
 
 /// Whether a profile has been saved. Loading/error means "unknown": the
 /// router does not redirect until it is known.

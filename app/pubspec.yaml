@@ -18,6 +18,9 @@ dependencies:
   flutter_riverpod: ^3.5.0
   just_audio: ^0.10.6
   rive: ^0.14.11
+  elevenlabs_agents: ^0.6.1
+  permission_handler: ^13.1.1
+  cloud_functions: ^7.2.0
 
 dev_dependencies:
   flutter_test:
