@@ -134,20 +134,28 @@ function toSse(m: Scripted): string {
   ])
 }
 
-/**
- * The real Anthropic SDK client over a fake fetch that streams the queued
- * turns as SSE, so the SDK's own streaming and parsing paths run.
- */
-export function fakeAnthropic(queue: Scripted[]) {
+/** A fake fetch that streams the queued turns as SSE and records each request. */
+export function fakeFetch(queue: Scripted[]) {
   const calls: any[] = []
   const headers: Record<string, string>[] = []
-  const fetchImpl = async (_url: any, init: any) => {
+  const urls: string[] = []
+  const fetchImpl = async (url: any, init: any) => {
+    urls.push(String(url))
     calls.push(JSON.parse(init.body))
     headers.push(Object.fromEntries(new Headers(init.headers).entries()))
     const next = queue.shift()
     if (!next) throw new Error('fake anthropic: no more responses')
     return new Response(toSse(next), { status: 200, headers: { 'content-type': 'text/event-stream' } })
   }
+  return { fetchImpl, calls, headers, urls }
+}
+
+/**
+ * The real Anthropic SDK client over a fake fetch that streams the queued
+ * turns as SSE, so the SDK's own streaming and parsing paths run.
+ */
+export function fakeAnthropic(queue: Scripted[]) {
+  const { fetchImpl, calls, headers } = fakeFetch(queue)
   const client = new Anthropic({ apiKey: 'test-key', fetch: fetchImpl as any, maxRetries: 0 })
   return { client, calls, headers }
 }

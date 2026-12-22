@@ -1,5 +1,4 @@
 // Cloud Functions entry point: thin wiring of the chat modules to Firebase.
-import Anthropic from '@anthropic-ai/sdk'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { defineInt, defineSecret, defineString } from 'firebase-functions/params'
@@ -13,10 +12,26 @@ import { DEFAULT_MAX_CALL_SECONDS } from './chat/agentConfig.js'
 import { handlePostCall } from './chat/postCallWebhook.js'
 import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
+import { createLlmClient, DEFAULT_AWS_REGION, llmProvider, llmSecretNames } from './llm/client.js'
 
 initializeApp()
 
-const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY')
+/**
+ * Which provider serves Claude: `bedrock` (default, billed to AWS credits) or
+ * `anthropic` (direct API, fallback). Set it in functions/.env and redeploy.
+ * Read at load (deploy) time as well, so only that provider's secrets are
+ * declared and bound: AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY, or ANTHROPIC_API_KEY.
+ */
+const LLM_PROVIDER = defineString('LLM_PROVIDER', { default: 'bedrock' })
+const AWS_REGION = defineString('AWS_REGION', { default: DEFAULT_AWS_REGION })
+const LLM_SECRETS = new Map(llmSecretNames(llmProvider(process.env.LLM_PROVIDER)).map((n) => [n, defineSecret(n)]))
+const llmSecrets = [...LLM_SECRETS.values()]
+const llmClient = () =>
+  createLlmClient({
+    provider: llmProvider(LLM_PROVIDER.value()),
+    awsRegion: AWS_REGION.value(),
+    secret: (name) => LLM_SECRETS.get(name)?.value() ?? '',
+  })
 const ELEVENLABS_API_KEY = defineSecret('ELEVENLABS_API_KEY')
 const ELEVENLABS_WEBHOOK_SECRET = defineSecret('ELEVENLABS_WEBHOOK_SECRET')
 const ELEVENLABS_AGENT_ID = defineString('ELEVENLABS_AGENT_ID')
@@ -49,23 +64,23 @@ export const flagMessage = onCall((request) =>
   flagMessageCore({ db: getFirestore(), now: () => new Date() }, request.auth?.uid, request.data),
 )
 
-export const translateLine = onCall({ secrets: [ANTHROPIC_API_KEY] }, (request) =>
+export const translateLine = onCall({ secrets: llmSecrets }, (request) =>
   translateLineCore(
-    { db: getFirestore(), anthropic: new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }), now: () => new Date() },
+    { db: getFirestore(), anthropic: llmClient(), now: () => new Date() },
     request.auth?.uid,
     request.data,
   ),
 )
 
 export const postCallWebhook = onRequest(
-  { secrets: [ANTHROPIC_API_KEY, ELEVENLABS_WEBHOOK_SECRET], timeoutSeconds: 120 },
+  { secrets: [...llmSecrets, ELEVENLABS_WEBHOOK_SECRET], timeoutSeconds: 120 },
   async (req, res) => {
     const voiceRate = Number.parseFloat(VOICE_USD_PER_MIN.value())
     const result = await handlePostCall(
       {
         db: getFirestore(),
         webhookSecret: ELEVENLABS_WEBHOOK_SECRET.value(),
-        anthropic: new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }),
+        anthropic: llmClient(),
         voiceUsdPerMin: Number.isFinite(voiceRate) ? voiceRate : DEFAULT_VOICE_USD_PER_MIN,
         now: () => new Date(),
       },

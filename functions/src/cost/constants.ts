@@ -1,4 +1,7 @@
 // Cost rates and pure cost math. Anthropic rates: Claude Opus 5.5 list price.
+// With LLM_PROVIDER=bedrock (the default) the calls are billed by AWS (to the
+// AWS credits first) at Bedrock's own Claude price, which may differ from the
+// Anthropic list price; the ledger stays an estimate at these rates.
 
 export const OPUS_INPUT_USD_PER_MTOK = 4
 export const OPUS_OUTPUT_USD_PER_MTOK = 20

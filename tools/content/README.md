@@ -13,6 +13,8 @@ cp tools/content/.env.example tools/content/.env   # fill in the keys; .env is g
 
 The region document (e.g. slug `rome`) must already exist in Sanity.
 
+Claude runs on Amazon Bedrock by default (`LLM_PROVIDER=bedrock`, paid from AWS credits; setup in `docs/aws-bedrock-setup.md`). Set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` to use the Anthropic API instead. On Bedrock a declined request is retried once on Claude Opus 4.8 / Claude Sonnet 5 by the SDK's client-side fallback; on the Anthropic API the server-side fallback does the same. Logged costs use Anthropic list prices; the AWS bill is the real cost.
+
 ## Commands
 
 ```sh

@@ -1,8 +1,14 @@
 // Token / character cost of a content run and the runs/<date>.json log.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { logicalModel } from './llmClient'
 
-/** USD per million tokens (input, output). Anthropic list prices. */
+/**
+ * USD per million tokens (input, output). Anthropic list prices, keyed by
+ * logical model id. With LLM_PROVIDER=bedrock (the default) AWS bills the
+ * calls (to the AWS credits first) at Bedrock's own Claude price, which may
+ * differ; the run log stays an estimate at these rates.
+ */
 export const TOKEN_RATES: Record<string, { input: number; output: number }> = {
   'claude-opus-5-5': { input: 4, output: 20 },
   'claude-sonnet-5-5': { input: 2, output: 10 },
@@ -22,7 +28,7 @@ export interface Usage {
 }
 
 function rate(model: string) {
-  const r = TOKEN_RATES[model]
+  const r = TOKEN_RATES[logicalModel(model)]
   if (!r) throw new Error(`No token price for model ${model}; add it to TOKEN_RATES in cost.ts.`)
   return r
 }
@@ -39,7 +45,7 @@ const usd = (model: string, input: number, output: number) => {
 export function tokensUsd(model: string, u: Usage): number {
   if (u.iterations && u.iterations.length) {
     // An unpriced fallback model is estimated at the requested model's rate.
-    const priced = (m: string | null | undefined) => (m && TOKEN_RATES[m] ? m : model)
+    const priced = (m: string | null | undefined) => (m && TOKEN_RATES[logicalModel(m)] ? m : model)
     return u.iterations.reduce((s, it) => s + usd(priced(it.model), it.input_tokens, it.output_tokens), 0)
   }
   return usd(model, u.input_tokens, u.output_tokens)

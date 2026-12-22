@@ -1,26 +1,40 @@
 // One structured-output Claude call: streaming, stop_reason handling,
-// server-side refusal fallback, and one retry on invalid output.
+// refusal fallback, and one retry on invalid output. The provider (Bedrock or
+// the Claude API) is chosen in llmClient.ts; this file does not branch on it.
 import type Anthropic from '@anthropic-ai/sdk'
+import { BetaFallbackState } from '@anthropic-ai/sdk'
+import type { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk'
 import type { BetaMessage, MessageCreateParamsStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import type { CostMeter } from './cost'
 import type { Parsed } from './schema'
 
-/** Server-side refusal fallback: the API re-runs a declined request on the model Anthropic recommends. */
+/**
+ * Server-side refusal fallback (Claude API): the API re-runs a declined
+ * request on the model Anthropic recommends. On Bedrock, llmClient.ts swaps
+ * this for the SDK's client-side fallback middleware.
+ */
 export const FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 
-type StreamParams = Omit<MessageCreateParamsStreaming, 'stream'>
+export type StreamParams = Omit<MessageCreateParamsStreaming, 'stream'>
+
+/** Request options we pass: the refusal-fallback pin (and, on Bedrock, the fallback middleware). */
+export type StreamOptions = Parameters<Anthropic['beta']['messages']['stream']>[1]
 
 /** The slice of the Anthropic client we use; tests pass the real SDK client with a fake fetch. */
 export interface StreamingClient {
   beta: {
     messages: {
-      stream(params: StreamParams): { finalMessage(): Promise<BetaMessage>; readonly currentMessage?: BetaMessage | undefined }
+      stream(
+        params: StreamParams,
+        options?: StreamOptions,
+      ): { finalMessage(): Promise<BetaMessage>; readonly currentMessage?: BetaMessage | undefined }
     }
   }
 }
 
-// Compile-time check that the real SDK client satisfies the slice.
+// Compile-time check that both real SDK clients satisfy the slice.
 export const _clientFits = (c: Anthropic): StreamingClient => c
+export const _bedrockClientFits = (c: AnthropicBedrockMantle): StreamingClient => c
 
 export class RefusalError extends Error {
   constructor(label: string, category: string | null | undefined, fallbackRan: boolean) {
@@ -86,19 +100,24 @@ function fallbackRan(res: BetaMessage): boolean {
 /** Runs the call; on invalid output retries once with the errors appended, then throws. */
 export async function callStructured<T>(client: StreamingClient, meter: CostMeter, call: StructuredCall<T>): Promise<T> {
   let user = call.user
+  // Client-side fallback (Bedrock) pins the retry to the model that accepted.
+  const fallbackState = new BetaFallbackState()
   for (let attempt = 1; attempt <= 2; attempt++) {
     const label = attempt === 1 ? call.label : `${call.label} (retry)`
     // Only `{type, schema}` is sent: a format object carrying `parse` would make
     // the SDK parse (and throw) inside finalMessage(), before our checks.
-    const stream = client.beta.messages.stream({
-      model: call.model,
-      max_tokens: call.maxTokens,
-      system: call.system,
-      messages: [{ role: 'user', content: user }],
-      output_config: { effort: call.effort, format: { type: 'json_schema', schema: call.schema } },
-      betas: [FALLBACK_BETA],
-      fallbacks: 'default',
-    })
+    const stream = client.beta.messages.stream(
+      {
+        model: call.model,
+        max_tokens: call.maxTokens,
+        system: call.system,
+        messages: [{ role: 'user', content: user }],
+        output_config: { effort: call.effort, format: { type: 'json_schema', schema: call.schema } },
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+      },
+      { fallbackState },
+    )
     let res: BetaMessage
     try {
       res = await stream.finalMessage()

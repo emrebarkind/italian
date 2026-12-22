@@ -2,8 +2,9 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@sanity/client'
+import type { StreamingClient } from './llm'
+import { createLlmClient } from './llmClient'
 import { SANITY_API_VERSION, SanitySdkStore } from './sanity'
 
 export interface Out {
@@ -44,8 +45,9 @@ export function intArg(name: string, argv = process.argv.slice(2)): number {
   return n
 }
 
-export function createAnthropic(): Anthropic {
-  return new Anthropic({ apiKey: env('ANTHROPIC_API_KEY') })
+/** Claude client for LLM_PROVIDER (bedrock by default; see llmClient.ts). */
+export function createAnthropic(): StreamingClient {
+  return createLlmClient((name) => process.env[name])
 }
 
 export function createStore(): SanitySdkStore {

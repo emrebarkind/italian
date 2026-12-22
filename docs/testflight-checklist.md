@@ -12,10 +12,27 @@ Tick each item; none of it is automated.
 - [ ] Authentication > Sign-in method: enable **Anonymous**.
 - [ ] Deploy rules and functions:
       `firebase deploy --only firestore:rules,firestore:indexes,functions`.
-- [ ] Set function params and secrets: `ANTHROPIC_API_KEY`,
-      `ELEVENLABS_API_KEY`, `ELEVENLABS_WEBHOOK_SECRET` (secrets);
-      `ELEVENLABS_AGENT_ID`, `SANITY_PROJECT_ID`, `SANITY_DATASET`,
-      `VOICE_USD_PER_MIN`, `MAX_CALL_SECONDS` (params).
+- [ ] Set function params and secrets: `AWS_ACCESS_KEY_ID`,
+      `AWS_SECRET_ACCESS_KEY` (Bedrock, the default; or `ANTHROPIC_API_KEY`
+      with `LLM_PROVIDER=anthropic`), `ELEVENLABS_API_KEY`,
+      `ELEVENLABS_WEBHOOK_SECRET` (secrets); `ELEVENLABS_AGENT_ID`,
+      `SANITY_PROJECT_ID`, `SANITY_DATASET`, `VOICE_USD_PER_MIN`,
+      `MAX_CALL_SECONDS`, optional `LLM_PROVIDER` / `AWS_REGION` (params).
+
+## Amazon Bedrock (Claude on AWS credits)
+
+Steps in `docs/aws-bedrock-setup.md`.
+
+- [ ] Bedrock model access granted in us-east-1 for Claude Opus 5.5 and
+      Claude Sonnet 5.5 (optional: Claude Opus 4.8 and Claude Sonnet 5 as
+      refusal backups for the content generator).
+- [ ] IAM user `viaggio-claude` with the `viaggio-claude` policy and an access
+      key; key stored with `firebase functions:secrets:set` and in
+      `tools/content/.env`, nowhere else.
+- [ ] After deploy, one translate tap and one finished chat succeed (Bedrock
+      calls from functions), and one `generate` run succeeds (ask the owner
+      first: it spends credits).
+- [ ] Billing → Credits shows the Bedrock usage drawn from the AWS credits.
 
 ## Sanity
 
@@ -72,7 +89,7 @@ Tick each item; none of it is automated.
 ## Before external testers (security)
 
 - [ ] Per-user daily cap on `translateLine` (today it is only cached per
-      line, so a client can spend Anthropic tokens freely).
+      line, so a client can spend Claude tokens freely).
 - [ ] Firebase App Check on every callable and on Firestore.
 - [ ] Conversation-initiation webhook: resolve Giulia's dynamic variables
       server-side by conversation id, so a modified client cannot alter what
