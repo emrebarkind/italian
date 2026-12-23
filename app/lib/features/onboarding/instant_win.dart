@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../gatto/gatto_avatar.dart';
 import 'onboarding_kit.dart';
 import 'onboarding_script.dart';
 
@@ -45,21 +44,24 @@ class InstantWin extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(
               OnboardingSpace.md,
-              OnboardingSpace.xl,
+              OnboardingSpace.md,
               OnboardingSpace.md,
               OnboardingSpace.md,
             ),
             children: [
-              const Center(
-                child: GattoAvatar(mood: GattoMood.happy, size: 128),
-              ),
+              const Center(child: GattoOnStage()),
               const SizedBox(height: OnboardingSpace.md),
               Center(child: StepBadge(phrases.isEmpty ? 'Nice try' : 'Bravo')),
               const SizedBox(height: OnboardingSpace.sm),
               Text(
                 _headline,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.h2.copyWith(fontSize: 28, height: 1.2),
+                style: const TextStyle(
+                  fontSize: 30,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
               ),
               if (phrases.isNotEmpty) ...[
                 const SizedBox(height: OnboardingSpace.lg),
@@ -93,6 +95,7 @@ class InstantWin extends StatelessWidget {
             OnboardingButton(
               key: const ValueKey('win-continue'),
               label: 'Continue',
+              kind: OnboardingButtonKind.dark,
               onPressed: busy ? null : onContinue,
             ),
           ],

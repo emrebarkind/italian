@@ -5,11 +5,23 @@ abstract final class AppColors {
   static const paper = Color(0xFFF6EFE3);
   static const ink = Color(0xFF3B2A20);
 
-  /// Gatto's fur: the brand yellow.
-  static const gattoYellow = Color(0xFFF5C518);
+  /// Gatto's fur: the brand yellow, taken from the logo.
+  static const gattoYellow = Color(0xFFFBD341);
+
+  /// The shaded side of Gatto and the bottom edge of yellow buttons.
+  static const gattoYellowDeep = Color(0xFFE0A92B);
+
+  /// A soft wash of [gattoYellow]: speech bubbles and selected rows.
+  static const gattoYellowSoft = Color(0xFFFFF3BF);
+
+  /// The near-black of the wordmark and of Gatto's eyes.
+  static const gattoInk = Color(0xFF1E1A16);
+
+  /// Gatto's nose; also the "wrong" and error colour.
+  static const gattoNose = Color(0xFFDE6B4A);
 
   /// Text and line art drawn on [gattoYellow].
-  static const onGattoYellow = ink;
+  static const onGattoYellow = gattoInk;
 }
 
 /// Accent colors for one region of Italy.

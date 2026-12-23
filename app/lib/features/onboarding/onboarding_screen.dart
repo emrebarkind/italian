@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/region_palette.dart';
 import '../../data/analytics.dart';
 import '../../data/purchases.dart';
 import '../../data/review_prompt.dart';
@@ -17,6 +17,7 @@ import '../../domain/time/local_date.dart';
 import '../../domain/user/readiness_plan.dart';
 import '../../domain/user/trip_countdown.dart';
 import '../../domain/user/user_profile.dart';
+import '../gatto/gatto_avatar.dart';
 import '../reminders/reminder_scheduler.dart';
 import 'cafe_roleplay.dart';
 import 'instant_win.dart';
@@ -471,16 +472,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         child: Builder(
           builder: (context) => Scaffold(
             key: const ValueKey('screen-onboarding'),
-            body: SafeArea(
-              child: AnimatedSwitcher(
-                duration: onboardingTransitionDuration,
-                transitionBuilder: onboardingTransition,
-                layoutBuilder: onboardingLayout,
-                child: KeyedSubtree(
-                  key: ValueKey(fullScreen ? _step.name : 'questions'),
-                  child: fullScreen
-                      ? _buildFullScreen(context)
-                      : _buildQuestions(context),
+            body: AnimatedContainer(
+              duration: onboardingTransitionDuration,
+              color: _stageSteps.contains(_step)
+                  ? AppColors.gattoYellow
+                  : Colors.white,
+              child: SafeArea(
+                child: AnimatedSwitcher(
+                  duration: onboardingTransitionDuration,
+                  transitionBuilder: onboardingTransition,
+                  layoutBuilder: onboardingLayout,
+                  child: KeyedSubtree(
+                    key: ValueKey(fullScreen ? _step.name : 'questions'),
+                    child: fullScreen
+                        ? _buildFullScreen(context)
+                        : _buildQuestions(context),
+                  ),
                 ),
               ),
             ),
@@ -489,6 +496,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
     );
   }
+
+  /// Gatto's big moments, on full yellow.
+  static const _stageSteps = {_Step.win, _Step.reviewAsk};
 
   static const _fullScreenSteps = {
     _Step.cafe,
@@ -849,7 +859,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: OnboardingSpace.xs),
             OnboardingButton(
               label: "Can't talk right now",
-              primary: false,
+              kind: OnboardingButtonKind.ghost,
               onPressed: _askingMic ? null : () => _startCafe(voice: false),
             ),
           ],
@@ -901,11 +911,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _buildLevelWord(BuildContext context) {
     final theme = ShadTheme.of(context);
     final w = levelTestWords[_answers.length];
-    void answer(bool known) {
-      HapticFeedback.selectionClick();
-      _answerWord(known);
-    }
-
     return _question(
       showGatto: _answers.isEmpty,
       body: [
@@ -917,12 +922,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const SizedBox(height: OnboardingSpace.sm),
         ShadCard(
           padding: const EdgeInsets.symmetric(
-            vertical: OnboardingSpace.xl,
+            vertical: OnboardingSpace.lg,
             horizontal: OnboardingSpace.md,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Gatto asks every word, not only the first.
+              const Center(
+                child: GattoAvatar(
+                  mood: GattoMood.thinking,
+                  size: 72,
+                  animate: false,
+                ),
+              ),
+              const SizedBox(height: OnboardingSpace.sm),
               Text(
                 w.word,
                 key: const ValueKey('level-word'),
@@ -945,34 +959,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         Row(
           children: [
             Expanded(
-              child: ShadButton.outline(
-                height: 52,
-                size: ShadButtonSize.lg,
-                onPressed: () => answer(false),
-                leading: const Icon(LucideIcons.x, size: 18),
-                textStyle: const TextStyle(
-                  fontFamily: onboardingBodyFont,
-                  fontSize: 16,
-                ),
-                child: const Flexible(
-                  child: Text('Not sure', overflow: TextOverflow.ellipsis),
-                ),
+              child: OnboardingButton(
+                label: 'Not sure',
+                icon: LucideIcons.x,
+                kind: OnboardingButtonKind.secondary,
+                onPressed: () => _answerWord(false),
               ),
             ),
             const SizedBox(width: OnboardingSpace.sm - 4),
             Expanded(
-              child: ShadButton(
-                height: 52,
-                size: ShadButtonSize.lg,
-                onPressed: () => answer(true),
-                leading: const Icon(LucideIcons.check, size: 18),
-                textStyle: const TextStyle(
-                  fontFamily: onboardingBodyFont,
-                  fontSize: 16,
-                ),
-                child: const Flexible(
-                  child: Text('I know it', overflow: TextOverflow.ellipsis),
-                ),
+              child: OnboardingButton(
+                label: 'I know it',
+                icon: LucideIcons.check,
+                onPressed: () => _answerWord(true),
               ),
             ),
           ],
@@ -1044,11 +1043,7 @@ class _MicBadge extends StatelessWidget {
     return Container(
       width: 104,
       height: 104,
-      decoration: BoxDecoration(
-        color: cs.muted,
-        shape: BoxShape.circle,
-        border: Border.all(color: cs.border),
-      ),
+      decoration: BoxDecoration(color: cs.accent, shape: BoxShape.circle),
       child: Icon(LucideIcons.mic, size: 40, color: cs.foreground),
     );
   }

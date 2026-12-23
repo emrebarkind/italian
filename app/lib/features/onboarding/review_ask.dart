@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../gatto/gatto_avatar.dart';
 import 'onboarding_kit.dart';
 
 /// A warm question before the native App Store review prompt. Answers with
@@ -24,20 +23,27 @@ class ReviewAsk extends StatelessWidget {
               padding: const EdgeInsets.all(OnboardingSpace.md),
               child: Column(
                 children: [
-                  const GattoAvatar(mood: GattoMood.happy, size: 112),
+                  const GattoOnStage(),
                   const SizedBox(height: OnboardingSpace.lg),
                   Text(
                     'Enjoying Gatto so far?',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.h2.copyWith(fontSize: 28),
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
                   ),
                   const SizedBox(height: OnboardingSpace.xs),
                   Text(
                     'A quick rating helps other travellers find us.',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.muted.copyWith(
+                    style: TextStyle(
                       fontSize: 16,
-                      color: theme.colorScheme.mutedForeground,
+                      fontWeight: FontWeight.w500,
+                      color: theme.colorScheme.foreground.withValues(
+                        alpha: 0.75,
+                      ),
                     ),
                   ),
                 ],
@@ -49,12 +55,13 @@ class ReviewAsk extends StatelessWidget {
           children: [
             OnboardingButton(
               label: 'Yes, love it',
+              kind: OnboardingButtonKind.dark,
               onPressed: busy ? null : () => onAnswer('yes'),
             ),
             const SizedBox(height: OnboardingSpace.xs),
             OnboardingButton(
               label: 'Not yet',
-              primary: false,
+              kind: OnboardingButtonKind.ghost,
               onPressed: busy ? null : () => onAnswer('not_yet'),
             ),
           ],

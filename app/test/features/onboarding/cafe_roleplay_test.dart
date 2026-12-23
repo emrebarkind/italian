@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/features/onboarding/cafe_roleplay.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:viaggio/features/onboarding/onboarding_kit.dart';
 
 void main() {
@@ -37,7 +36,7 @@ void main() {
     expect(find.text(cafeTurns.first.barista), findsOneWidget);
     expect(find.text('1 / 3'), findsOneWidget);
     for (final turn in cafeTurns) {
-      await t.tap(find.widgetWithText(ShadButton, turn.phrase));
+      await t.tap(find.widgetWithText(OnboardingButton, turn.phrase));
       await t.pump();
     }
     expect(results, hasLength(1));
@@ -50,7 +49,7 @@ void main() {
     final wrong = cafeTurns.first.options.firstWhere(
       (o) => o != cafeTurns.first.phrase,
     );
-    await t.tap(find.widgetWithText(ShadButton, wrong));
+    await t.tap(find.widgetWithText(OnboardingButton, wrong));
     await t.pump();
     expect(find.byKey(const ValueKey('cafe-wrong')), findsOneWidget);
     expect(find.text('1 / 3'), findsOneWidget);
@@ -96,7 +95,7 @@ void main() {
     expect(find.text('1:00'), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
     expect(find.text('0:59'), findsOneWidget);
-    await t.tap(find.widgetWithText(ShadButton, cafeTurns.first.phrase));
+    await t.tap(find.widgetWithText(OnboardingButton, cafeTurns.first.phrase));
     await t.pump(const Duration(seconds: 59));
     expect(results, hasLength(1));
     expect(results.single.timedOut, isTrue);

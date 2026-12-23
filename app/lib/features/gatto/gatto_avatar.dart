@@ -110,5 +110,7 @@ class _GattoAvatarState extends State<GattoAvatar> {
     );
   }
 
-  Widget _placeholder() => Center(child: GattoPlaceholder(size: widget.size));
+  Widget _placeholder() => Center(
+    child: GattoPlaceholder(size: widget.size, mood: widget.mood),
+  );
 }

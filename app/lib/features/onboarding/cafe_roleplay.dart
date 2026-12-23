@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../app/region_palette.dart';
+import '../gatto/gatto_avatar.dart';
+
 import 'onboarding_kit.dart';
 
 /// One exchange at the bar: the barista speaks, the learner answers with
@@ -192,9 +195,8 @@ class _CafeRoleplayState extends State<CafeRoleplay>
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: cs.muted,
-                  borderRadius: theme.radius,
-                  border: Border.all(color: cs.border),
+                  color: cs.primary,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(LucideIcons.coffee, size: 20, color: cs.foreground),
               ),
@@ -271,15 +273,29 @@ class _CafeRoleplayState extends State<CafeRoleplay>
   List<Widget> _controls(BuildContext context) {
     final theme = ShadTheme.of(context);
     final cs = theme.colorScheme;
-    final hint = ShadAlert(
+    // Gatto is the coach: the hint is Gatto whispering the line.
+    final hint = Container(
       key: const ValueKey('cafe-hint'),
-      icon: const Icon(LucideIcons.lightbulb),
-      description: Text(
-        widget.voice ? _turn.phrase : _turn.phraseEn,
-        style: theme.textTheme.p.copyWith(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+      decoration: BoxDecoration(
+        color: cs.accent,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          GattoAvatar(
+            mood: _holding ? GattoMood.listening : GattoMood.talking,
+            size: 52,
+            animate: false,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              widget.voice ? _turn.phrase : _turn.phraseEn,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
     );
     if (widget.voice) {
@@ -298,13 +314,13 @@ class _CafeRoleplayState extends State<CafeRoleplay>
             ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              height: 64,
+              height: 68,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: _holding ? cs.secondary : cs.primary,
+                color: _holding ? cs.foreground : cs.primary,
                 borderRadius: theme.radius,
                 border: Border.all(
-                  color: _holding ? cs.ring : cs.primary,
+                  color: _holding ? cs.foreground : AppColors.gattoYellowDeep,
                   width: 2,
                 ),
               ),
@@ -314,9 +330,7 @@ class _CafeRoleplayState extends State<CafeRoleplay>
                   Icon(
                     _holding ? LucideIcons.audioLines : LucideIcons.mic,
                     size: 20,
-                    color: _holding
-                        ? cs.secondaryForeground
-                        : cs.primaryForeground,
+                    color: _holding ? cs.primary : cs.primaryForeground,
                   ),
                   const SizedBox(width: 10),
                   Flexible(
@@ -327,11 +341,9 @@ class _CafeRoleplayState extends State<CafeRoleplay>
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: onboardingBodyFont,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: _holding
-                            ? cs.secondaryForeground
-                            : cs.primaryForeground,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: _holding ? cs.primary : cs.primaryForeground,
                       ),
                     ),
                   ),
@@ -366,18 +378,12 @@ class _CafeRoleplayState extends State<CafeRoleplay>
       for (final o in _turn.options)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: ShadButton.outline(
-            width: double.infinity,
-            // Height 0 lets a long phrase wrap onto a second line.
-            height: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            mainAxisAlignment: MainAxisAlignment.start,
+          child: OnboardingButton(
+            label: o,
+            kind: OnboardingButtonKind.secondary,
+            maxLines: 2,
+            alignStart: true,
             onPressed: () => _pick(o),
-            textStyle: const TextStyle(
-              fontFamily: onboardingBodyFont,
-              fontSize: 16,
-            ),
-            child: Flexible(child: Text(o, maxLines: 2)),
           ),
         ),
     ];
@@ -395,7 +401,7 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final cs = theme.colorScheme;
-    final fg = fromLearner ? cs.primaryForeground : cs.foreground;
+    final fg = fromLearner ? cs.background : cs.foreground;
     return Align(
       alignment: fromLearner ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -403,7 +409,7 @@ class _Line extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         constraints: const BoxConstraints(maxWidth: 320),
         decoration: BoxDecoration(
-          color: fromLearner ? cs.primary : cs.muted,
+          color: fromLearner ? cs.foreground : cs.muted,
           borderRadius: theme.radius,
         ),
         child: Column(

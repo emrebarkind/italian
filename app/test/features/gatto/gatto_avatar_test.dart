@@ -211,4 +211,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(_imageName(tester), png(GattoMood.idle));
   });
+
+  testWidgets('the code-drawn Gatto changes face with the mood', (
+    tester,
+  ) async {
+    GattoFacePainter painter() =>
+        tester
+                .widget<CustomPaint>(
+                  find.descendant(
+                    of: find.byType(GattoPlaceholder),
+                    matching: find.byType(CustomPaint),
+                  ),
+                )
+                .painter!
+            as GattoFacePainter;
+    await tester.pumpWidget(
+      const MaterialApp(home: GattoPlaceholder(mood: GattoMood.happy)),
+    );
+    final happy = painter();
+    expect(happy.mood, GattoMood.happy);
+    await tester.pumpWidget(
+      const MaterialApp(home: GattoPlaceholder(mood: GattoMood.talking)),
+    );
+    expect(painter().shouldRepaint(happy), isTrue);
+  });
 }

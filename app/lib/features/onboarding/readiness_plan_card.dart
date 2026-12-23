@@ -63,7 +63,12 @@ class _ReadinessPlanCardState extends State<ReadinessPlanCard> {
               const SizedBox(height: OnboardingSpace.sm),
               Text(
                 widget.plan.headline,
-                style: theme.textTheme.h2.copyWith(fontSize: 28, height: 1.2),
+                style: const TextStyle(
+                  fontSize: 28,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
               ),
               const SizedBox(height: OnboardingSpace.lg),
               ShadAlert(

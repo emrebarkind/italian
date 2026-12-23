@@ -27,8 +27,8 @@ void main() {
   });
 
   test('gatto yellow is the brand accent with ink on top', () {
-    expect(AppColors.gattoYellow, const Color(0xFFF5C518));
-    expect(AppColors.onGattoYellow, AppColors.ink);
+    expect(AppColors.gattoYellow, const Color(0xFFFBD341));
+    expect(AppColors.onGattoYellow, AppColors.gattoInk);
     expect(RegionPalette.brand.accent, AppColors.gattoYellow);
     expect(RegionPalette.brand.onAccent, AppColors.onGattoYellow);
   });

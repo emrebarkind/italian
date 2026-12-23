@@ -8,10 +8,11 @@ iPhone app that gets English speakers speaking real Italian, starting with their
 - `cms/`: Sanity Studio schemas. `cms/schemaTypes/storyBody.ts` owns the story-marker regex (shared fixture `storyMarkers.fixture.json`).
 - `functions/`: Cloud Functions (chat session, post-call webhook, translate, flag, cost logging). Tests run in the Firestore emulator.
 - `tools/content/`: AI draft generator, reviewer and narration. `tools/cost-report/`: AI cost report.
-- `docs/`: design spec, plan, research, `testflight-checklist.md`.
+- `docs/`: `design.md` (design rules), design spec, plan, research, `testflight-checklist.md`.
 - Fonts Fraunces and Inter are bundled in `app/assets/fonts/` (OFL). Do not add `google_fonts`.
 
 ## Rules
+- Read `docs/design.md` before writing or changing any screen, widget or notification. It is the design source of truth (Character genre, owned yellow, Gatto as the product).
 - All UI copy is English. Code and identifiers are English too.
 - AI provider keys never ship in the app. They live only in server-side functions.
 - Claude runs on Amazon Bedrock by default (`LLM_PROVIDER=bedrock`, AWS credits); `LLM_PROVIDER=anthropic` switches to the direct API. Only `functions/src/llm/client.ts` and `tools/content/llmClient.ts` know the provider; call sites use logical model ids. Models per role live in `functions/src/llm/models.ts` and `tools/content/models.ts` (Sonnet 4.6 today via `us.anthropic.` inference profiles; switch to 5.6 with `CLAUDE_MODEL_*`). Setup: `docs/aws-bedrock-setup.md`.
