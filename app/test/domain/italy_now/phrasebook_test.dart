@@ -25,7 +25,7 @@ void main() {
       {
         'id': 'p_vaporetto',
         'category': 'transit',
-        'city': 'venice',
+        'city': 'milan',
         'italian': 'Questo vaporetto va a San Marco?',
         'english': 'Does this water bus go to San Marco?',
         'phonetic': 'KWEH-stoh vah-poh-REHT-toh vah ah sahn MAHR-koh',
@@ -43,7 +43,7 @@ void main() {
     ],
     'tips': [
       {'id': 't_112', 'city': null, 'title': '112', 'body': 'Call 112.'},
-      {'id': 't_vap', 'city': 'venice', 'title': 'Validate', 'body': 'Tap in.'},
+      {'id': 't_vap', 'city': 'milan', 'title': 'Validate', 'body': 'Tap in.'},
       {'id': 't_nas', 'city': 'rome', 'title': 'Nasoni', 'body': 'Drink.'},
     ],
   });
@@ -54,7 +54,7 @@ void main() {
     expect(book.phrases, hasLength(4));
     expect(book.phrases.first.category, PhraseCategory.cafeFood);
     expect(book.phrases.first.city, isNull);
-    expect(book.phrases[2].city, 'venice');
+    expect(book.phrases[2].city, 'milan');
     expect(book.phrases.first.tags, ['coffee', 'bar']);
     expect(book.tips.map((t) => t.id), ['t_112', 't_vap', 't_nas']);
   });
@@ -109,7 +109,7 @@ void main() {
   });
 
   test('cities: universal always, city items only for selected cities', () {
-    expect(ids(filterPhrases(phrases: book.phrases, cities: {'venice'})), [
+    expect(ids(filterPhrases(phrases: book.phrases, cities: {'milan'})), [
       'p_coffee',
       'p_why',
       'p_vaporetto',
@@ -133,7 +133,7 @@ void main() {
           phrases: book.phrases,
           query: 'acqua',
           category: PhraseCategory.cafeFood,
-          cities: {'venice'},
+          cities: {'milan'},
         ),
       ),
       isEmpty,

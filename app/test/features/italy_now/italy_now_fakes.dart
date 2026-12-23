@@ -35,7 +35,7 @@ final fakePhrasebook = Phrasebook.fromJson({
     {
       'id': 'p_vaporetto',
       'category': 'transit',
-      'city': 'venice',
+      'city': 'milan',
       'italian': 'Questo vaporetto va a San Marco?',
       'english': 'Does this water bus go to San Marco?',
       'phonetic': 'KWEH-stoh vah-poh-REHT-toh',
@@ -60,7 +60,7 @@ final fakePhrasebook = Phrasebook.fromJson({
     },
     {
       'id': 't_ven',
-      'city': 'venice',
+      'city': 'milan',
       'title': 'Validate before every vaporetto',
       'body': 'Tap in.',
     },

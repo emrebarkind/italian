@@ -43,7 +43,7 @@ void main() {
       reminderTime: '08:00',
       timezone: 'UTC',
       streak: const StreakState.initial(),
-      tripCities: const ['venice', 'rome'],
+      tripCities: const ['milan', 'rome'],
       biggestFear: 'fast_replies',
       selfLevel: 'rusty',
     );
@@ -51,7 +51,7 @@ void main() {
     expect(a['primary_fear'], 'fast_replies');
     expect(a['biggest_fear'], 'fast_replies');
     expect(a['self_level'], 'rusty');
-    expect(a['trip_city_primary'], 'venice');
+    expect(a['trip_city_primary'], 'milan');
     expect(a['highlighted_plan'], 'trip_pass');
   });
 }

@@ -45,7 +45,7 @@ class UserProfile {
 
   final LearningPath path;
 
-  /// Trip city ids (`rome`, `florence`, `venice`, `amalfi`); empty on the
+  /// Trip city ids (`rome`, `florence`, `naples`, `milan`); empty on the
   /// general path.
   final List<String> tripCities;
 

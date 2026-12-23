@@ -4,8 +4,8 @@ import '../time/local_date.dart';
 const tripCityNames = <String, String>{
   'rome': 'Rome',
   'florence': 'Florence',
-  'venice': 'Venice',
-  'amalfi': 'Amalfi Coast',
+  'naples': 'Naples',
+  'milan': 'Milan',
 };
 
 /// Whole calendar days from [todayLocal] to [tripDate]: null when the trip

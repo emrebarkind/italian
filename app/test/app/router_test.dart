@@ -131,10 +131,10 @@ void main() {
     expect(find.byKey(const ValueKey('screen-italy-now')), findsOneWidget);
 
     GoRouter.of(t.element(find.byKey(const ValueKey('screen-italy-now'))))
-        .go('/italy-now?city=venice');
+        .go('/italy-now?city=milan');
     await t.pumpAndSettle();
     expect(
-      t.widget<FilterChip>(find.byKey(const ValueKey('city-venice'))).selected,
+      t.widget<FilterChip>(find.byKey(const ValueKey('city-milan'))).selected,
       isTrue,
     );
   });
