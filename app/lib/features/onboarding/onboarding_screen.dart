@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,11 +17,11 @@ import '../../domain/time/local_date.dart';
 import '../../domain/user/readiness_plan.dart';
 import '../../domain/user/trip_countdown.dart';
 import '../../domain/user/user_profile.dart';
-import '../gatto/gatto_avatar.dart';
 import '../reminders/reminder_scheduler.dart';
 import 'cafe_roleplay.dart';
 import 'instant_win.dart';
 import 'level_test.dart';
+import 'onboarding_kit.dart';
 import 'onboarding_script.dart';
 import 'readiness_plan_card.dart';
 import 'review_ask.dart';
@@ -68,12 +69,6 @@ const _months = [
 
 String _formatDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
-class _Bubble {
-  const _Bubble(this.text, {required this.fromGatto});
-  final String text;
-  final bool fromGatto;
-}
-
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -82,8 +77,9 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final _bubbles = <_Bubble>[_Bubble(greeting.text, fromGatto: true)];
-  final _scroll = ScrollController();
+  /// What Gatto said since the learner's last answer; the last line is the
+  /// current question.
+  final _lines = <String>[greeting.text];
   final _nameCtrl = TextEditingController();
   final _interests = <String>[];
   final _cities = <String>[];
@@ -95,6 +91,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   LearningPath _path = LearningPath.general;
   DateTime? _tripDate;
   String? _fear;
+  String _tripDateLabel = '';
   bool _voice = false;
   bool _askingMic = false;
   CafeResult? _cafe;
@@ -124,14 +121,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   void dispose() {
-    _scroll.dispose();
     _nameCtrl.dispose();
     super.dispose();
   }
 
-  void _say(ScriptLine line) =>
-      _bubbles.add(_Bubble(line.text, fromGatto: true));
-  void _reply(String text) => _bubbles.add(_Bubble(text, fromGatto: false));
+  void _say(ScriptLine line) => _lines.add(line.text);
+
+  /// The learner answered: Gatto's next lines start a fresh screen.
+  void _reply() => _lines.clear();
 
   void _advance(void Function() change) {
     final previous = _step;
@@ -143,11 +140,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _stepIndex++;
       analytics.onboardingStepViewed(_step.name, _stepIndex, _pathName);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
-      }
-    });
   }
 
   void _submitName() {
@@ -155,7 +147,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (name.isEmpty) return;
     _advance(() {
       _name = name;
-      _reply(name);
+      _reply();
       _say(nicePlan(name));
       _say(askPath);
       _step = _Step.path;
@@ -163,7 +155,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   void _pickPath(Choice c) => _advance(() {
-    _reply(c.label);
+    _reply();
     _pathChosen = true;
     if (c.id == 'trip') {
       _path = LearningPath.trip;
@@ -182,12 +174,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   });
 
   void _citiesDone() => _advance(() {
-    _reply(
-      cityChoices
-          .where((c) => _cities.contains(c.id))
-          .map((c) => c.label)
-          .join(', '),
-    );
+    _reply();
     _say(askTripDate);
     _step = _Step.tripDate;
   });
@@ -205,21 +192,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _setTripDate(DateTime? date, String label) => _advance(() {
     _tripDate = date;
-    _reply(label);
+    _tripDateLabel = label;
+    _reply();
     _say(askFear);
     _step = _Step.fear;
   });
 
   void _pickFear(Choice c) => _advance(() {
     _fear = c.id;
-    _reply(c.label);
+    _reply();
     _say(askSelfLevel);
     _step = _Step.selfLevel;
   });
 
   void _pickReason(Choice c) => _advance(() {
     _reason = c.id;
-    _reply(c.label);
+    _reply();
     _say(askInterests);
     _step = _Step.interests;
   });
@@ -233,19 +221,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   });
 
   void _interestsDone() => _advance(() {
-    _reply(
-      interestChoices
-          .where((c) => _interests.contains(c.id))
-          .map((c) => c.label)
-          .join(', '),
-    );
+    _reply();
     _say(askSelfLevel);
     _step = _Step.selfLevel;
   });
 
   void _pickSelfLevel(Choice c) => _advance(() {
     _selfLevel = c.id;
-    _reply(c.label);
+    _reply();
     if (c.id == 'beginner') {
       _level = Cefr.a0;
       _say(levelResult(_level));
@@ -265,6 +248,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
     _advance(() {
+      _reply();
       _level = scoreLevelTest(_answers);
       _say(levelResult(_level));
       _say(askMinutes);
@@ -274,14 +258,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _pickMinutes(int m) => _advance(() {
     _minutes = m;
-    _reply(minuteLabel(m));
+    _reply();
     _say(askReminder);
     _step = _Step.reminder;
   });
 
   void _finishReminder(String hhmm) => _advance(() {
     _reminder = hhmm;
-    _reply(hhmm);
+    _reply();
     if (_path == LearningPath.trip) {
       _say(
         planLine(
@@ -299,6 +283,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   });
 
   void _planDone() => _advance(() {
+    _reply();
     _say(micPriming);
     _step = _Step.micPriming;
   });
@@ -331,9 +316,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     });
   }
 
-  void _winDone() => _advance(() => _step = _Step.readiness);
+  void _winDone() {
+    if (_step != _Step.win) return;
+    _advance(() => _step = _Step.readiness);
+  }
 
   void _readinessDone() {
+    if (_step != _Step.readiness) return;
     if (_cafe!.timedOut) {
       unawaited(_openPaywall());
       return;
@@ -474,13 +463,77 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: const ValueKey('screen-onboarding'),
-      body: SafeArea(child: _buildBody(context)),
+    final theme = onboardingTheme(Theme.of(context));
+    final fullScreen = _fullScreenSteps.contains(_step);
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        key: const ValueKey('screen-onboarding'),
+        backgroundColor: AppColors.paper,
+        body: SafeArea(
+          child: AnimatedSwitcher(
+            duration: onboardingTransitionDuration,
+            transitionBuilder: onboardingTransition,
+            layoutBuilder: onboardingLayout,
+            child: KeyedSubtree(
+              key: ValueKey(fullScreen ? _step.name : 'questions'),
+              child: fullScreen
+                  ? _buildFullScreen(context)
+                  : _buildQuestions(context),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  static const _fullScreenSteps = {
+    _Step.cafe,
+    _Step.win,
+    _Step.readiness,
+    _Step.reviewAsk,
+  };
+
+  static const _generalOrder = [
+    _Step.name,
+    _Step.path,
+    _Step.reason,
+    _Step.interests,
+    _Step.selfLevel,
+    _Step.level,
+    _Step.minutes,
+    _Step.reminder,
+    _Step.micPriming,
+  ];
+
+  static const _tripOrder = [
+    _Step.name,
+    _Step.path,
+    _Step.cities,
+    _Step.tripDate,
+    _Step.fear,
+    _Step.selfLevel,
+    _Step.level,
+    _Step.minutes,
+    _Step.reminder,
+    _Step.plan,
+    _Step.micPriming,
+  ];
+
+  /// Share of the question steps done, counting the current one. The level
+  /// test fills in word by word.
+  double get _progress {
+    final order = _path == LearningPath.trip ? _tripOrder : _generalOrder;
+    final i = order.indexOf(_step);
+    if (i < 0) return 1;
+    var done = i + 1.0;
+    if (_step == _Step.level) {
+      done = i + _answers.length / levelTestWords.length;
+    }
+    return done / (order.length + 1);
+  }
+
+  Widget _buildFullScreen(BuildContext context) {
     switch (_step) {
       case _Step.cafe:
         return CafeRoleplay(
@@ -509,12 +562,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             onContinue: _readinessDone,
           ),
         );
-      case _Step.reviewAsk:
+      default:
         return _withSaveError(
           ReviewAsk(busy: _saving || _paywallShown, onAnswer: _answerReview),
         );
-      default:
-        return _buildChat(context);
     }
   }
 
@@ -549,75 +600,147 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     style: TextStyle(color: Theme.of(context).colorScheme.error),
   );
 
-  Widget _buildChat(BuildContext context) {
+  /// The guided question canvas: a slim progress bar that stays put, and
+  /// one question per screen sliding in under it.
+  Widget _buildQuestions(BuildContext context) {
+    final stepKey = _step == _Step.level
+        ? 'level-${_answers.length}'
+        : _step.name;
     return Column(
       children: [
-        Expanded(
-          child: ListView.builder(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            itemCount: _bubbles.length,
-            itemBuilder: (_, i) =>
-                _BubbleRow(_bubbles[i], latestGatto: i == _lastGattoIndex),
-          ),
-        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: _buildInput(context),
+          padding: const EdgeInsets.fromLTRB(
+            OnboardingSpace.md,
+            OnboardingSpace.sm,
+            OnboardingSpace.md,
+            0,
+          ),
+          child: OnboardingProgressBar(value: _progress),
+        ),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: onboardingTransitionDuration,
+            transitionBuilder: onboardingTransition,
+            layoutBuilder: onboardingLayout,
+            child: KeyedSubtree(
+              key: ValueKey(stepKey),
+              child: _buildStep(context),
+            ),
+          ),
         ),
       ],
     );
   }
 
-  int get _lastGattoIndex => _bubbles.lastIndexWhere((b) => b.fromGatto);
+  /// One question screen: Gatto's lines, the answers, and pinned actions.
+  Widget _question({
+    List<Widget> body = const [],
+    List<Widget> actions = const [],
+    bool showGatto = true,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              OnboardingSpace.md,
+              OnboardingSpace.lg,
+              OnboardingSpace.md,
+              OnboardingSpace.md,
+            ),
+            children: [
+              if (showGatto) GattoSays(lines: List.of(_lines)),
+              if (body.isNotEmpty) ...[
+                const SizedBox(height: OnboardingSpace.lg),
+                ...body,
+              ],
+            ],
+          ),
+        ),
+        if (actions.isNotEmpty) PinnedActions(children: actions),
+      ],
+    );
+  }
 
-  Widget _buildInput(BuildContext context) {
+  /// Option cards with an 8 pt gap.
+  List<Widget> _cards(Iterable<Widget> cards) => [
+    for (final c in cards)
+      Padding(
+        padding: const EdgeInsets.only(bottom: OnboardingSpace.xs + 4),
+        child: c,
+      ),
+  ];
+
+  Widget _selectedCount(int n, {int? max}) => Padding(
+    padding: const EdgeInsets.only(bottom: OnboardingSpace.xs),
+    child: Text(
+      n == 0
+          ? (max == null ? 'Pick at least one' : 'Pick up to $max')
+          : (max == null ? '$n selected' : '$n of $max selected'),
+      key: const ValueKey('onboarding-selected-count'),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: AppColors.inkMuted),
+    ),
+  );
+
+  Widget _buildStep(BuildContext context) {
     switch (_step) {
       case _Step.name:
-        return Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _nameCtrl,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _submitName(),
-                decoration: const InputDecoration(
-                  hintText: 'Your name',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+        return _question(
+          body: [
+            TextField(
+              controller: _nameCtrl,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submitName(),
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(fontSize: 20, color: AppColors.ink),
+              decoration: const InputDecoration(hintText: 'Your name'),
             ),
-            const SizedBox(width: 8),
-            FilledButton(onPressed: _submitName, child: const Text('Send')),
+          ],
+          actions: [
+            FilledButton(
+              onPressed: _nameCtrl.text.trim().isEmpty ? null : _submitName,
+              child: const Text('Continue'),
+            ),
           ],
         );
       case _Step.path:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        return _question(
+          body: _cards([
             for (final c in pathChoices)
-              ActionChip(label: Text(c.label), onPressed: () => _pickPath(c)),
-          ],
+              ChoiceCard.label(
+                c.label,
+                icon: c.id == 'trip'
+                    ? Icons.flight_takeoff_outlined
+                    : Icons.favorite_border,
+                onTap: () => _pickPath(c),
+              ),
+          ]),
+        );
+      case _Step.reason:
+        return _question(
+          body: _cards([
+            for (final c in reasonChoices)
+              ChoiceCard.label(c.label, onTap: () => _pickReason(c)),
+          ]),
         );
       case _Step.cities:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in cityChoices)
-                  FilterChip(
-                    label: Text(c.label),
-                    selected: _cities.contains(c.id),
-                    onSelected: (_) => _toggleCity(c.id),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
+        return _question(
+          body: _cards([
+            for (final c in cityChoices)
+              ChoiceCard.label(
+                c.label,
+                multiSelect: true,
+                selected: _cities.contains(c.id),
+                onTap: () => _toggleCity(c.id),
+              ),
+          ]),
+          actions: [
+            _selectedCount(_cities.length),
             FilledButton(
               onPressed: _cities.isEmpty ? null : _citiesDone,
               child: const Text('Done'),
@@ -625,211 +748,299 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ],
         );
       case _Step.tripDate:
-        return Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _setTripDate(null, 'Not booked yet'),
-                child: const Text('Not booked yet'),
-              ),
+        return _question(
+          body: _cards([
+            ChoiceCard(
+              title: 'Pick a date',
+              icon: Icons.calendar_today_outlined,
+              onTap: _pickTripDate,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton(
-                onPressed: _pickTripDate,
-                child: const Text('Pick a date'),
-              ),
+            ChoiceCard(
+              title: 'Not booked yet',
+              icon: Icons.schedule_outlined,
+              onTap: () => _setTripDate(null, 'Not booked yet'),
             ),
-          ],
+          ]),
         );
       case _Step.fear:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        return _question(
+          body: _cards([
             for (final c in fearChoices)
-              ActionChip(label: Text(c.label), onPressed: () => _pickFear(c)),
-          ],
-        );
-      case _Step.plan:
-        return SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: _planDone,
-            child: const Text("Let's practise"),
-          ),
-        );
-      case _Step.micPriming:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FilledButton.icon(
-              onPressed: _askingMic ? null : _allowMic,
-              icon: const Icon(Icons.mic_none),
-              label: const Text('Turn on microphone'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: _askingMic ? null : () => _startCafe(voice: false),
-              child: const Text("Can't talk right now"),
-            ),
-          ],
-        );
-      case _Step.selfLevel:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final c in selfLevelChoices)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: OutlinedButton(
-                  onPressed: () => _pickSelfLevel(c),
-                  child: Text(c.label),
-                ),
-              ),
-          ],
-        );
-      case _Step.cafe:
-      case _Step.win:
-      case _Step.readiness:
-      case _Step.reviewAsk:
-        // Full-screen steps, built by _buildBody.
-        return const SizedBox.shrink();
-      case _Step.reason:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in reasonChoices)
-              ActionChip(label: Text(c.label), onPressed: () => _pickReason(c)),
-          ],
+              ChoiceCard.label(c.label, onTap: () => _pickFear(c)),
+          ]),
         );
       case _Step.interests:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in interestChoices)
-                  FilterChip(
-                    label: Text(c.label),
-                    selected: _interests.contains(c.id),
-                    onSelected: (_) => _toggleInterest(c.id),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
+        return _question(
+          body: _cards([
+            for (final c in interestChoices)
+              ChoiceCard.label(
+                c.label,
+                multiSelect: true,
+                selected: _interests.contains(c.id),
+                onTap: () => _toggleInterest(c.id),
+              ),
+          ]),
+          actions: [
+            _selectedCount(_interests.length, max: maxInterests),
             FilledButton(
               onPressed: _interests.isEmpty ? null : _interestsDone,
               child: const Text('Done'),
             ),
           ],
         );
-      case _Step.level:
-        final w = levelTestWords[_answers.length];
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${_answers.length + 1} / ${levelTestWords.length}',
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              w.word,
-              key: const ValueKey('level-word'),
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _answerWord(false),
-                    child: const Text('Not sure'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => _answerWord(true),
-                    child: const Text('I know it'),
-                  ),
-                ),
-              ],
-            ),
-          ],
+      case _Step.selfLevel:
+        return _question(
+          body: _cards([
+            for (final c in selfLevelChoices)
+              ChoiceCard.label(c.label, onTap: () => _pickSelfLevel(c)),
+          ]),
         );
+      case _Step.level:
+        return _buildLevelWord(context);
       case _Step.minutes:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        return _question(
+          body: _cards([
             for (final m in minuteChoices)
-              ActionChip(
-                label: Text(minuteLabel(m)),
-                onPressed: () => _pickMinutes(m),
+              ChoiceCard.label(
+                minuteLabel(m),
+                icon: Icons.timer_outlined,
+                onTap: () => _pickMinutes(m),
               ),
-          ],
+          ]),
         );
       case _Step.reminder:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        return _question(
+          body: _cards([
             for (final t in reminderChoices)
-              ActionChip(label: Text(t), onPressed: () => _finishReminder(t)),
-            ActionChip(label: const Text('Pick a time'), onPressed: _pickTime),
+              ChoiceCard(
+                title: t,
+                subtitle: _reminderMoment[t],
+                icon: _reminderIcon[t],
+                onTap: () => _finishReminder(t),
+              ),
+            ChoiceCard(
+              title: 'Pick a time',
+              icon: Icons.schedule_outlined,
+              onTap: _pickTime,
+            ),
+          ]),
+        );
+      case _Step.plan:
+        return _question(
+          body: [_TripRecap(rows: _tripRecapRows())],
+          actions: [
+            FilledButton(
+              onPressed: _planDone,
+              child: const Text("Let's practise"),
+            ),
           ],
         );
+      case _Step.micPriming:
+        return _question(
+          body: [const Center(child: _MicBadge())],
+          actions: [
+            FilledButton.icon(
+              onPressed: _askingMic ? null : _allowMic,
+              icon: const Icon(Icons.mic_none),
+              label: const Text('Turn on microphone'),
+            ),
+            const SizedBox(height: OnboardingSpace.xs),
+            TextButton(
+              onPressed: _askingMic ? null : () => _startCafe(voice: false),
+              child: const Text("Can't talk right now"),
+            ),
+          ],
+        );
+      case _Step.cafe:
+      case _Step.win:
+      case _Step.readiness:
+      case _Step.reviewAsk:
+        // Full-screen steps, built by _buildFullScreen.
+        return const SizedBox.shrink();
     }
+  }
+
+  static const _reminderMoment = {
+    '08:00': 'With your morning coffee',
+    '12:30': 'Over lunch',
+    '19:00': 'Before dinner',
+    '21:00': 'Winding down',
+  };
+
+  static const _reminderIcon = {
+    '08:00': Icons.wb_twilight_outlined,
+    '12:30': Icons.wb_sunny_outlined,
+    '19:00': Icons.restaurant_outlined,
+    '21:00': Icons.nightlight_outlined,
+  };
+
+  List<({IconData icon, String label, String value})> _tripRecapRows() => [
+    (
+      icon: Icons.place_outlined,
+      label: 'Where',
+      value: cityChoices
+          .where((c) => _cities.contains(c.id))
+          .map((c) => c.label)
+          .join(', '),
+    ),
+    (icon: Icons.calendar_today_outlined, label: 'When', value: _tripDateLabel),
+    if (_fear != null)
+      (
+        icon: Icons.flag_outlined,
+        label: 'Focus',
+        value: fearChoices.firstWhere((c) => c.id == _fear).label,
+      ),
+    (icon: Icons.timer_outlined, label: 'Daily', value: minuteLabel(_minutes)),
+    (
+      icon: Icons.notifications_none_outlined,
+      label: 'Reminder',
+      value: _reminder,
+    ),
+  ];
+
+  /// One word at a time, like a flashcard, with two unmistakable answers.
+  Widget _buildLevelWord(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final w = levelTestWords[_answers.length];
+    void answer(bool known) {
+      HapticFeedback.selectionClick();
+      _answerWord(known);
+    }
+
+    return _question(
+      showGatto: _answers.isEmpty,
+      body: [
+        Text(
+          '${_answers.length + 1} / ${levelTestWords.length}',
+          textAlign: TextAlign.center,
+          style: text.labelLarge?.copyWith(
+            color: AppColors.inkMuted,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: OnboardingSpace.sm),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: OnboardingSpace.xl,
+            horizontal: OnboardingSpace.md,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.paperRaised,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.stone),
+          ),
+          child: Column(
+            children: [
+              Text(
+                w.word,
+                key: const ValueKey('level-word'),
+                textAlign: TextAlign.center,
+                style: text.displaySmall?.copyWith(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: OnboardingSpace.xs),
+              Text(
+                'Do you know this word?',
+                style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
+              ),
+            ],
+          ),
+        ),
+      ],
+      actions: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => answer(false),
+                icon: const Icon(Icons.close),
+                label: const Text('Not sure'),
+              ),
+            ),
+            const SizedBox(width: OnboardingSpace.sm - 4),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => answer(true),
+                icon: const Icon(Icons.check),
+                label: const Text('I know it'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
-class _BubbleRow extends StatelessWidget {
-  const _BubbleRow(this.bubble, {required this.latestGatto});
+/// The trip plan at a glance: one quiet panel, hairline rows.
+class _TripRecap extends StatelessWidget {
+  const _TripRecap({required this.rows});
 
-  final _Bubble bubble;
-  final bool latestGatto;
+  final List<({IconData icon, String label, String value})> rows;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final g = bubble.fromGatto;
-    final box = Flexible(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: g ? Colors.white : scheme.primaryContainer,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          bubble.text,
-          style: const TextStyle(color: AppColors.ink, fontSize: 16),
-        ),
+    final text = Theme.of(context).textTheme;
+    return Container(
+      key: const ValueKey('onboarding-trip-recap'),
+      decoration: BoxDecoration(
+        color: AppColors.paperRaised,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.stone),
       ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: g ? MainAxisAlignment.start : MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: g
-            ? [
-                GattoAvatar(
-                  mood: latestGatto ? GattoMood.talking : GattoMood.idle,
-                  size: 36,
-                  animate: latestGatto,
-                ),
-                const SizedBox(width: 8),
-                box,
-              ]
-            : [box],
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              const Divider(height: 1, thickness: 1, color: AppColors.stone),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: OnboardingSpace.md - 4,
+                vertical: OnboardingSpace.sm,
+              ),
+              child: Row(
+                children: [
+                  Icon(rows[i].icon, size: 20, color: AppColors.inkMuted),
+                  const SizedBox(width: OnboardingSpace.sm - 4),
+                  SizedBox(
+                    width: 76,
+                    child: Text(
+                      rows[i].label,
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      rows[i].value,
+                      textAlign: TextAlign.end,
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
+}
+
+/// A large, calm microphone mark for the priming screen.
+class _MicBadge extends StatelessWidget {
+  const _MicBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 112,
+    height: 112,
+    decoration: const BoxDecoration(
+      color: AppColors.gattoYellowSoft,
+      shape: BoxShape.circle,
+    ),
+    child: const Icon(Icons.mic_none, size: 48, color: AppColors.ink),
+  );
 }

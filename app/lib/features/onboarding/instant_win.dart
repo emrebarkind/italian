@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/region_palette.dart';
 import '../gatto/gatto_avatar.dart';
+import 'onboarding_kit.dart';
 import 'onboarding_script.dart';
 
 /// The end of the onboarding café scene: a win, the phrases the learner
@@ -36,30 +38,110 @@ class InstantWin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: GattoAvatar(mood: GattoMood.happy, size: 140)),
-        const SizedBox(height: 16),
-        Text(_headline, textAlign: TextAlign.center, style: text.headlineSmall),
-        if (phrases.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          Text('Phrases you used', style: text.titleMedium),
-          const SizedBox(height: 8),
-          for (final p in phrases)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.check_circle_outline),
-              title: Text(p),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              OnboardingSpace.md,
+              OnboardingSpace.xl,
+              OnboardingSpace.md,
+              OnboardingSpace.md,
             ),
-        ],
-        const SizedBox(height: 24),
-        FilledButton(
-          key: const ValueKey('win-continue'),
-          onPressed: busy ? null : onContinue,
-          child: const Text('Continue'),
+            children: [
+              Center(
+                child: Container(
+                  width: 176,
+                  height: 176,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.gattoYellowSoft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const GattoAvatar(mood: GattoMood.happy, size: 140),
+                ),
+              ),
+              const SizedBox(height: OnboardingSpace.lg),
+              Center(child: Eyebrow(phrases.isEmpty ? 'Nice try' : 'Bravo')),
+              const SizedBox(height: OnboardingSpace.xs),
+              Text(
+                _headline,
+                textAlign: TextAlign.center,
+                style: text.headlineMedium?.copyWith(
+                  height: 1.2,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              if (phrases.isNotEmpty) ...[
+                const SizedBox(height: OnboardingSpace.xl),
+                Text(
+                  'Phrases you used',
+                  style: text.titleSmall?.copyWith(
+                    color: AppColors.inkMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: OnboardingSpace.xs),
+                for (var i = 0; i < phrases.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColors.stone,
+                    ),
+                  _PhraseRow(phrases[i]),
+                ],
+              ],
+            ],
+          ),
+        ),
+        PinnedActions(
+          children: [
+            FilledButton(
+              key: const ValueKey('win-continue'),
+              onPressed: busy ? null : onContinue,
+              child: const Text('Continue'),
+            ),
+          ],
         ),
       ],
     );
   }
+}
+
+class _PhraseRow extends StatelessWidget {
+  const _PhraseRow(this.phrase);
+
+  final String phrase;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: const BoxDecoration(
+            color: AppColors.gattoYellow,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.check,
+            size: 18,
+            color: AppColors.onGattoYellow,
+          ),
+        ),
+        const SizedBox(width: OnboardingSpace.sm),
+        Expanded(
+          child: Text(
+            phrase,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(fontSize: 17, fontWeight: FontWeight.w500),
+          ),
+        ),
+      ],
+    ),
+  );
 }

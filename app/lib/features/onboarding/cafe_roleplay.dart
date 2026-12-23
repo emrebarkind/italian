@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/region_palette.dart';
+import 'onboarding_kit.dart';
 
 /// One exchange at the bar: the barista speaks, the learner answers with
 /// [phrase]. [options] (tap mode) holds [phrase] and two wrong answers.
@@ -87,9 +89,14 @@ class CafeRoleplay extends StatefulWidget {
   State<CafeRoleplay> createState() => _CafeRoleplayState();
 }
 
-class _CafeRoleplayState extends State<CafeRoleplay> {
+class _CafeRoleplayState extends State<CafeRoleplay>
+    with SingleTickerProviderStateMixin {
   final _said = <String>[];
   late final Timer _timer;
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
   int _elapsed = 0;
   bool _holding = false;
   bool _wrong = false;
@@ -110,7 +117,22 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
   @override
   void dispose() {
     _timer.cancel();
+    _pulse.dispose();
     super.dispose();
+  }
+
+  /// The "Say it" button breathes only while held, so the screen is still
+  /// at rest otherwise.
+  void _setHolding(bool holding) {
+    if (holding) {
+      HapticFeedback.lightImpact();
+      _pulse.repeat(reverse: true);
+    } else {
+      _pulse
+        ..stop()
+        ..reset();
+    }
+    setState(() => _holding = holding);
   }
 
   void _finish({required bool timedOut}) {
@@ -122,15 +144,16 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
 
   void _complete() {
     if (_done) return;
+    if (_holding) _setHolding(false);
     setState(() {
       _said.add(_turn.phrase);
-      _holding = false;
       _wrong = false;
     });
     if (_said.length == widget.turns.length) _finish(timedOut: false);
   }
 
   void _pick(String option) {
+    HapticFeedback.selectionClick();
     if (option == _turn.phrase) {
       _complete();
     } else {
@@ -147,110 +170,212 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final finished = _said.length >= widget.turns.length;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final low = _limit - _elapsed <= 10;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The scene header: where we are, the clock, the time left.
+        Container(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+          color: AppColors.ink,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.local_cafe_outlined),
-              const SizedBox(width: 8),
-              Text('Bar in Rome', style: text.titleLarge),
-              const Spacer(),
-              Text(
-                _clock,
-                key: const ValueKey('cafe-timer'),
-                style: text.titleLarge,
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: AppColors.gattoYellow,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.local_cafe_outlined,
+                      size: 22,
+                      color: AppColors.onGattoYellow,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bar in Rome',
+                          style: text.titleLarge?.copyWith(
+                            color: AppColors.paper,
+                          ),
+                        ),
+                        Text(
+                          '${(_said.length + 1).clamp(1, widget.turns.length)} / '
+                          '${widget.turns.length}',
+                          style: text.labelMedium?.copyWith(
+                            color: AppColors.paper.withValues(alpha: 0.7),
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: low ? AppColors.terracotta : AppColors.paper,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      _clock,
+                      key: const ValueKey('cafe-timer'),
+                      style: text.titleMedium?.copyWith(
+                        color: low ? Colors.white : AppColors.ink,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: 1 - _elapsed / _limit,
+                  minHeight: 4,
+                  color: AppColors.gattoYellow,
+                  backgroundColor: AppColors.paper.withValues(alpha: 0.2),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: 1 - _elapsed / _limit),
-          const SizedBox(height: 8),
-          if (widget.intro != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(widget.intro!, style: text.bodyMedium),
+        ),
+        if (widget.intro != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: Text(
+              widget.intro!,
+              style: text.bodyMedium?.copyWith(
+                color: AppColors.inkMuted,
+                fontStyle: FontStyle.italic,
+              ),
             ),
-          Text(
-            '${(_said.length + 1).clamp(1, widget.turns.length)} / '
-            '${widget.turns.length}',
-            style: text.labelMedium,
           ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: ListView(
-              children: [
-                for (
-                  var i = 0;
-                  i <= _said.length && i < widget.turns.length;
-                  i++
-                ) ...[
-                  _Line(
-                    widget.turns[i].barista,
-                    widget.turns[i].baristaEn,
-                    fromLearner: false,
-                  ),
-                  if (i < _said.length)
-                    _Line(
-                      _said[i],
-                      widget.turns[i].phraseEn,
-                      fromLearner: true,
-                    ),
-                ],
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            children: [
+              for (
+                var i = 0;
+                i <= _said.length && i < widget.turns.length;
+                i++
+              ) ...[
+                _Line(
+                  widget.turns[i].barista,
+                  widget.turns[i].baristaEn,
+                  fromLearner: false,
+                ),
+                if (i < _said.length)
+                  _Line(_said[i], widget.turns[i].phraseEn, fromLearner: true),
               ],
+            ],
+          ),
+        ),
+        if (!finished)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _controls(context),
             ),
           ),
-          if (!finished) ..._controls(context),
-        ],
-      ),
+      ],
     );
   }
 
   List<Widget> _controls(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final hint = Align(
-      alignment: Alignment.centerLeft,
-      child: Chip(
-        key: const ValueKey('cafe-hint'),
-        avatar: const Icon(Icons.lightbulb_outline, size: 18),
-        label: Text(widget.voice ? _turn.phrase : _turn.phraseEn),
+    final text = Theme.of(context).textTheme;
+    final hint = Container(
+      key: const ValueKey('cafe-hint'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.gattoYellowSoft,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lightbulb_outline, size: 18, color: AppColors.ink),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              widget.voice ? _turn.phrase : _turn.phraseEn,
+              style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     );
     if (widget.voice) {
       return [
         hint,
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
         GestureDetector(
           key: const ValueKey('cafe-say'),
-          onTapDown: (_) => setState(() => _holding = true),
+          onTapDown: (_) => _setHolding(true),
           onTapUp: (_) => _complete(),
-          onTapCancel: () => setState(() => _holding = false),
-          child: Container(
-            height: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _holding ? AppColors.gattoYellow : scheme.primary,
-              borderRadius: BorderRadius.circular(32),
-            ),
-            child: Text(
-              _holding
-                  ? 'Listening… let go when you are done'
-                  : 'Hold to say it',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: _holding ? AppColors.onGattoYellow : scheme.onPrimary,
+          onTapCancel: () => _setHolding(false),
+          child: ScaleTransition(
+            scale: Tween(
+              begin: 1.0,
+              end: 1.04,
+            ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              height: 72,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _holding ? AppColors.gattoYellow : AppColors.ink,
+                borderRadius: BorderRadius.circular(36),
+                border: Border.all(
+                  color: _holding ? AppColors.ink : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    _holding ? Icons.graphic_eq : Icons.mic_none,
+                    color: _holding ? AppColors.onGattoYellow : AppColors.paper,
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      _holding
+                          ? 'Listening… let go when you are done'
+                          : 'Hold to say it',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: _holding
+                            ? AppColors.onGattoYellow
+                            : AppColors.paper,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text(
           'Say it out loud. Nothing is recorded.',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
+          style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
         ),
       ];
     }
@@ -258,18 +383,37 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
       hint,
       if (_wrong)
         Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: 8),
           child: Text(
             'Not quite. Try another one.',
             key: const ValueKey('cafe-wrong'),
-            style: TextStyle(color: scheme.error),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 4),
       for (final o in _turn.options)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: OutlinedButton(onPressed: () => _pick(o), child: Text(o)),
+          child: OutlinedButton(
+            onPressed: () => _pick(o),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              foregroundColor: AppColors.ink,
+              backgroundColor: AppColors.paperRaised,
+              side: const BorderSide(color: AppColors.stone),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              textStyle: const TextStyle(
+                fontFamily: onboardingBodyFont,
+                fontSize: 17,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            child: Text(o),
+          ),
         ),
     ];
   }
@@ -284,31 +428,51 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final fg = fromLearner ? AppColors.paper : AppColors.ink;
     return Align(
       alignment: fromLearner ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         constraints: const BoxConstraints(maxWidth: 320),
         decoration: BoxDecoration(
-          color: fromLearner ? scheme.primaryContainer : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          color: fromLearner ? AppColors.ink : AppColors.paperRaised,
+          border: fromLearner ? null : Border.all(color: AppColors.stone),
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(fromLearner ? 18 : 4),
+            bottomRight: Radius.circular(fromLearner ? 4 : 18),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (!fromLearner)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'BARISTA',
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.terracotta,
+                  ),
+                ),
+              ),
             Text(
               italian,
-              style: const TextStyle(color: AppColors.ink, fontSize: 16),
+              style: TextStyle(
+                color: fg,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
               english,
-              style: TextStyle(
-                color: AppColors.ink.withValues(alpha: 0.7),
-                fontSize: 13,
-              ),
+              style: TextStyle(color: fg.withValues(alpha: 0.72), fontSize: 14),
             ),
           ],
         ),

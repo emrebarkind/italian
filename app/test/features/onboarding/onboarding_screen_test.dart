@@ -12,11 +12,19 @@ import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
 import 'package:viaggio/features/onboarding/cafe_roleplay.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
+import 'package:viaggio/features/onboarding/onboarding_kit.dart';
 import 'package:viaggio/features/onboarding/onboarding_script.dart';
 
 import '../../support/fakes.dart';
 import '../../support/recording_analytics.dart';
 import '../chat/chat_fakes.dart';
+
+/// Types the learner's name and taps the Continue it enables.
+Future<void> enterName(WidgetTester t, String name) async {
+  await t.enterText(find.byType(TextField), name);
+  await t.pump();
+  await tapText(t, 'Continue');
+}
 
 Future<void> tapText(WidgetTester t, String text) async {
   final f = find.text(text);
@@ -144,16 +152,17 @@ void main() {
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 
-  testWidgets('only the latest Gatto bubble has an animated avatar', (t) async {
+  testWidgets('one animated Gatto per question screen, with progress', (
+    t,
+  ) async {
     await pumpApp(t);
-    await t.enterText(find.byType(TextField), 'Emre');
-    await tapText(t, 'Send');
-    final avatars = t
-        .widgetList<GattoAvatar>(find.byType(GattoAvatar))
-        .toList();
-    expect(avatars.length, greaterThan(1));
-    expect(avatars.where((a) => a.animate).length, 1);
-    expect(avatars.last.animate, isTrue);
+    await enterName(t, 'Emre');
+    final avatars = t.widgetList<GattoAvatar>(find.byType(GattoAvatar));
+    expect(avatars, hasLength(1));
+    expect(avatars.single.animate, isTrue);
+    expect(find.text(nicePlan('Emre').text), findsOneWidget);
+    expect(find.text(askPath.text), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding-progress')), findsOneWidget);
   });
 
   List<Object> steps() => [
@@ -162,39 +171,39 @@ void main() {
 
   Future<void> generalToReminder(
     WidgetTester t, {
-    String self = 'Complete beginner — starting from zero',
+    String self = 'Complete beginner',
     bool knowAll = false,
-    String minutes = '5 min · Casual',
+    String minutes = '5 min',
     String reminder = '08:00',
+    void Function()? atMinutes,
   }) async {
-    await t.enterText(find.byType(TextField), 'Emre');
-    await tapText(t, 'Send');
+    await enterName(t, 'Emre');
     await tapText(t, 'I just love Italian');
     await tapText(t, 'Travel');
     await tapText(t, 'Food');
     await tapText(t, 'Art');
     await tapText(t, 'Done');
     await tapText(t, self);
-    if (self != 'Complete beginner — starting from zero') {
+    if (self != 'Complete beginner') {
       for (final w in levelTestWords) {
         await tapText(t, knowAll && !w.isPseudo ? 'I know it' : 'Not sure');
       }
     }
+    atMinutes?.call();
     await tapText(t, minutes);
     await tapText(t, reminder);
   }
 
   Future<void> tripToReminder(WidgetTester t, {bool booked = true}) async {
-    await t.enterText(find.byType(TextField), 'Ada');
-    await tapText(t, 'Send');
+    await enterName(t, 'Ada');
     await tapText(t, "I'm going to Italy");
     await tapText(t, 'Rome');
     await tapText(t, 'Amalfi Coast');
     await tapText(t, 'Done');
     await tapText(t, booked ? 'Pick a date' : 'Not booked yet');
     await tapText(t, 'Sounding rude');
-    await tapText(t, 'Complete beginner — starting from zero');
-    await tapText(t, '5 min · Casual');
+    await tapText(t, 'Complete beginner');
+    await tapText(t, '5 min');
     await tapText(t, '08:00');
   }
 
@@ -216,8 +225,13 @@ void main() {
     t,
   ) async {
     await pumpApp(t);
-    await generalToReminder(t, self: 'I know a few words', knowAll: true);
-    expect(find.text(levelResult(Cefr.b1).text), findsOneWidget);
+    await generalToReminder(
+      t,
+      self: 'I know a few words',
+      knowAll: true,
+      atMinutes: () =>
+          expect(find.text(levelResult(Cefr.b1).text), findsOneWidget),
+    );
     expect(find.text('We start in Rome.'), findsOneWidget);
     expect(find.textContaining('Further regions'), findsOneWidget);
     await cafeToReadiness(t);
@@ -262,9 +276,13 @@ void main() {
 
   testWidgets('beginner skips the 30-word test and is A0', (t) async {
     await pumpApp(t);
-    await generalToReminder(t);
-    expect(find.byKey(const ValueKey('level-word')), findsNothing);
-    expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
+    await generalToReminder(
+      t,
+      atMinutes: () {
+        expect(find.byKey(const ValueKey('level-word')), findsNothing);
+        expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
+      },
+    );
     expect(find.textContaining('Further regions'), findsNothing);
     expect(steps(), isNot(contains('level')));
     await cafeToReadiness(t);
@@ -277,13 +295,12 @@ void main() {
 
   testWidgets('few words still runs the level test', (t) async {
     await pumpApp(t);
-    await t.enterText(find.byType(TextField), 'Emre');
-    await tapText(t, 'Send');
+    await enterName(t, 'Emre');
     await tapText(t, 'I just love Italian');
     await tapText(t, 'Travel');
     await tapText(t, 'Food');
     await tapText(t, 'Done');
-    await tapText(t, 'Rusty — studied before');
+    await tapText(t, 'Rusty');
     expect(find.byKey(const ValueKey('level-word')), findsOneWidget);
   });
 
@@ -470,8 +487,7 @@ void main() {
   testWidgets('a cancelled date picker keeps asking for the date', (t) async {
     pickedTripDate = null;
     await pumpApp(t);
-    await t.enterText(find.byType(TextField), 'Ada');
-    await tapText(t, 'Send');
+    await enterName(t, 'Ada');
     await tapText(t, "I'm going to Italy");
     await tapText(t, 'Rome');
     await tapText(t, 'Done');
@@ -482,8 +498,7 @@ void main() {
 
   testWidgets('cities need at least one pick', (t) async {
     await pumpApp(t);
-    await t.enterText(find.byType(TextField), 'Ada');
-    await tapText(t, 'Send');
+    await enterName(t, 'Ada');
     await tapText(t, "I'm going to Italy");
     final done = t.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Done'),
@@ -580,14 +595,51 @@ void main() {
 
   testWidgets('interests are limited to four', (t) async {
     await pumpApp(t);
-    await t.enterText(find.byType(TextField), 'Emre');
-    await tapText(t, 'Send');
+    await enterName(t, 'Emre');
     await tapText(t, 'I just love Italian');
     await tapText(t, 'Travel');
     for (final i in ['Food', 'Art', 'History', 'Music', 'Nature']) {
       await tapText(t, i);
     }
-    final chips = t.widgetList<FilterChip>(find.byType(FilterChip));
-    expect(chips.where((c) => c.selected), hasLength(4));
+    final cards = t.widgetList<ChoiceCard>(find.byType(ChoiceCard));
+    expect(cards.where((c) => c.selected), hasLength(4));
+    expect(find.text('4 of 4 selected'), findsOneWidget);
+  });
+
+  testWidgets('name Continue waits for a name', (t) async {
+    await pumpApp(t);
+    FilledButton cta() =>
+        t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'));
+    expect(cta().onPressed, isNull);
+    await t.enterText(find.byType(TextField), 'Emre');
+    await t.pump();
+    expect(cta().onPressed, isNotNull);
+  });
+
+  testWidgets('multi-select shows how many are picked', (t) async {
+    await pumpApp(t);
+    await enterName(t, 'Ada');
+    await tapText(t, "I'm going to Italy");
+    expect(find.text('Pick at least one'), findsOneWidget);
+    await tapText(t, 'Rome');
+    await tapText(t, 'Amalfi Coast');
+    expect(find.text('2 selected'), findsOneWidget);
+  });
+
+  testWidgets('a quick double tap on the plan Continue advances once', (
+    t,
+  ) async {
+    await pumpApp(t);
+    await tripToReminder(t);
+    await tapText(t, "Let's practise");
+    await cafeToReadiness(t);
+    final cta = find.byKey(const ValueKey('readiness-continue'));
+    await t.tap(cta);
+    await t.pump(const Duration(milliseconds: 50));
+    await t.tap(cta, warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(find.text('Enjoying Gatto so far?'), findsOneWidget);
+    expect(analytics.named('review_prompt_shown'), hasLength(1));
+    expect(steps().where((s) => s == 'reviewAsk'), hasLength(1));
   });
 }
