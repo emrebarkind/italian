@@ -9,13 +9,13 @@ class WordSheet extends StatelessWidget {
     super.key,
     required this.word,
     required this.onAddToCards,
-    required this.onAskGiulia,
+    required this.onAskGatto,
     this.onPlayAudio,
   });
 
   final Word word;
   final VoidCallback onAddToCards;
-  final VoidCallback onAskGiulia;
+  final VoidCallback onAskGatto;
 
   /// Null when the word has no recording.
   final VoidCallback? onPlayAudio;
@@ -79,7 +79,7 @@ class WordSheet extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: onAskGiulia,
+                    onPressed: onAskGatto,
                     child: const Text('Ask Giulia'),
                   ),
                 ),

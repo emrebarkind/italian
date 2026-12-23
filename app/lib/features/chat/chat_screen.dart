@@ -10,7 +10,7 @@ import '../../data/analytics.dart';
 import '../../app/region_palette.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
-import '../giulia/giulia_avatar.dart';
+import '../gatto/gatto_avatar.dart';
 import '../journey/journey_progress.dart';
 import 'chat_api.dart';
 import 'chat_transport.dart';
@@ -134,8 +134,8 @@ class _Locked extends StatelessWidget {
 }
 
 class _Message {
-  _Message({required this.fromGiulia, required this.text, this.translationEn});
-  final bool fromGiulia;
+  _Message({required this.fromGatto, required this.text, this.translationEn});
+  final bool fromGatto;
   final String text;
 
   /// From the transport, or fetched on the first "Translate" tap.
@@ -184,7 +184,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   bool _userSpoke = false;
   String? _limitMessage;
   String? _hint;
-  GiuliaMood _mood = GiuliaMood.thinking;
+  GattoMood _mood = GattoMood.thinking;
   Timer? _moodTimer;
 
   @override
@@ -207,7 +207,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   Future<void> _begin({required bool preferVoice}) async {
     setState(() {
       _phase = _Phase.starting;
-      _mood = GiuliaMood.thinking;
+      _mood = GattoMood.thinking;
     });
     final voice =
         preferVoice && await ref.read(micPermissionProvider).request();
@@ -242,7 +242,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       _failed = false;
       _userSpoke = false;
       _phase = _Phase.live;
-      _mood = GiuliaMood.listening;
+      _mood = GattoMood.listening;
     });
     _liveSince ??= ref.read(nowProvider)();
     _sub = transport.start(info.withVoice(voice)).listen(_onEvent);
@@ -251,32 +251,32 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   void _onEvent(ChatEvent e) {
     if (!mounted) return;
     switch (e) {
-      case GiuliaSpeaking(:final text, :final translationEn):
+      case GattoSpeaking(:final text, :final translationEn):
         setState(() {
           _messages.add(
             _Message(
-              fromGiulia: true,
+              fromGatto: true,
               text: text,
               translationEn: translationEn,
             ),
           );
-          _mood = GiuliaMood.talking;
+          _mood = GattoMood.talking;
         });
         _moodTimer?.cancel();
         final words = text.split(RegExp(r'\s+')).length;
         _moodTimer = Timer(
           Duration(milliseconds: (words * 400).clamp(1500, 8000)),
           () {
-            if (mounted) setState(() => _mood = GiuliaMood.listening);
+            if (mounted) setState(() => _mood = GattoMood.listening);
           },
         );
         _scrollToEnd();
       case UserTranscript(:final text):
         _moodTimer?.cancel();
         setState(() {
-          _messages.add(_Message(fromGiulia: false, text: text));
+          _messages.add(_Message(fromGatto: false, text: text));
           _userSpoke = true;
-          _mood = GiuliaMood.thinking;
+          _mood = GattoMood.thinking;
           _hint = null;
         });
         _scrollToEnd();
@@ -286,7 +286,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         _moodTimer?.cancel();
         setState(() {
           _failed = true;
-          _mood = GiuliaMood.idle;
+          _mood = GattoMood.idle;
         });
     }
   }
@@ -425,7 +425,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
 
   void _showHint() {
     final said = _messages
-        .where((m) => !m.fromGiulia)
+        .where((m) => !m.fromGatto)
         .map((m) => _norm(m.text))
         .join(' | ');
     final next = _phrases.where((p) {
@@ -539,7 +539,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       child: Column(
         children: [
           const SizedBox(height: 8),
-          GiuliaAvatar(mood: _mood, size: 96),
+          GattoAvatar(mood: _mood, size: 96),
           if (starting)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -575,7 +575,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                 message: _messages[i],
                 palette: widget.palette,
                 onTranslate: () => _translate(i),
-                onLongPress: _messages[i].fromGiulia ? () => _report(i) : null,
+                onLongPress: _messages[i].fromGatto ? () => _report(i) : null,
               ),
             ),
           ),
@@ -679,7 +679,7 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = message.fromGiulia;
+    final g = message.fromGatto;
     final text = Theme.of(context).textTheme;
     final translation = message.translationEn;
     return Align(
@@ -779,7 +779,7 @@ class _Notice extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const GiuliaAvatar(mood: GiuliaMood.idle, size: 96, animate: false),
+          const GattoAvatar(mood: GattoMood.idle, size: 96, animate: false),
           const SizedBox(height: 16),
           Text(text, textAlign: TextAlign.center),
           const SizedBox(height: 16),

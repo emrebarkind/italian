@@ -37,7 +37,7 @@ void main() {
         body: WordSheet(
           word: w,
           onAddToCards: onAdd ?? () {},
-          onAskGiulia: onAsk ?? () {},
+          onAskGatto: onAsk ?? () {},
           onPlayAudio: onPlay,
         ),
       ),

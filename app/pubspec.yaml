@@ -1,5 +1,5 @@
 name: viaggio
-description: "Viaggio: learn Italian region by region."
+description: "Gatto: speak real Italian, starting with your trip."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -42,7 +42,7 @@ flutter:
 
   assets:
     - assets/rive/
-    - assets/giulia/states/
+    - assets/gatto/states/
 
   fonts:
     - family: Fraunces

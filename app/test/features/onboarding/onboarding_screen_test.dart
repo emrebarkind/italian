@@ -6,7 +6,7 @@ import 'package:viaggio/app/app.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
-import 'package:viaggio/features/giulia/giulia_avatar.dart';
+import 'package:viaggio/features/gatto/gatto_avatar.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
 import 'package:viaggio/features/onboarding/onboarding_script.dart';
 
@@ -58,7 +58,7 @@ void main() {
           ),
           reminderSchedulerProvider.overrideWithValue(scheduler),
         ],
-        child: const ViaggioApp(),
+        child: const GattoApp(),
       ),
     );
     await t.pumpAndSettle();
@@ -90,7 +90,7 @@ void main() {
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
     final avatars = t
-        .widgetList<GiuliaAvatar>(find.byType(GiuliaAvatar))
+        .widgetList<GattoAvatar>(find.byType(GattoAvatar))
         .toList();
     expect(avatars.length, greaterThan(1));
     expect(avatars.where((a) => a.animate).length, 1);

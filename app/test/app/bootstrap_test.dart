@@ -132,7 +132,7 @@ void main() {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
-      ViaggioRoot(
+      GattoRoot(
         start: () => bootstrap(s, sanity: _sanity),
         extraOverrides: [
           reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),
@@ -150,7 +150,7 @@ void main() {
 
   testWidgets('missing options show the friendly setup screen', (t) async {
     await t.pumpWidget(
-      ViaggioRoot(
+      GattoRoot(
         start: () =>
             bootstrap(_FakeServices(configured: false), sanity: _sanity),
       ),
@@ -167,7 +167,7 @@ void main() {
   testWidgets('a failed sign-in offers Try again', (t) async {
     final s = _FakeServices(signInFailures: 1);
     await t.pumpWidget(
-      ViaggioRoot(
+      GattoRoot(
         start: () => bootstrap(s, sanity: _sanity),
         extraOverrides: [
           reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),

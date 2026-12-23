@@ -7,7 +7,7 @@ import '../../app/region_palette.dart';
 import '../../data/analytics.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/user/user_profile.dart';
-import '../giulia/giulia_avatar.dart';
+import '../gatto/gatto_avatar.dart';
 import '../reminders/reminder_scheduler.dart';
 import 'level_test.dart';
 import 'onboarding_script.dart';
@@ -15,9 +15,9 @@ import 'onboarding_script.dart';
 enum _Step { name, reason, interests, level, minutes, reminder, finish }
 
 class _Bubble {
-  const _Bubble(this.text, {required this.fromGiulia});
+  const _Bubble(this.text, {required this.fromGatto});
   final String text;
-  final bool fromGiulia;
+  final bool fromGatto;
 }
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -28,7 +28,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final _bubbles = <_Bubble>[_Bubble(greeting.text, fromGiulia: true)];
+  final _bubbles = <_Bubble>[_Bubble(greeting.text, fromGatto: true)];
   final _scroll = ScrollController();
   final _nameCtrl = TextEditingController();
   final _interests = <String>[];
@@ -58,8 +58,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   void _say(ScriptLine line) =>
-      _bubbles.add(_Bubble(line.text, fromGiulia: true));
-  void _reply(String text) => _bubbles.add(_Bubble(text, fromGiulia: false));
+      _bubbles.add(_Bubble(line.text, fromGatto: true));
+  void _reply(String text) => _bubbles.add(_Bubble(text, fromGatto: false));
 
   void _advance(void Function() change) {
     setState(change);
@@ -206,7 +206,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 itemCount: _bubbles.length,
                 itemBuilder: (_, i) => _BubbleRow(
                   _bubbles[i],
-                  latestGiulia: i == _lastGiuliaIndex,
+                  latestGatto: i == _lastGattoIndex,
                 ),
               ),
             ),
@@ -220,7 +220,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  int get _lastGiuliaIndex => _bubbles.lastIndexWhere((b) => b.fromGiulia);
+  int get _lastGattoIndex => _bubbles.lastIndexWhere((b) => b.fromGatto);
 
   Widget _buildInput(BuildContext context) {
     switch (_step) {
@@ -358,15 +358,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 }
 
 class _BubbleRow extends StatelessWidget {
-  const _BubbleRow(this.bubble, {required this.latestGiulia});
+  const _BubbleRow(this.bubble, {required this.latestGatto});
 
   final _Bubble bubble;
-  final bool latestGiulia;
+  final bool latestGatto;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final g = bubble.fromGiulia;
+    final g = bubble.fromGatto;
     final box = Flexible(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -387,10 +387,10 @@ class _BubbleRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: g
             ? [
-                GiuliaAvatar(
-                  mood: latestGiulia ? GiuliaMood.talking : GiuliaMood.idle,
+                GattoAvatar(
+                  mood: latestGatto ? GattoMood.talking : GattoMood.idle,
                   size: 36,
-                  animate: latestGiulia,
+                  animate: latestGatto,
                 ),
                 const SizedBox(width: 8),
                 box,

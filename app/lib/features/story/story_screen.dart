@@ -191,7 +191,7 @@ class _StoryViewState extends ConsumerState<_StoryView> {
           Navigator.of(sheetContext).pop();
           _addToCards(word, messenger);
         },
-        onAskGiulia: () {
+        onAskGatto: () {
           Navigator.of(sheetContext).pop();
           context.push(
             '/chat?focusWordId=${Uri.encodeQueryComponent(word.id)}',

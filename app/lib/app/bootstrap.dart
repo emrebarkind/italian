@@ -86,7 +86,7 @@ final class BootstrapSetupIncomplete extends BootstrapResult {
 /// Starts Firebase, waits for a signed-in uid and only then builds the
 /// user-scoped services. Missing configuration yields
 /// [BootstrapSetupIncomplete]; a sign-in failure (e.g. offline on first
-/// launch) throws, and [ViaggioRoot] offers Try again.
+/// launch) throws, and [GattoRoot] offers Try again.
 Future<BootstrapResult> bootstrap(
   BootstrapServices services, {
   SanityConfig sanity = const SanityConfig.fromEnvironment(),
@@ -177,8 +177,8 @@ class FirebaseBootstrapServices implements BootstrapServices {
 
 /// Runs [start] and shows the app once it is ready, a "Setup incomplete"
 /// screen when configuration is missing, or Try again when sign-in failed.
-class ViaggioRoot extends StatefulWidget {
-  const ViaggioRoot({
+class GattoRoot extends StatefulWidget {
+  const GattoRoot({
     super.key,
     required this.start,
     this.extraOverrides = const [],
@@ -190,10 +190,10 @@ class ViaggioRoot extends StatefulWidget {
   final List<Override> extraOverrides;
 
   @override
-  State<ViaggioRoot> createState() => _ViaggioRootState();
+  State<GattoRoot> createState() => _GattoRootState();
 }
 
-class _ViaggioRootState extends State<ViaggioRoot> {
+class _GattoRootState extends State<GattoRoot> {
   late Future<BootstrapResult> _result = widget.start();
 
   @override
@@ -206,7 +206,7 @@ class _ViaggioRootState extends State<ViaggioRoot> {
             key: const ValueKey('screen-bootstrap-error'),
             title: "Can't connect",
             body:
-                'Viaggio needs a connection the first time it starts. '
+                'Gatto needs a connection the first time it starts. '
                 'Check your connection and try again.',
             action: (
               key: const ValueKey('bootstrap-retry'),
@@ -227,7 +227,7 @@ class _ViaggioRootState extends State<ViaggioRoot> {
         ),
         BootstrapReady(:final overrides) => ProviderScope(
           overrides: [...overrides, ...widget.extraOverrides],
-          child: const ViaggioApp(),
+          child: const GattoApp(),
         ),
         BootstrapSetupIncomplete(:final steps) => _plain(
           _Message(
@@ -243,7 +243,7 @@ class _ViaggioRootState extends State<ViaggioRoot> {
   );
 
   Widget _plain(Widget home) => MaterialApp(
-    title: 'Viaggio',
+    title: 'Gatto',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(RegionPalette.rome),
     home: Scaffold(body: SafeArea(child: home)),

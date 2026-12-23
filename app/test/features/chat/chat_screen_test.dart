@@ -12,7 +12,7 @@ import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
 import 'package:viaggio/features/chat/chat_screen.dart';
 import 'package:viaggio/features/chat/chat_transport.dart';
-import 'package:viaggio/features/giulia/giulia_avatar.dart';
+import 'package:viaggio/features/gatto/gatto_avatar.dart';
 
 import '../../support/fakes.dart';
 import 'chat_fakes.dart';
@@ -91,8 +91,8 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  GiuliaMood mood(WidgetTester t) =>
-      t.widget<GiuliaAvatar>(find.byType(GiuliaAvatar)).mood;
+  GattoMood mood(WidgetTester t) =>
+      t.widget<GattoAvatar>(find.byType(GattoAvatar)).mood;
 
   testWidgets('falls back to text when mic permission denied', (t) async {
     await pump(t, micGranted: false);
@@ -137,7 +137,7 @@ void main() {
     t,
   ) async {
     await pump(t);
-    transport.emit(const GiuliaSpeaking('Buongiorno!', null));
+    transport.emit(const GattoSpeaking('Buongiorno!', null));
     await t.pump();
     await t.tap(find.byKey(const ValueKey('chat-end')));
     await t.pumpAndSettle();
@@ -175,10 +175,10 @@ void main() {
     t,
   ) async {
     await pump(t);
-    transport.emit(const GiuliaSpeaking('Ciao! Come ti chiami?', 'Hi!'));
+    transport.emit(const GattoSpeaking('Ciao! Come ti chiami?', 'Hi!'));
     await t.pump();
     expect(find.text('Ciao! Come ti chiami?'), findsOneWidget);
-    expect(mood(t), GiuliaMood.talking);
+    expect(mood(t), GattoMood.talking);
     expect(find.text('Hi!'), findsNothing);
     await t.tap(find.text('Translate'));
     await t.pump();
@@ -188,19 +188,19 @@ void main() {
     transport.emit(const UserTranscript('Mi chiamo Emre'));
     await t.pump();
     expect(find.text('Mi chiamo Emre'), findsOneWidget);
-    expect(mood(t), GiuliaMood.thinking);
+    expect(mood(t), GattoMood.thinking);
 
-    transport.emit(const GiuliaSpeaking('Piacere!', null));
+    transport.emit(const GattoSpeaking('Piacere!', null));
     await t.pump();
     await t.pump(const Duration(seconds: 10));
-    expect(mood(t), GiuliaMood.listening);
+    expect(mood(t), GattoMood.listening);
   });
 
   testWidgets('Translate shows on every Giulia bubble and fetches once', (
     t,
   ) async {
     await pump(t);
-    transport.emit(const GiuliaSpeaking('Piacere!', null));
+    transport.emit(const GattoSpeaking('Piacere!', null));
     await t.pump();
     await t.tap(find.text('Translate'));
     await t.pumpAndSettle();
@@ -219,7 +219,7 @@ void main() {
   testWidgets('a failed translation shows a SnackBar', (t) async {
     api.failTranslate = true;
     await pump(t);
-    transport.emit(const GiuliaSpeaking('Piacere!', null));
+    transport.emit(const GattoSpeaking('Piacere!', null));
     await t.pump();
     await t.tap(find.text('Translate'));
     await t.pump();
@@ -310,7 +310,7 @@ void main() {
     t,
   ) async {
     await pump(t);
-    transport.emit(const GiuliaSpeaking('Ciao!', null));
+    transport.emit(const GattoSpeaking('Ciao!', null));
     transport.emit(const Failed('network'));
     await t.pump();
     await t.tap(find.byKey(const ValueKey('chat-end')));
@@ -349,9 +349,9 @@ void main() {
 
   testWidgets('long-press a Giulia reply to report it', (t) async {
     await pump(t);
-    transport.emit(const GiuliaSpeaking('Ciao!', null));
+    transport.emit(const GattoSpeaking('Ciao!', null));
     transport.emit(const UserTranscript('Ciao'));
-    transport.emit(const GiuliaSpeaking('Il Colosseo è a Milano.', null));
+    transport.emit(const GattoSpeaking('Il Colosseo è a Milano.', null));
     await t.pump();
     await t.longPress(find.text('Il Colosseo è a Milano.'));
     await t.pumpAndSettle();
@@ -365,7 +365,7 @@ void main() {
 
   testWidgets('reporting a reply logs chat_flag', (t) async {
     await pump(t);
-    transport.emit(const GiuliaSpeaking('Il Colosseo è a Milano.', null));
+    transport.emit(const GattoSpeaking('Il Colosseo è a Milano.', null));
     await t.pump();
     await t.longPress(find.text('Il Colosseo è a Milano.'));
     await t.pumpAndSettle();

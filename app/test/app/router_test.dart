@@ -25,7 +25,7 @@ class _FlakyProfileRepo extends UserRepository {
 void main() {
   testWidgets('shell shows four tabs in order', (t) async {
     await t.pumpWidget(
-      const ProviderScope(child: ViaggioApp(skipOnboarding: true)),
+      const ProviderScope(child: GattoApp(skipOnboarding: true)),
     );
     await t.pumpAndSettle();
     expect(find.text('Journey'), findsWidgets);
@@ -41,7 +41,7 @@ void main() {
 
   testWidgets('skipOnboarding true lands on Today', (t) async {
     await t.pumpWidget(
-      const ProviderScope(child: ViaggioApp(skipOnboarding: true)),
+      const ProviderScope(child: GattoApp(skipOnboarding: true)),
     );
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
@@ -55,7 +55,7 @@ void main() {
             UserRepository(firestore: FakeFirebaseFirestore(), uid: 'u1'),
           ),
         ],
-        child: const ViaggioApp(),
+        child: const GattoApp(),
       ),
     );
     await t.pumpAndSettle();
@@ -80,7 +80,7 @@ void main() {
       await t.pumpWidget(
         ProviderScope(
           overrides: [userRepositoryProvider.overrideWithValue(repo)],
-          child: const ViaggioApp(),
+          child: const GattoApp(),
         ),
       );
       await t.pumpAndSettle();
@@ -96,7 +96,7 @@ void main() {
 
   testWidgets('tapping Cards switches branch', (t) async {
     await t.pumpWidget(
-      const ProviderScope(child: ViaggioApp(skipOnboarding: true)),
+      const ProviderScope(child: GattoApp(skipOnboarding: true)),
     );
     await t.pumpAndSettle();
     await t.tap(

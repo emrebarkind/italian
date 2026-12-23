@@ -34,8 +34,8 @@ sealed class ChatEvent {
 }
 
 /// Giulia said [text]. [translationEn] is null when no translation exists.
-final class GiuliaSpeaking extends ChatEvent {
-  const GiuliaSpeaking(this.text, this.translationEn);
+final class GattoSpeaking extends ChatEvent {
+  const GattoSpeaking(this.text, this.translationEn);
   final String text;
   final String? translationEn;
 }

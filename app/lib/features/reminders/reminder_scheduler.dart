@@ -5,7 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 /// Seven Giulia lines, one per weekday (Monday first).
-const List<String> giuliaReminderLines = [
+const List<String> gattoReminderLines = [
   "Allora! Your espresso — and today's chapter — are waiting.",
   'Ciao, bella! Rome has a few new words saved just for you.',
   'Psst. Five minutes of Italian now, gelato guilt-free later.',
@@ -32,7 +32,7 @@ abstract class ReminderScheduler {
   /// nothing) when permission is denied.
   Future<bool> schedule(
     TimeOfDay time, {
-    List<String> lines = giuliaReminderLines,
+    List<String> lines = gattoReminderLines,
   });
 
   Future<void> cancel();
@@ -69,7 +69,7 @@ class LocalReminderScheduler implements ReminderScheduler {
   @override
   Future<bool> schedule(
     TimeOfDay time, {
-    List<String> lines = giuliaReminderLines,
+    List<String> lines = gattoReminderLines,
   }) async {
     final granted = await _backend.requestPermission();
     if (!granted) return false;
