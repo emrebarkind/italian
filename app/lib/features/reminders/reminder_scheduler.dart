@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Seven Giulia lines, one per weekday (Monday first).
-const List<String> giuliaReminderLines = [
+/// Seven Gatto lines, one per weekday (Monday first).
+const List<String> gattoReminderLines = [
   "Allora! Your espresso — and today's chapter — are waiting.",
-  'Ciao, bella! Rome has a few new words saved just for you.',
+  'Ciao! Rome has a few new words saved just for you.',
   'Psst. Five minutes of Italian now, gelato guilt-free later.',
-  "Buongiorno! Giulia here. I've kept your seat warm at the caffè.",
+  "Buongiorno! Gatto here. I've kept your seat warm at the caffè.",
   "Don't leave me chatting to the pigeons — come and practise!",
   'Andiamo! A tiny lesson today keeps the streak (and me) happy.',
   'Eccomi! Your cards are ready and I promise they are gentle today.',
@@ -24,7 +24,7 @@ TimeOfDay parseReminderTime(String hhmm) {
 String formatReminderTime(TimeOfDay t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// Weekly-repeating local reminders, one Giulia line per weekday (Monday
+/// Weekly-repeating local reminders, one Gatto line per weekday (Monday
 /// first), so the text rotates instead of repeating one fixed body.
 abstract class ReminderScheduler {
   /// Asks for notification permission, cancels every previous reminder and
@@ -32,7 +32,7 @@ abstract class ReminderScheduler {
   /// nothing) when permission is denied.
   Future<bool> schedule(
     TimeOfDay time, {
-    List<String> lines = giuliaReminderLines,
+    List<String> lines = gattoReminderLines,
   });
 
   Future<void> cancel();
@@ -69,7 +69,7 @@ class LocalReminderScheduler implements ReminderScheduler {
   @override
   Future<bool> schedule(
     TimeOfDay time, {
-    List<String> lines = giuliaReminderLines,
+    List<String> lines = gattoReminderLines,
   }) async {
     final granted = await _backend.requestPermission();
     if (!granted) return false;
@@ -190,7 +190,7 @@ class PluginReminderBackend implements ReminderBackend {
     }
     await _plugin.zonedSchedule(
       id: id,
-      title: 'Giulia',
+      title: 'Gatto',
       body: body,
       scheduledDate: first,
       notificationDetails: const NotificationDetails(

@@ -40,7 +40,7 @@ void main() {
     expect(weekdays, ['1', '2', '3', '4', '5', '6', '7']);
     final bodies = scheduled.map((c) => c.split(':').skip(5).join(':')).toSet();
     expect(bodies, hasLength(7));
-    expect(bodies, giuliaReminderLines.toSet());
+    expect(bodies, gattoReminderLines.toSet());
   });
 
   test('cancels all previous reminders before scheduling again', () async {
@@ -75,7 +75,7 @@ void main() {
     );
   });
 
-  test('seven Giulia lines', () => expect(giuliaReminderLines, hasLength(7)));
+  test('seven Gatto lines', () => expect(gattoReminderLines, hasLength(7)));
 
   test('parseReminderTime reads HH:mm', () {
     expect(parseReminderTime('08:05'), const TimeOfDay(hour: 8, minute: 5));

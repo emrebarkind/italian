@@ -25,4 +25,26 @@ void main() {
     final accents = ids.map((id) => RegionPalette.of(id).accent).toSet();
     expect(accents.length, 8);
   });
+
+  test('gatto yellow is the brand accent with ink on top', () {
+    expect(AppColors.gattoYellow, const Color(0xFFF5C518));
+    expect(AppColors.onGattoYellow, AppColors.ink);
+    expect(RegionPalette.brand.accent, AppColors.gattoYellow);
+    expect(RegionPalette.brand.onAccent, AppColors.onGattoYellow);
+  });
+
+  test('ink on gatto yellow passes WCAG AA for body text', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      final hi = la > lb ? la : lb;
+      final lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    expect(
+      contrast(AppColors.onGattoYellow, AppColors.gattoYellow),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
 }

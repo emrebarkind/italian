@@ -1,6 +1,6 @@
 import 'package:meta/meta.dart';
 
-/// A fact Giulia remembered about the user (`users/{uid}/memories/{id}`).
+/// A fact Gatto remembered about the user (`users/{uid}/memories/{id}`).
 /// Created server-side only; the user may delete it.
 @immutable
 class Memory {

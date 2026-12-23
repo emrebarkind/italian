@@ -27,7 +27,7 @@ class _NoPromptReminders implements ReminderScheduler {
   @override
   Future<bool> schedule(
     TimeOfDay time, {
-    List<String> lines = giuliaReminderLines,
+    List<String> lines = gattoReminderLines,
   }) async => true;
 
   @override
@@ -142,7 +142,7 @@ void main() {
 
     final launched = DateTime.now();
     await tester.pumpWidget(
-      ViaggioRoot(
+      GattoRoot(
         start: () => bootstrap(const FirebaseBootstrapServices()),
         extraOverrides: [
           reminderSchedulerProvider.overrideWithValue(_NoPromptReminders()),

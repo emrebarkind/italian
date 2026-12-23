@@ -10,7 +10,7 @@ import '../../data/user_repository.dart';
 import '../../domain/cards/sm2.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/streak.dart';
-import '../giulia/giulia_avatar.dart';
+import '../gatto/gatto_avatar.dart';
 import '../journey/journey_progress.dart';
 import '../me/region_stamp.dart';
 import '../story/narration_controller.dart';
@@ -273,8 +273,8 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const GiuliaAvatar(
-                        mood: GiuliaMood.happy,
+                      const GattoAvatar(
+                        mood: GattoMood.happy,
                         size: 140,
                         animate: false,
                       ),
@@ -483,11 +483,7 @@ class _Celebration extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const GiuliaAvatar(
-              mood: GiuliaMood.happy,
-              size: 140,
-              animate: false,
-            ),
+            const GattoAvatar(mood: GattoMood.happy, size: 140, animate: false),
             const SizedBox(height: 16),
             if (romeStamp) ...[
               const RegionStamp(

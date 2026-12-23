@@ -1,39 +1,39 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:rive/rive.dart' as rive;
 
-import 'giulia_mood.dart';
+import 'gatto_mood.dart';
 
 /// Builds the Rive-backed avatar. [onFailed] must be called if the Rive file
 /// cannot be loaded or lacks the expected state machine, so the caller can fall
 /// back to a static image. This is the only file that touches the Rive runtime.
-typedef GiuliaRiveViewBuilder = Widget Function(
+typedef GattoRiveViewBuilder = Widget Function(
   BuildContext context,
-  GiuliaMood mood,
+  GattoMood mood,
   VoidCallback onFailed,
 );
 
-const giuliaRiveAsset = 'assets/rive/giulia.riv';
-const giuliaStateMachine = 'giulia';
+const gattoRiveAsset = 'assets/rive/gatto.riv';
+const gattoStateMachine = 'gatto';
 
-Widget defaultGiuliaRiveViewBuilder(
+Widget defaultGattoRiveViewBuilder(
   BuildContext context,
-  GiuliaMood mood,
+  GattoMood mood,
   VoidCallback onFailed,
-) => GiuliaRiveView(mood: mood, onFailed: onFailed);
+) => GattoRiveView(mood: mood, onFailed: onFailed);
 
-/// Plays `assets/rive/giulia.riv`, state machine `giulia`: number input `mood`
-/// (the [GiuliaMood] index) and boolean input `talking`.
-class GiuliaRiveView extends StatefulWidget {
-  const GiuliaRiveView({super.key, required this.mood, required this.onFailed});
+/// Plays `assets/rive/gatto.riv`, state machine `gatto`: number input `mood`
+/// (the [GattoMood] index) and boolean input `talking`.
+class GattoRiveView extends StatefulWidget {
+  const GattoRiveView({super.key, required this.mood, required this.onFailed});
 
-  final GiuliaMood mood;
+  final GattoMood mood;
   final VoidCallback onFailed;
 
   @override
-  State<GiuliaRiveView> createState() => _GiuliaRiveViewState();
+  State<GattoRiveView> createState() => _GattoRiveViewState();
 }
 
-class _GiuliaRiveViewState extends State<GiuliaRiveView> {
+class _GattoRiveViewState extends State<GattoRiveView> {
   rive.FileLoader? _loader;
   rive.NumberInput? _mood;
   rive.BooleanInput? _talking;
@@ -59,7 +59,7 @@ class _GiuliaRiveViewState extends State<GiuliaRiveView> {
       if (!mounted) return;
       setState(() {
         _loader = rive.FileLoader.fromAsset(
-          giuliaRiveAsset,
+          gattoRiveAsset,
           riveFactory: rive.Factory.rive,
         );
       });
@@ -79,11 +79,11 @@ class _GiuliaRiveViewState extends State<GiuliaRiveView> {
 
   void _apply() {
     _mood?.value = widget.mood.index.toDouble();
-    _talking?.value = widget.mood == GiuliaMood.talking;
+    _talking?.value = widget.mood == GattoMood.talking;
   }
 
   @override
-  void didUpdateWidget(GiuliaRiveView old) {
+  void didUpdateWidget(GattoRiveView old) {
     super.didUpdateWidget(old);
     if (old.mood != widget.mood) _apply();
   }
@@ -101,12 +101,10 @@ class _GiuliaRiveViewState extends State<GiuliaRiveView> {
     if (loader == null) return const SizedBox.shrink();
     return rive.RiveWidgetBuilder(
       fileLoader: loader,
-      stateMachineSelector: rive.StateMachineSelector.byName(
-        giuliaStateMachine,
-      ),
+      stateMachineSelector: rive.StateMachineSelector.byName(gattoStateMachine),
       onLoaded: (state) {
         final sm = state.controller.stateMachine;
-        // Inputs are mandated by the Giulia asset contract (Task 12).
+        // Inputs are mandated by the Gatto asset contract.
         // ignore: deprecated_member_use
         _mood = sm.number('mood');
         // ignore: deprecated_member_use

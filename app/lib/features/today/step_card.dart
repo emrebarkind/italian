@@ -33,7 +33,7 @@ class StepCard extends StatelessWidget {
       Icons.menu_book_outlined,
     ),
     FlowStep.chat: (
-      'Chat with Giulia',
+      'Chat with Gatto',
       'Try your new words out loud',
       Icons.chat_bubble_outline,
     ),

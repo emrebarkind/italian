@@ -183,7 +183,7 @@ class FakeReminderScheduler implements ReminderScheduler {
   @override
   Future<bool> schedule(
     TimeOfDay time, {
-    List<String> lines = giuliaReminderLines,
+    List<String> lines = gattoReminderLines,
   }) async {
     if (throws) throw Exception('platform');
     scheduled.add(formatReminderTime(time));

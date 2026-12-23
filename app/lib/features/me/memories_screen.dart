@@ -8,7 +8,7 @@ final _memoriesProvider = StreamProvider<List<Memory>>(
   (ref) => ref.watch(userRepositoryProvider).watchMemories(),
 );
 
-/// "What Giulia remembers": the facts she keeps about the user, each of which
+/// "What Gatto remembers": the facts she keeps about the user, each of which
 /// can be deleted after a confirmation.
 class MemoriesList extends ConsumerWidget {
   const MemoriesList({super.key});
@@ -22,7 +22,7 @@ class MemoriesList extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Forget this?'),
-        content: Text('Giulia will no longer remember: "${m.fact}"'),
+        content: Text('Gatto will no longer remember: "${m.fact}"'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -52,15 +52,15 @@ class MemoriesList extends ConsumerWidget {
       ),
       error: (_, _) => const Padding(
         padding: EdgeInsets.all(16),
-        child: Text("Can't load Giulia's memories right now."),
+        child: Text("Can't load Gatto's memories right now."),
       ),
       data: (list) {
         if (list.isEmpty) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'Nothing yet. Chat with Giulia and she will remember the '
-              'little things about you.',
+              'Nothing yet. Chat with Gatto, and the little things you '
+              'share will be remembered here.',
             ),
           );
         }

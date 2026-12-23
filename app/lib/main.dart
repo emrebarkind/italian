@@ -4,7 +4,5 @@ import 'app/bootstrap.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(
-    ViaggioRoot(start: () => bootstrap(const FirebaseBootstrapServices())),
-  );
+  runApp(GattoRoot(start: () => bootstrap(const FirebaseBootstrapServices())));
 }

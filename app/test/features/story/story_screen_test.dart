@@ -179,12 +179,12 @@ void main() {
     },
   );
 
-  testWidgets('Ask Giulia opens free chat with the focus word', (t) async {
+  testWidgets('Ask Gatto opens free chat with the focus word', (t) async {
     await pump(t);
     await t.ensureVisible(find.byKey(const ValueKey('word-w_grazie')));
     await t.tap(find.byKey(const ValueKey('word-w_grazie')));
     await t.pumpAndSettle();
-    await t.tap(find.text('Ask Giulia'));
+    await t.tap(find.text('Ask Gatto'));
     await t.pumpAndSettle();
     expect(router.state.uri.toString(), '/chat?focusWordId=w_grazie');
   });

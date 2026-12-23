@@ -33,9 +33,9 @@ sealed class ChatEvent {
   const ChatEvent();
 }
 
-/// Giulia said [text]. [translationEn] is null when no translation exists.
-final class GiuliaSpeaking extends ChatEvent {
-  const GiuliaSpeaking(this.text, this.translationEn);
+/// Gatto said [text]. [translationEn] is null when no translation exists.
+final class GattoSpeaking extends ChatEvent {
+  const GattoSpeaking(this.text, this.translationEn);
   final String text;
   final String? translationEn;
 }
@@ -46,7 +46,7 @@ final class UserTranscript extends ChatEvent {
   final String text;
 }
 
-/// The conversation is over (learner, Giulia or the server ended it).
+/// The conversation is over (learner, Gatto or the server ended it).
 final class Ended extends ChatEvent {
   const Ended(this.sessionId);
   final String sessionId;
@@ -58,7 +58,7 @@ final class Failed extends ChatEvent {
   final String reason;
 }
 
-/// A live conversation with Giulia. The chat screen knows only this
+/// A live conversation with Gatto. The chat screen knows only this
 /// interface; swapping the voice provider means a new transport (and server
 /// changes), not a new screen.
 abstract class ChatTransport {

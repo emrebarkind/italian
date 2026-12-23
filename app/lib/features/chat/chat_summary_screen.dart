@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
-import '../giulia/giulia_avatar.dart';
+import '../gatto/gatto_avatar.dart';
 import 'chat_api.dart';
 
-/// After a conversation: the words the learner used and Giulia's
+/// After a conversation: the words the learner used and Gatto's
 /// corrections, read from the session document once the server writes them.
 class ChatSummaryScreen extends ConsumerStatefulWidget {
   const ChatSummaryScreen({
@@ -82,9 +82,9 @@ class _ChatSummaryScreenState extends ConsumerState<ChatSummaryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            GiuliaAvatar(mood: GiuliaMood.thinking, size: 120),
+            GattoAvatar(mood: GattoMood.thinking, size: 120),
             SizedBox(height: 16),
-            Text('Giulia is writing your summary…'),
+            Text('Gatto is writing your summary…'),
           ],
         ),
       );
@@ -127,7 +127,7 @@ class _Message extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const GiuliaAvatar(mood: GiuliaMood.happy, size: 120, animate: false),
+          const GattoAvatar(mood: GattoMood.happy, size: 120, animate: false),
           const SizedBox(height: 16),
           Text(text, textAlign: TextAlign.center),
         ],
@@ -146,7 +146,7 @@ class _SummaryView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Center(child: GiuliaAvatar(mood: GiuliaMood.happy, size: 96)),
+        const Center(child: GattoAvatar(mood: GattoMood.happy, size: 96)),
         const SizedBox(height: 16),
         Text('Words you used', style: text.titleLarge),
         const SizedBox(height: 8),

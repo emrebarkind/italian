@@ -1,17 +1,17 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'giulia_mood.dart';
-import 'giulia_placeholder.dart';
-import 'giulia_rive_view.dart';
+import 'gatto_mood.dart';
+import 'gatto_placeholder.dart';
+import 'gatto_rive_view.dart';
 
-export 'giulia_mood.dart';
+export 'gatto_mood.dart';
 
 /// Checks (and caches) whether an asset exists in a bundle. Never throws.
-class GiuliaAssets {
-  GiuliaAssets([AssetBundle? bundle]) : bundle = bundle ?? rootBundle;
+class GattoAssets {
+  GattoAssets([AssetBundle? bundle]) : bundle = bundle ?? rootBundle;
 
-  static final shared = GiuliaAssets();
+  static final shared = GattoAssets();
 
   final AssetBundle bundle;
   final Map<String, Future<bool>> _cache = {};
@@ -26,22 +26,22 @@ class GiuliaAssets {
   });
 }
 
-String giuliaStateImage(GiuliaMood mood) =>
-    'assets/giulia/states/${mood.name}.png';
+String gattoStateImage(GattoMood mood) =>
+    'assets/gatto/states/${mood.name}.png';
 
-/// Giulia, the guide. Falls back: Rive file -> static PNG for the mood ->
-/// [GiuliaPlaceholder]. Missing assets never throw.
-class GiuliaAvatar extends StatefulWidget {
-  const GiuliaAvatar({
+/// Gatto, the yellow cat guide. Falls back: Rive file -> static PNG for the mood ->
+/// [GattoPlaceholder]. Missing assets never throw.
+class GattoAvatar extends StatefulWidget {
+  const GattoAvatar({
     super.key,
     required this.mood,
     this.size = 160,
     this.assets,
     this.animate = true,
-    this.riveViewBuilder = defaultGiuliaRiveViewBuilder,
+    this.riveViewBuilder = defaultGattoRiveViewBuilder,
   });
 
-  final GiuliaMood mood;
+  final GattoMood mood;
   final double size;
 
   /// When false the Rive layer is skipped (static PNG, then placeholder).
@@ -50,25 +50,25 @@ class GiuliaAvatar extends StatefulWidget {
   final bool animate;
 
   /// Asset lookup; tests inject a fake bundle.
-  final GiuliaAssets? assets;
+  final GattoAssets? assets;
 
   /// Seam around the Rive runtime; tests inject a fake.
-  final GiuliaRiveViewBuilder riveViewBuilder;
+  final GattoRiveViewBuilder riveViewBuilder;
 
   @override
-  State<GiuliaAvatar> createState() => _GiuliaAvatarState();
+  State<GattoAvatar> createState() => _GattoAvatarState();
 }
 
-class _GiuliaAvatarState extends State<GiuliaAvatar> {
+class _GattoAvatarState extends State<GattoAvatar> {
   bool _riveFailed = false;
 
-  GiuliaAssets get _assets => widget.assets ?? GiuliaAssets.shared;
+  GattoAssets get _assets => widget.assets ?? GattoAssets.shared;
 
   @override
   Widget build(BuildContext context) {
     final Widget child = (_riveFailed || !widget.animate) ? _image() : _rive();
     return Semantics(
-      label: 'Giulia',
+      label: 'Gatto',
       child: ExcludeSemantics(
         child: SizedBox(width: widget.size, height: widget.size, child: child),
       ),
@@ -76,7 +76,7 @@ class _GiuliaAvatarState extends State<GiuliaAvatar> {
   }
 
   Widget _rive() => FutureBuilder<bool>(
-    future: _assets.exists(giuliaRiveAsset),
+    future: _assets.exists(gattoRiveAsset),
     builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) {
         return const SizedBox.shrink();
@@ -89,7 +89,7 @@ class _GiuliaAvatarState extends State<GiuliaAvatar> {
   );
 
   Widget _image() {
-    final path = giuliaStateImage(widget.mood);
+    final path = gattoStateImage(widget.mood);
     return FutureBuilder<bool>(
       key: ValueKey(path),
       future: _assets.exists(path),
@@ -110,5 +110,5 @@ class _GiuliaAvatarState extends State<GiuliaAvatar> {
     );
   }
 
-  Widget _placeholder() => Center(child: GiuliaPlaceholder(size: widget.size));
+  Widget _placeholder() => Center(child: GattoPlaceholder(size: widget.size));
 }

@@ -7,16 +7,16 @@ import 'region_palette.dart';
 import 'router.dart';
 import 'theme.dart';
 
-class ViaggioApp extends ConsumerStatefulWidget {
-  const ViaggioApp({super.key, this.skipOnboarding = false});
+class GattoApp extends ConsumerStatefulWidget {
+  const GattoApp({super.key, this.skipOnboarding = false});
 
   final bool skipOnboarding;
 
   @override
-  ConsumerState<ViaggioApp> createState() => _ViaggioAppState();
+  ConsumerState<GattoApp> createState() => _GattoAppState();
 }
 
-class _ViaggioAppState extends ConsumerState<ViaggioApp> {
+class _GattoAppState extends ConsumerState<GattoApp> {
   late final GoRouter _router = buildRouter(
     skipOnboarding: widget.skipOnboarding,
     ref: ref,
@@ -33,7 +33,7 @@ class _ViaggioAppState extends ConsumerState<ViaggioApp> {
     // Re-run the router redirect when the saved-profile state changes.
     ref.listen(hasProfileProvider, (_, _) => _router.refresh());
     return MaterialApp.router(
-      title: 'Viaggio',
+      title: 'Gatto',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(RegionPalette.rome),
       routerConfig: _router,

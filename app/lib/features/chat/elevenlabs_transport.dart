@@ -8,11 +8,11 @@ import 'chat_transport.dart';
 /// conversation token our server fetched for the private `giulia` agent.
 ///
 /// Mapping (elevenlabs_agents 0.6.1):
-/// - `onMessage(source: ai)` -> [GiuliaSpeaking] (no translation: the agent
+/// - `onMessage(source: ai)` -> [GattoSpeaking] (no translation: the agent
 ///   only returns what it says)
 /// - `onUserTranscript` / `onMessage(source: user)` (final) ->
 ///   [UserTranscript]; typed text is echoed as a [UserTranscript] when sent
-/// - `onDisconnect(reason: 'user')` -> [Ended] (our `end()` or Giulia's
+/// - `onDisconnect(reason: 'user')` -> [Ended] (our `end()` or Gatto's
 ///   `end_call` tool, which the SDK turns into `endSession()`); any other
 ///   reason or a failed start -> [Failed]
 class ElevenLabsTransport implements ChatTransport {
@@ -57,7 +57,7 @@ class ElevenLabsTransport implements ChatTransport {
         onMessage: ({required message, required source}) {
           if (source == Role.ai) {
             if (message.trim().isNotEmpty) {
-              _emit(GiuliaSpeaking(message, null));
+              _emit(GattoSpeaking(message, null));
             }
           } else {
             _user(message);

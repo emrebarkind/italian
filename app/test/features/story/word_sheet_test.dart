@@ -37,7 +37,7 @@ void main() {
         body: WordSheet(
           word: w,
           onAddToCards: onAdd ?? () {},
-          onAskGiulia: onAsk ?? () {},
+          onAskGatto: onAsk ?? () {},
           onPlayAudio: onPlay,
         ),
       ),
@@ -69,7 +69,7 @@ void main() {
       onPlay: () => play++,
     );
     await t.tap(find.text('Add to cards'));
-    await t.tap(find.text('Ask Giulia'));
+    await t.tap(find.text('Ask Gatto'));
     await t.tap(find.byIcon(Icons.volume_up_outlined));
     expect([add, ask, play], [1, 1, 1]);
   });

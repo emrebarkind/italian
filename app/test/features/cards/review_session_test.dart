@@ -287,9 +287,7 @@ void main() {
     expect(t.takeException(), isNull);
     for (final label in ['Again', 'Hard', 'Good', 'Easy']) {
       final p = t.renderObject<RenderParagraph>(find.text(label));
-      final lineHeight = p.getFullHeightForCaret(
-        const TextPosition(offset: 0),
-      );
+      final lineHeight = p.getFullHeightForCaret(const TextPosition(offset: 0));
       expect(p.size.height, lessThanOrEqualTo(lineHeight * 1.2), reason: label);
     }
   });
@@ -383,7 +381,7 @@ void main() {
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
   });
 
-  testWidgets('day 7 shows the Rome stamp and Giulia congratulates', (t) async {
+  testWidgets('day 7 shows the Rome stamp and Gatto congratulates', (t) async {
     await saveProfile();
     for (var n = 1; n <= 6; n++) {
       await repo.completeDay('rome-$n', DateTime(2026, 12, 10 + n));

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/bootstrap.dart';
 import 'package:viaggio/app/providers.dart';
+import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/content_repository.dart';
 import 'package:viaggio/data/user_repository.dart';
@@ -132,7 +133,7 @@ void main() {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
-      ViaggioRoot(
+      GattoRoot(
         start: () => bootstrap(s, sanity: _sanity),
         extraOverrides: [
           reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),
@@ -150,7 +151,7 @@ void main() {
 
   testWidgets('missing options show the friendly setup screen', (t) async {
     await t.pumpWidget(
-      ViaggioRoot(
+      GattoRoot(
         start: () =>
             bootstrap(_FakeServices(configured: false), sanity: _sanity),
       ),
@@ -164,10 +165,25 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('screens before the app loads use the Gatto brand colour', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      GattoRoot(
+        start: () =>
+            bootstrap(_FakeServices(configured: false), sanity: _sanity),
+      ),
+    );
+    await t.pumpAndSettle();
+    final context = t.element(find.text('Setup incomplete'));
+    expect(Theme.of(context).colorScheme.primary, AppColors.gattoYellow);
+    expect(Theme.of(context).colorScheme.onPrimary, AppColors.onGattoYellow);
+  });
+
   testWidgets('a failed sign-in offers Try again', (t) async {
     final s = _FakeServices(signInFailures: 1);
     await t.pumpWidget(
-      ViaggioRoot(
+      GattoRoot(
         start: () => bootstrap(s, sanity: _sanity),
         extraOverrides: [
           reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),
