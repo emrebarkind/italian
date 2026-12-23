@@ -79,6 +79,12 @@ class UserRepository {
     'tripDate': p.tripDate == null ? null : dateOnlyString(p.tripDate!),
     'biggestFear': p.biggestFear,
     'onboardingRoleplayDone': p.onboardingRoleplayDone,
+    'selfLevel': p.selfLevel,
+    'reviewPromptAnswer': p.reviewPromptAnswer,
+    'highlightedPlan': p.highlightedPlan,
+    'onboardingCompletedAt': p.onboardingCompletedAt == null
+        ? null
+        : Timestamp.fromDate(p.onboardingCompletedAt!),
   };
 
   /// Records when a day was first opened. Write-only (no read, works
@@ -201,6 +207,12 @@ class UserRepository {
       tripDate: tripDate == null ? null : DateTime.parse(tripDate),
       biggestFear: m['biggestFear'] as String?,
       onboardingRoleplayDone: m['onboardingRoleplayDone'] as bool? ?? false,
+      selfLevel: m['selfLevel'] as String?,
+      reviewPromptAnswer: m['reviewPromptAnswer'] as String?,
+      highlightedPlan: m['highlightedPlan'] as String?,
+      onboardingCompletedAt: (m['onboardingCompletedAt'] as Timestamp?)
+          ?.toDate()
+          .toUtc(),
     );
   }
 }

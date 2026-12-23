@@ -24,7 +24,34 @@ void main() {
         'biggest_fear': 'none',
         'level': 'A1',
         'daily_minutes': 10,
+        'primary_fear': 'none',
+        'self_level': 'unknown',
+        'trip_city_primary': 'none',
+        'highlighted_plan': path == LearningPath.trip ? 'trip_pass' : 'annual',
       });
     });
   }
+
+  test('trip with a fear, cities and a self-reported level', () {
+    final profile = UserProfile(
+      path: LearningPath.trip,
+      name: 'Ada',
+      reason: 'travel',
+      interests: const [],
+      measuredLevel: 'a0',
+      dailyMinutes: 5,
+      reminderTime: '08:00',
+      timezone: 'UTC',
+      streak: const StreakState.initial(),
+      tripCities: const ['venice', 'rome'],
+      biggestFear: 'fast_replies',
+      selfLevel: 'rusty',
+    );
+    final a = paywallAttributes(profile, DateTime(2027));
+    expect(a['primary_fear'], 'fast_replies');
+    expect(a['biggest_fear'], 'fast_replies');
+    expect(a['self_level'], 'rusty');
+    expect(a['trip_city_primary'], 'venice');
+    expect(a['highlighted_plan'], 'trip_pass');
+  });
 }

@@ -13,6 +13,51 @@ abstract class Analytics {
 
   void onboardingStep(String step) => _send('onboarding_step', {'step': step});
 
+  void onboardingStepViewed(String stepName, int stepIndex, String path) =>
+      _send('onboarding_step_viewed', {
+        'step': stepName,
+        'step_index': stepIndex,
+        'path': path,
+      });
+  void onboardingStepCompleted(String stepName, int stepIndex, String path) =>
+      _send('onboarding_step_completed', {
+        'step': stepName,
+        'step_index': stepIndex,
+        'path': path,
+      });
+  void onboardingAhaCompleted({
+    required int phrasesCount,
+    required bool timedOut,
+    required bool usedVoice,
+  }) => _send('onboarding_aha_completed', {
+    'phrases_count': phrasesCount,
+    'timed_out': timedOut,
+    'used_voice': usedVoice,
+  });
+  void reviewPromptShown() => _send('review_prompt_shown', const {});
+  void reviewPromptAnswered(String answer) =>
+      _send('review_prompt_answered', {'answer': answer});
+  void paywallPresented(String placement, String highlightedPlan) => _send(
+    'paywall_presented',
+    {'placement': placement, 'highlighted_plan': highlightedPlan},
+  );
+  void onboardingCompleted({required String path, required int durationSec}) =>
+      _send('onboarding_completed', {
+        'path': path,
+        'duration_sec': durationSec,
+      });
+
+  /// Person properties (PostHog person, Firebase user properties). Fire and
+  /// forget like events.
+  void setUserProperties(Map<String, Object> properties) {
+    try {
+      unawaited(applyUserProperties(properties).catchError((Object _) {}));
+    } catch (_) {}
+  }
+
+  /// Sink hook for [setUserProperties]; no-op unless a sink supports it.
+  Future<void> applyUserProperties(Map<String, Object> properties) async {}
+
   void flowStepStart(String dayId, FlowStep step) =>
       _send('flow_step_start', {'day': dayId, 'step': step.name});
 
@@ -63,6 +108,17 @@ class FanOutAnalytics extends Analytics {
       sinks.map((sink) async {
         try {
           await sink.log(name, params);
+        } catch (_) {}
+      }),
+    );
+  }
+
+  @override
+  Future<void> applyUserProperties(Map<String, Object> properties) async {
+    await Future.wait(
+      sinks.map((sink) async {
+        try {
+          await sink.applyUserProperties(properties);
         } catch (_) {}
       }),
     );

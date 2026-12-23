@@ -59,6 +59,19 @@ const interestChoices = <Choice>[
 
 const minuteChoices = <int>[5, 10, 15];
 
+const _commitment = {5: 'Casual', 10: 'Regular', 15: 'Serious'};
+
+/// "10 min · Regular": the daily minutes with a commitment label.
+String minuteLabel(int minutes) => _commitment[minutes] == null
+    ? '$minutes min'
+    : '$minutes min · ${_commitment[minutes]}';
+
+const selfLevelChoices = <Choice>[
+  Choice('beginner', 'Complete beginner — starting from zero'),
+  Choice('few_words', 'I know a few words'),
+  Choice('rusty', 'Rusty — studied before'),
+];
+
 /// Reminder times as "HH:mm".
 const reminderChoices = <String>['08:00', '12:30', '19:00', '21:00'];
 
@@ -93,6 +106,10 @@ const cafeIntro = ScriptLine(
 const askInterests = ScriptLine(
   'interests',
   'Dai, tell me what you love. Pick up to $maxInterests and I will build your trip around them.',
+);
+const askSelfLevel = ScriptLine(
+  'self_level',
+  'How much Italian do you know already?',
 );
 const askLevel = ScriptLine(
   'level',

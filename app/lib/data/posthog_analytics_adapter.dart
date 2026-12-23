@@ -10,4 +10,9 @@ class PosthogAnalyticsAdapter extends Analytics {
   @override
   Future<void> log(String name, Map<String, Object> params) =>
       _client.capture(eventName: name, properties: params);
+
+  /// PostHog `$set`: updates the current person without re-identifying.
+  @override
+  Future<void> applyUserProperties(Map<String, Object> properties) =>
+      _client.capture(eventName: r'$set', userProperties: properties);
 }

@@ -137,6 +137,42 @@ void main() {
     );
   });
 
+  test('conversion fields round-trip and default to null', () async {
+    final p = tripProfile.copyWith(
+      selfLevel: 'few_words',
+      reviewPromptAnswer: 'yes',
+      highlightedPlan: 'trip_pass',
+      onboardingCompletedAt: DateTime.utc(2026, 12, 23, 9, 30),
+    );
+    await repo.saveOnboarding(p);
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['selfLevel'], 'few_words');
+    expect(d['reviewPromptAnswer'], 'yes');
+    expect(d['highlightedPlan'], 'trip_pass');
+    expect(d['onboardingCompletedAt'], isA<Timestamp>());
+    final read = (await repo.watchProfile().first)!;
+    expect(read, p);
+    expect(read.onboardingCompletedAt, DateTime.utc(2026, 12, 23, 9, 30));
+
+    await db.doc('users/u2').set({
+      'name': 'Old',
+      'reason': 'food',
+      'interests': <String>[],
+      'measuredLevel': 'a0',
+      'dailyMinutes': 10,
+      'reminderTime': '19:00',
+      'timezone': 'UTC',
+    });
+    final legacy = (await UserRepository(
+      firestore: db,
+      uid: 'u2',
+    ).watchProfile().first)!;
+    expect(legacy.selfLevel, isNull);
+    expect(legacy.reviewPromptAnswer, isNull);
+    expect(legacy.highlightedPlan, isNull);
+    expect(legacy.onboardingCompletedAt, isNull);
+  });
+
   test('markStepDone twice does not duplicate doneSteps', () async {
     await repo.markStepDone('day-1', FlowStep.game);
     await repo.markStepDone('day-1', FlowStep.game);

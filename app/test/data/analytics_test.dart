@@ -13,6 +13,36 @@ void main() {
         .log('purchase', {'product_id': 'gatto_annual'});
     expect(sink.named('purchase'), hasLength(1));
   });
+  test('onboarding funnel helpers', () {
+    final a = RecordingAnalytics();
+    a.onboardingStepViewed('cities', 2, 'trip');
+    a.onboardingStepCompleted('cities', 2, 'trip');
+    a.onboardingAhaCompleted(phrasesCount: 3, timedOut: false, usedVoice: true);
+    a.reviewPromptShown();
+    a.reviewPromptAnswered('yes');
+    a.paywallPresented('onboarding_win', 'trip_pass');
+    a.onboardingCompleted(path: 'trip', durationSec: 180);
+    expect(a.events.map((e) => '${e.name} ${jsonEncode(e.params)}').toList(), [
+      'onboarding_step_viewed {"step":"cities","step_index":2,"path":"trip"}',
+      'onboarding_step_completed {"step":"cities","step_index":2,"path":"trip"}',
+      'onboarding_aha_completed {"phrases_count":3,"timed_out":false,"used_voice":true}',
+      'review_prompt_shown {}',
+      'review_prompt_answered {"answer":"yes"}',
+      'paywall_presented {"placement":"onboarding_win","highlighted_plan":"trip_pass"}',
+      'onboarding_completed {"path":"trip","duration_sec":180}',
+    ]);
+  });
+
+  test('user properties reach every sink and never throw', () async {
+    final sink = RecordingAnalytics();
+    final fan = FanOutAnalytics([_Broken(), sink]);
+    fan.setUserProperties({'learning_path': 'trip'});
+    await Future<void>.delayed(Duration.zero);
+    expect(sink.userProperties, [
+      {'learning_path': 'trip'},
+    ]);
+  });
+
   test('typed helpers emit the exact event names and params', () {
     final a = RecordingAnalytics();
     a.onboardingStep('name');
@@ -73,5 +103,9 @@ void main() {
 class _Broken extends Analytics {
   @override
   Future<void> log(String name, Map<String, Object> params) =>
+      throw StateError('boom');
+
+  @override
+  Future<void> applyUserProperties(Map<String, Object> properties) =>
       throw StateError('boom');
 }
