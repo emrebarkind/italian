@@ -80,3 +80,5 @@ const skipAhead = ScriptLine(
 
 ScriptLine nicePlan(String name) =>
     ScriptLine('hello', 'Piacere, $name! Lovely to meet you.');
+
+const winLine = ScriptLine('win', 'You just ordered in Italian!');
