@@ -6,6 +6,7 @@ import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/journey/journey_screen.dart';
 
@@ -19,14 +20,20 @@ void main() {
     repo = UserRepository(firestore: db, uid: 'u1');
   });
 
-  Future<void> pump(WidgetTester t, {DateTime? now}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    DateTime? now,
+    FakeContentRepository? content,
+  }) async {
     await t.binding.setSurfaceSize(const Size(430, 2400));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
-          contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+          contentRepositoryProvider.overrideWithValue(
+            content ?? FakeContentRepository(),
+          ),
           nowProvider.overrideWithValue(() => now ?? DateTime(2026, 12, 22, 9)),
         ],
         child: MaterialApp(
@@ -68,6 +75,28 @@ void main() {
     }
     expect(find.byKey(const ValueKey('region-lock-rome')), findsNothing);
     expect(find.byKey(const ValueKey('region-lock-sicily')), findsOneWidget);
+  });
+
+  testWidgets('a region name that already names its area is not repeated', (
+    t,
+  ) async {
+    await pump(
+      t,
+      content: FakeContentRepository(
+        regionList: const [
+          Region(
+            id: 'rome',
+            name: 'Rome (Lazio)',
+            order: 1,
+            cefr: 'A0',
+            isOpen: true,
+          ),
+        ],
+      ),
+    );
+    expect(find.text('Rome (Lazio)'), findsOneWidget);
+    expect(find.text('A0'), findsOneWidget);
+    expect(find.text('Lazio · A0'), findsNothing);
   });
 
   testWidgets('regions are listed in order', (t) async {

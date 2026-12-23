@@ -1,3 +1,5 @@
+import 'level_test.dart';
+
 /// One thing Giulia says. [audioAssetKey] is reserved for pre-recorded audio.
 class ScriptLine {
   const ScriptLine(this.id, this.text, {this.audioAssetKey});
@@ -59,7 +61,18 @@ const askMinutes = ScriptLine(
   'How much time can you give me each day?',
 );
 const askReminder = ScriptLine('reminder', 'When should I nudge you?');
-const startRome = ScriptLine('rome', 'We start in Rome');
+const startRome = ScriptLine('rome', 'We start in Rome.');
+
+/// Giulia's reaction to the level test, said before the next question.
+ScriptLine levelResult(Cefr level) => level == Cefr.a0
+    ? const ScriptLine(
+        'level_result',
+        "Perfetto, a fresh start! We'll begin with the very first words.",
+      )
+    : ScriptLine(
+        'level_result',
+        'Ottimo! You already know some Italian, about ${level.name.toUpperCase()}.',
+      );
 const skipAhead = ScriptLine(
   'skip',
   'Further regions are coming soon — you can breeze through Rome.',

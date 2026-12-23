@@ -99,7 +99,8 @@ class _RegionCard extends StatelessWidget {
     final palette = RegionPalette.of(id);
     final text = Theme.of(context).textTheme;
     final showDays = open && days != null;
-    final subtitle = [if (area != name) area, ?cefr].join(' · ');
+    // Sanity names may already include the area ("Rome (Lazio)").
+    final subtitle = [if (!name.contains(area)) area, ?cefr].join(' · ');
     return Semantics(
       container: true,
       label: open ? name : '$name, locked',

@@ -118,6 +118,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
     _advance(() {
       _level = scoreLevelTest(_answers);
+      _say(levelResult(_level));
       _say(askMinutes);
       _step = _Step.minutes;
     });

@@ -8,6 +8,7 @@ import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/giulia/giulia_avatar.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
+import 'package:viaggio/features/onboarding/onboarding_script.dart';
 
 import '../../support/fakes.dart';
 
@@ -109,9 +110,10 @@ void main() {
     for (final w in levelTestWords) {
       await tapText(t, w.isPseudo ? 'Not sure' : 'I know it');
     }
+    expect(find.text(levelResult(Cefr.b1).text), findsOneWidget);
     await tapText(t, '10 min');
     await tapText(t, '19:00');
-    expect(find.text('We start in Rome'), findsOneWidget);
+    expect(find.text('We start in Rome.'), findsOneWidget);
     expect(
       find.text(
         'Further regions are coming soon — you can breeze through Rome.',
@@ -143,9 +145,10 @@ void main() {
     for (var i = 0; i < levelTestWords.length; i++) {
       await tapText(t, 'Not sure');
     }
+    expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
     await tapText(t, '5 min');
     await tapText(t, '08:00');
-    expect(find.text('We start in Rome'), findsOneWidget);
+    expect(find.text('We start in Rome.'), findsOneWidget);
     expect(find.textContaining('Further regions'), findsNothing);
   });
 
