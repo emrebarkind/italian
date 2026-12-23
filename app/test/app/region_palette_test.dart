@@ -4,7 +4,7 @@ import 'package:viaggio/app/region_palette.dart';
 
 void main() {
   test('rome accent is terracotta', () {
-    expect(RegionPalette.of('rome').accent, const Color(0xFFC0583A));
+    expect(RegionPalette.of('rome').accent, const Color(0xFFAF5035));
   });
 
   test('unknown region falls back to rome', () {
@@ -44,6 +44,39 @@ void main() {
 
     expect(
       contrast(AppColors.onGattoYellow, AppColors.gattoYellow),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+  }
+
+  test('text on every region accent passes WCAG AA (4.5:1)', () {
+    for (final id in const [
+      'rome',
+      'tuscany',
+      'milan',
+      'venice',
+      'naples',
+      'puglia',
+      'sicily',
+      'sardinia',
+    ]) {
+      final p = RegionPalette.of(id);
+      expect(
+        contrast(p.onAccent, p.accent),
+        greaterThanOrEqualTo(4.5),
+        reason: id,
+      );
+    }
+  });
+
+  test('Rome accent reads as text on paper (text buttons, links)', () {
+    expect(
+      contrast(RegionPalette.rome.accent, AppColors.paper),
       greaterThanOrEqualTo(4.5),
     );
   });

@@ -35,7 +35,9 @@ class RegionPalette {
   );
 
   static const rome = RegionPalette(
-    accent: Color(0xFFC0583A),
+    // Darkened from #C0583A to pass WCAG AA: 5.2:1 under white text,
+    // 4.6:1 as text on paper.
+    accent: Color(0xFFAF5035),
     accentSoft: Color(0xFFF1D5CB),
     onAccent: _light,
   );
@@ -73,7 +75,7 @@ class RegionPalette {
       onAccent: _dark,
     ),
     'sardinia': RegionPalette(
-      accent: Color(0xFF3E8E7E),
+      accent: Color(0xFF34776A), // AA: 5.3:1 under white text
       accentSoft: Color(0xFFCDE5DF),
       onAccent: _light,
     ),

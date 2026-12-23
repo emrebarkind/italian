@@ -158,6 +158,17 @@ void main() {
     },
   );
 
+  testWidgets('the card front is a labelled button for VoiceOver', (t) async {
+    final handle = t.ensureSemantics();
+    await saveProfile();
+    await addCard('w_ciao');
+    await pump(t, dayId: 'rome-1');
+    final node = t.getSemantics(find.byKey(const ValueKey('card-front')));
+    expect(node.flagsCollection.isButton, isTrue);
+    expect(node.hint, 'Shows the answer');
+    handle.dispose();
+  });
+
   testWidgets(
     'an orphan card (word no longer exists) is skipped once every day loaded',
     (t) async {

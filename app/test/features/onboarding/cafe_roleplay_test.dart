@@ -100,4 +100,16 @@ void main() {
     await t.pump(const Duration(seconds: 10));
     expect(results, hasLength(1));
   });
+
+  testWidgets('VoiceOver can complete a voice turn with a single tap action', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    await pump(t, voice: true);
+    final say = find.semantics.byLabel('Hold to say it');
+    t.semantics.tap(say);
+    await t.pump();
+    expect(find.text('2 / 3'), findsOneWidget);
+    handle.dispose();
+  });
 }

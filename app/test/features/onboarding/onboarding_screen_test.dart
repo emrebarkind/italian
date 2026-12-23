@@ -302,9 +302,7 @@ void main() {
       await tapText(tester, "Let's practise");
       await cafeToReadiness(tester);
       expect(
-        find.text(
-          'Your Rome & Naples readiness plan: 24 days · 5 min/day',
-        ),
+        find.text('Your Rome & Naples readiness plan: 24 days · 5 min/day'),
         findsOneWidget,
       );
       expect(

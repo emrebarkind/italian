@@ -441,6 +441,19 @@ void main() {
     expect(find.text('Thanks, an editor will review it.'), findsOneWidget);
   });
 
+  testWidgets('VoiceOver can report a Gatto reply with a long-press action', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    await pump(t);
+    transport.emit(const GattoSpeaking('Il Colosseo è a Milano.', null));
+    await t.pump();
+    t.semantics.longPress(find.semantics.byLabel('Il Colosseo è a Milano.'));
+    await t.pumpAndSettle();
+    expect(find.text('Report this reply'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('reporting a reply logs chat_flag', (t) async {
     await pump(t);
     transport.emit(const GattoSpeaking('Il Colosseo è a Milano.', null));

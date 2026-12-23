@@ -98,4 +98,17 @@ void main() {
       '"Grazie!"',
     );
   });
+
+  testWidgets('story words are buttons for VoiceOver', (t) async {
+    final handle = t.ensureSemantics();
+    var tapped = 0;
+    await pump(t, const [
+      WordSegment('w_grazie', 'Grazie'),
+    ], onTap: (_) => tapped++);
+    final node = t.getSemantics(find.byKey(const ValueKey('word-w_grazie')));
+    expect(node.flagsCollection.isButton, isTrue);
+    t.semantics.tap(find.semantics.byLabel('Grazie'));
+    expect(tapped, 1);
+    handle.dispose();
+  });
 }

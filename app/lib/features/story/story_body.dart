@@ -133,16 +133,20 @@ class StoryBody extends StatelessWidget {
                     key: ValueKey('word-$wordId'),
                     behavior: HitTestBehavior.opaque,
                     onTap: () => onWordTap(word),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: highlighted
-                            ? palette.accent.withValues(alpha: .25)
-                            : palette.accentSoft,
-                        border: Border(
-                          bottom: BorderSide(color: palette.accent, width: 2),
+                    // A tappable word reads as a button to VoiceOver.
+                    child: Semantics(
+                      button: true,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: highlighted
+                              ? palette.accent.withValues(alpha: .25)
+                              : palette.accentSoft,
+                          border: Border(
+                            bottom: BorderSide(color: palette.accent, width: 2),
+                          ),
                         ),
+                        child: Text(surface, style: style),
                       ),
-                      child: Text(surface, style: style),
                     ),
                   ),
                   if (trail != null) plain(trail, offset + surface.length),

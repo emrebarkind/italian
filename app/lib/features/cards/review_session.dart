@@ -340,77 +340,81 @@ class _CardView extends StatelessWidget {
           Text(position, style: text.labelLarge),
           const SizedBox(height: 12),
           Expanded(
-            child: GestureDetector(
+            child: Semantics(
               key: const ValueKey('card-front'),
-              behavior: HitTestBehavior.opaque,
-              onTap: flipped ? null : onFlip,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: RegionPalette.rome.accentSoft,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Pictures are optional: without one the card is
-                    // text-first instead of showing an empty box.
-                    if (word.imageUrl != null) ...[
-                      SizedBox(
-                        key: const ValueKey('card-image'),
-                        height: 160,
-                        width: 160,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.network(
-                            word.imageUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                const _ImagePlaceholder(),
+              button: !flipped,
+              hint: flipped ? null : 'Shows the answer',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: flipped ? null : onFlip,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: RegionPalette.rome.accentSoft,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Pictures are optional: without one the card is
+                      // text-first instead of showing an empty box.
+                      if (word.imageUrl != null) ...[
+                        SizedBox(
+                          key: const ValueKey('card-image'),
+                          height: 160,
+                          width: 160,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.network(
+                              word.imageUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const _ImagePlaceholder(),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            italian,
-                            style: text.headlineLarge,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        if (word.audioUrl != null)
-                          IconButton(
-                            key: const ValueKey('card-audio'),
-                            tooltip: 'Play pronunciation',
-                            icon: const Icon(Icons.volume_up),
-                            onPressed: onAudio,
-                          ),
+                        const SizedBox(height: 16),
                       ],
-                    ),
-                    if (flipped) ...[
-                      const Divider(height: 32),
-                      Text(
-                        word.english,
-                        style: text.titleLarge,
-                        textAlign: TextAlign.center,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              italian,
+                              style: text.headlineLarge,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          if (word.audioUrl != null)
+                            IconButton(
+                              key: const ValueKey('card-audio'),
+                              tooltip: 'Play pronunciation',
+                              icon: const Icon(Icons.volume_up),
+                              onPressed: onAudio,
+                            ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(word.exampleIt, textAlign: TextAlign.center),
-                      Text(
-                        word.exampleEn,
-                        style: text.bodyMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                    ] else ...[
-                      const SizedBox(height: 12),
-                      Text('Tap to flip', style: text.bodySmall),
+                      if (flipped) ...[
+                        const Divider(height: 32),
+                        Text(
+                          word.english,
+                          style: text.titleLarge,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(word.exampleIt, textAlign: TextAlign.center),
+                        Text(
+                          word.exampleEn,
+                          style: text.bodyMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 12),
+                        Text('Tap to flip', style: text.bodySmall),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
