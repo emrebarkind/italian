@@ -40,6 +40,13 @@ beforeEach(async () => {
 })
 
 describe('users tree', () => {
+  it('entitlements are owner-read and server-write only', async () => {
+    const owner = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(getDoc(doc(owner, 'entitlements/alice')))
+    await assertFails(getDoc(doc(owner, 'entitlements/bob')))
+    await assertFails(setDoc(doc(owner, 'entitlements/alice'), {premiumUntil: 1}))
+    await assertFails(setDoc(doc(owner, 'entitlements/alice/events/id'), {}))
+  })
   it('owner can read and write own profile and subcollections', async () => {
     const db = env.authenticatedContext('alice').firestore()
     await assertSucceeds(getDoc(doc(db, 'users/alice')))

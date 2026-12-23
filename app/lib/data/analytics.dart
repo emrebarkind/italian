@@ -29,6 +29,14 @@ abstract class Analytics {
 
   void chatFlag() => _send('chat_flag', const {});
 
+  void paywallShown(String placement) =>
+      _send('paywall_shown', {'placement': placement});
+  void paywallResult(String placement, String outcome) =>
+      _send('paywall_result', {'placement': placement, 'outcome': outcome});
+  void reviewPrompted() => _send('review_prompted', const {});
+  void purchase(String productId) =>
+      _send('purchase', {'product_id': productId});
+
   void _send(String name, Map<String, Object> params) {
     try {
       unawaited(log(name, params).catchError((Object _) {}));
@@ -44,6 +52,21 @@ class NoopAnalytics extends Analytics {
 
   @override
   Future<void> log(String name, Map<String, Object> params) async {}
+}
+
+class FanOutAnalytics extends Analytics {
+  const FanOutAnalytics(this.sinks);
+  final List<Analytics> sinks;
+  @override
+  Future<void> log(String name, Map<String, Object> params) async {
+    await Future.wait(
+      sinks.map((sink) async {
+        try {
+          await sink.log(name, params);
+        } catch (_) {}
+      }),
+    );
+  }
 }
 
 /// Measures step and day durations in memory and emits the matching events.

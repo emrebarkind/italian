@@ -14,6 +14,12 @@ import 'package:path_provider/path_provider.dart';
 import '../data/analytics.dart';
 import '../data/content_repository.dart';
 import '../data/firebase_analytics_adapter.dart';
+import '../data/posthog_analytics_adapter.dart';
+import '../data/purchases.dart';
+import '../data/revenuecat_purchases.dart';
+import '../data/review_prompt.dart';
+import '../features/paywall/paywall_service.dart';
+import '../features/paywall/superwall_paywall_service.dart';
 import '../data/user_repository.dart';
 import '../features/chat/chat_api.dart';
 import '../firebase_options.dart';
@@ -113,17 +119,50 @@ Future<BootstrapResult> bootstrap(
   assert(firebaseReady);
 
   final uid = await services.signIn();
-  return BootstrapReady(
-    uid: uid,
-    overrides: [
-      userRepositoryProvider.overrideWithValue(services.userRepository(uid)),
-      contentRepositoryProvider.overrideWithValue(
-        services.contentRepository(sanity),
-      ),
-      chatApiProvider.overrideWithValue(services.chatApi(uid)),
-      analyticsProvider.overrideWithValue(services.analytics()),
-    ],
-  );
+  final overrides = <Override>[
+    userRepositoryProvider.overrideWithValue(services.userRepository(uid)),
+    contentRepositoryProvider.overrideWithValue(
+      services.contentRepository(sanity),
+    ),
+    chatApiProvider.overrideWithValue(services.chatApi(uid)),
+  ];
+  Analytics analytics = services.analytics();
+  if (services is FirebaseBootstrapServices && Platform.isIOS) {
+    const posthogKey = String.fromEnvironment('POSTHOG_API_KEY');
+    const revenueKey = String.fromEnvironment('REVENUECAT_IOS_KEY');
+    const wallKey = String.fromEnvironment('SUPERWALL_API_KEY');
+    const timeout = Duration(seconds: 5);
+    if (posthogKey.isNotEmpty) {
+      try {
+        final posthog = PosthogAnalyticsAdapter();
+        await posthog.setup(posthogKey).timeout(timeout);
+        await posthog.identify(uid).timeout(timeout);
+        analytics = FanOutAnalytics([analytics, posthog]);
+      } catch (_) {}
+    }
+    if (revenueKey.isNotEmpty) {
+      final purchases = RevenueCatPurchases(revenueKey, () async {
+        final doc = await FirebaseFirestore.instance
+            .doc('entitlements/$uid')
+            .get();
+        return (doc.data()?['tripPassUntil'] as Timestamp?)?.toDate();
+      });
+      try {
+        await purchases.identify(uid).timeout(timeout);
+        overrides.add(purchasesProvider.overrideWithValue(purchases));
+        overrides.add(
+          reviewPromptProvider.overrideWithValue(InAppReviewPrompt(analytics)),
+        );
+        if (wallKey.isNotEmpty) {
+          final wall = SuperwallPaywallService(purchases, analytics);
+          await wall.configure(wallKey, uid).timeout(timeout);
+          overrides.add(paywallServiceProvider.overrideWithValue(wall));
+        }
+      } catch (_) {}
+    }
+  }
+  overrides.add(analyticsProvider.overrideWithValue(analytics));
+  return BootstrapReady(uid: uid, overrides: overrides);
 }
 
 /// The real services: Firebase (Auth, Firestore, Functions, Analytics) and

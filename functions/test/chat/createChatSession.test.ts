@@ -36,6 +36,7 @@ beforeEach(async () => {
     content,
     conversationToken: tokenCalls,
     freeChatMinutesPerDay: async () => 5,
+    entitled: async () => false,
     now: () => now,
   }
   await db.doc(`users/${uid}`).set({
@@ -51,6 +52,13 @@ async function useFreeMinutes(minutes: number) {
 }
 
 describe('createChatSession', () => {
+  it('caps entitled free chat at 30 minutes', async () => {
+    deps.entitled = async () => true
+    await useFreeMinutes(29)
+    await createChatSession(deps, uid, {mode:'free'})
+    await useFreeMinutes(30)
+    await expect(createChatSession(deps, uid, {mode:'free'})).rejects.toMatchObject({code:'resource-exhausted'})
+  })
   it('requires sign-in', async () => {
     await expect(createChatSession(deps, undefined, { mode: 'free' })).rejects.toMatchObject({
       code: 'unauthenticated',
