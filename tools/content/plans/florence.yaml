@@ -1,0 +1,125 @@
+# Florence (A0), 7 days. Drafted for Task 5; the editor confirms themes and
+# the painting file before generating. Word ids must be unique across the
+# dataset (checked by test/plans.test.ts).
+region: florence
+cefr: A0
+days:
+  - number: 1
+    theme: Il Rinascimento
+    category: Art
+    targetWords:
+      - { italian: "l'arte", english: "art" }
+      - { italian: "la dea", english: "goddess" }
+      - { italian: "la conchiglia", english: "shell" }
+      - { italian: "i capelli", english: "hair" }
+      - { italian: "il vento", english: "wind" }
+      - { italian: "il fiore", english: "flower" }
+    phrases: ["Guarda la conchiglia!", "Che bella arte!"]
+    game: painting
+    painting:
+      # Public-domain candidate; the editor confirms the exact file and licence.
+      title: The Birth of Venus
+      artist: Sandro Botticelli
+      year: c. 1485
+      imageSource: https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg
+    chat:
+      giuliaRole: A guide at the Uffizi, standing in front of Botticelli's Venus
+      userTask: Say hello and name three things you see in the painting.
+
+  - number: 2
+    theme: In trattoria
+    category: Food
+    targetWords:
+      - { italian: "la bistecca", english: "steak" }
+      - { italian: "il tavolo", english: "table" }
+      - { italian: "il menù", english: "menu" }
+      - { italian: "la carne", english: "meat" }
+      - { italian: "il pane", english: "bread" }
+      - { italian: "per due", english: "for two" }
+    phrases: ["Un tavolo per due, per favore.", "Vorrei la bistecca alla fiorentina."]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A waiter at a busy trattoria in Florence
+      userTask: Ask for a table for two, then order the steak and some bread.
+
+  - number: 3
+    theme: Mercato Centrale
+    category: Shopping
+    targetWords:
+      - { italian: "il formaggio", english: "cheese" }
+      - { italian: "il prosciutto", english: "cured ham" }
+      - { italian: "l'olio", english: "oil" }
+      - { italian: "un etto", english: "100 grams" }
+      - { italian: "assaggiare", english: "to taste" }
+    phrases: ["Posso assaggiare?", "Un etto di prosciutto, per favore."]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A cheese seller at the Mercato Centrale
+      userTask: Ask to taste a cheese, then buy 100 grams of ham.
+
+  - number: 4
+    theme: Uffizi e Duomo
+    category: Sightseeing
+    targetWords:
+      - { italian: "la cupola", english: "dome" }
+      - { italian: "la chiesa", english: "church" }
+      - { italian: "l'ingresso", english: "entrance" }
+      - { italian: "la fila", english: "queue" }
+      - { italian: "aperto", english: "open" }
+      - { italian: "chiuso", english: "closed" }
+    phrases: ["Dov'è l'ingresso?", "È aperto oggi?"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A ticket officer at the Duomo
+      userTask: Ask where the entrance is and whether the dome is open today.
+
+  - number: 5
+    theme: Il mercato della pelle
+    category: Shopping
+    targetWords:
+      - { italian: "la borsa", english: "bag" }
+      - { italian: "la pelle", english: "leather" }
+      - { italian: "il portafoglio", english: "wallet" }
+      - { italian: "lo sconto", english: "discount" }
+      - { italian: "troppo caro", english: "too expensive" }
+    phrases: ["C'è uno sconto?", "È troppo caro per me."]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A leather seller at the San Lorenzo market
+      userTask: Ask the price of a wallet, say it is too expensive and ask for a discount.
+
+  - number: 6
+    theme: Gelato e aperitivo
+    category: Food
+    targetWords:
+      - { italian: "il gelato", english: "ice cream" }
+      - { italian: "la coppetta", english: "cup (for ice cream)" }
+      - { italian: "il cono", english: "cone" }
+      - { italian: "il gusto", english: "flavour" }
+      - { italian: "lo spritz", english: "spritz (aperitif)" }
+    phrases: ["Una coppetta con due gusti, per favore.", "Uno spritz, per favore."]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A gelato maker at a shop near Ponte Vecchio
+      userTask: Order a cup with two flavours and ask what the best flavour is.
+
+  - number: 7
+    theme: In treno
+    category: Travel
+    targetWords:
+      - { italian: "il treno", english: "train" }
+      - { italian: "il binario", english: "platform" }
+      - { italian: "la stazione", english: "station" }
+      - { italian: "andata e ritorno", english: "return (ticket)" }
+      - { italian: "a che ora", english: "at what time" }
+    phrases: ["Un biglietto di andata e ritorno per Pisa, per favore.", "Da quale binario parte?"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A ticket clerk at Santa Maria Novella station
+      userTask: Buy a return ticket to Pisa and ask which platform and what time the train leaves.

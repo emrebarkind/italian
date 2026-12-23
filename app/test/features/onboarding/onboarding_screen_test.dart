@@ -302,7 +302,9 @@ void main() {
       await tapText(tester, "Let's practise");
       await cafeToReadiness(tester);
       expect(
-        find.text('Your Rome & Amalfi Coast readiness plan: 24 days · 5 min/day'),
+        find.text(
+          'Your Rome & Amalfi Coast readiness plan: 24 days · 5 min/day',
+        ),
         findsOneWidget,
       );
       expect(
@@ -410,9 +412,10 @@ void main() {
     await tapText(t, 'Yes, love it');
 
     final viewed = analytics.named('onboarding_step_viewed');
-    expect([for (final v in viewed) v['step_index']], [
-      for (var i = 0; i < viewed.length; i++) i,
-    ]);
+    expect(
+      [for (final v in viewed) v['step_index']],
+      [for (var i = 0; i < viewed.length; i++) i],
+    );
     expect(viewed.first, {'step': 'name', 'step_index': 0, 'path': 'unknown'});
     expect(viewed.last['step'], 'reviewAsk');
     expect(viewed.last['path'], 'trip');
@@ -520,7 +523,10 @@ void main() {
     expect(find.text('Enjoying Gatto so far?'), findsNothing);
     expect(offers.calls, ['attributes', 'onboarding_win']);
     expect(analytics.named('review_prompt_shown'), isEmpty);
-    expect(analytics.named('onboarding_aha_completed').single['timed_out'], true);
+    expect(
+      analytics.named('onboarding_aha_completed').single['timed_out'],
+      true,
+    );
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['onboardingRoleplayDone'], isTrue);
     expect(d['reviewPromptAnswer'], isNull);

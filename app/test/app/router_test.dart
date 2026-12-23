@@ -6,6 +6,9 @@ import 'package:viaggio/app/app.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
+import 'package:go_router/go_router.dart';
+
+import '../features/italy_now/italy_now_fakes.dart';
 
 /// Profile stream that errors for the first [failures] subscriptions.
 class _FlakyProfileRepo extends UserRepository {
@@ -107,5 +110,32 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('screen-cards')), findsOneWidget);
+  });
+
+  testWidgets('/italy-now opens from Today and reads ?city=', (t) async {
+    await t.binding.setSurfaceSize(const Size(430, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          phrasebookRepositoryProvider.overrideWithValue(
+            FakePhrasebookRepository(),
+          ),
+        ],
+        child: const GattoApp(skipOnboarding: true),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('italy-now-entry')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('screen-italy-now')), findsOneWidget);
+
+    GoRouter.of(t.element(find.byKey(const ValueKey('screen-italy-now'))))
+        .go('/italy-now?city=venice');
+    await t.pumpAndSettle();
+    expect(
+      t.widget<FilterChip>(find.byKey(const ValueKey('city-venice'))).selected,
+      isTrue,
+    );
   });
 }

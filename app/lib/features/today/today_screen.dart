@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
+import '../../domain/user/trip_countdown.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/day_unlock_policy.dart';
@@ -105,9 +106,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       },
     );
 
+    final profile = ref.watch(profileProvider).value;
+    final days = daysUntilTrip(profile?.tripDate, now);
     return Scaffold(
       key: const ValueKey('screen-today'),
-      body: SafeArea(child: body),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _ItalyNowEntry(imminent: days != null && days <= 7),
+            Expanded(child: body),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -241,6 +251,38 @@ class _DayView extends ConsumerWidget {
         const SizedBox(height: 4),
         content,
       ],
+    );
+  }
+}
+
+/// Opens the offline phrasebook. Highlighted once the trip is a week away
+/// or under way.
+class _ItalyNowEntry extends StatelessWidget {
+  const _ItalyNowEntry({required this.imminent});
+
+  final bool imminent;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: imminent ? scheme.primaryContainer : null,
+        child: ListTile(
+          key: const ValueKey('italy-now-entry'),
+          leading: const Icon(Icons.translate),
+          title: const Text('In Italy Now'),
+          subtitle: Text(
+            imminent
+                ? 'Your trip is close: survival phrases, offline.'
+                : 'Survival phrases and tips, offline.',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/italy-now'),
+        ),
+      ),
     );
   }
 }
