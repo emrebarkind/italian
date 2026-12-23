@@ -1,0 +1,656 @@
+{
+  "phrases": [
+    {
+      "id": "p_cafe_espresso",
+      "category": "cafe_food",
+      "city": null,
+      "italian": "Un caffè, per favore.",
+      "english": "An espresso, please.",
+      "phonetic": "oon kahf-FEH, pehr fah-VOH-reh",
+      "tags": [
+        "coffee",
+        "bar"
+      ]
+    },
+    {
+      "id": "p_cafe_cappuccino",
+      "category": "cafe_food",
+      "city": null,
+      "italian": "Un cappuccino e un cornetto, per favore.",
+      "english": "A cappuccino and a croissant, please.",
+      "phonetic": "oon kahp-poo-CHEE-noh eh oon kor-NEHT-toh, pehr fah-VOH-reh",
+      "tags": [
+        "breakfast",
+        "coffee"
+      ]
+    },
+    {
+      "id": "p_cafe_table",
+      "category": "cafe_food",
+      "city": null,
+      "italian": "Un tavolo per due, per favore.",
+      "english": "A table for two, please.",
+      "phonetic": "oon TAH-voh-loh pehr DOO-eh, pehr fah-VOH-reh",
+      "tags": [
+        "restaurant"
+      ]
+    },
+    {
+      "id": "p_cafe_bill",
+      "category": "cafe_food",
+      "city": null,
+      "italian": "Il conto, per favore.",
+      "english": "The bill, please.",
+      "phonetic": "eel KOHN-toh, pehr fah-VOH-reh",
+      "tags": [
+        "check",
+        "pay"
+      ]
+    },
+    {
+      "id": "p_cafe_allergy",
+      "category": "cafe_food",
+      "city": null,
+      "italian": "Ho un'allergia a…",
+      "english": "I have an allergy to…",
+      "phonetic": "oh oon ahl-lehr-JEE-ah ah",
+      "tags": [
+        "allergy",
+        "food"
+      ]
+    },
+    {
+      "id": "p_cafe_water",
+      "category": "cafe_food",
+      "city": null,
+      "italian": "Una bottiglia d'acqua naturale, per favore.",
+      "english": "A bottle of still water, please.",
+      "phonetic": "OO-nah boht-TEE-lyah DAHK-kwah nah-too-RAH-leh, pehr fah-VOH-reh",
+      "tags": [
+        "water",
+        "drink"
+      ]
+    },
+    {
+      "id": "p_transit_ticket",
+      "category": "transit",
+      "city": null,
+      "italian": "Un biglietto per…, per favore.",
+      "english": "One ticket to…, please.",
+      "phonetic": "oon bee-LYEHT-toh pehr…, pehr fah-VOH-reh",
+      "tags": [
+        "train",
+        "bus"
+      ]
+    },
+    {
+      "id": "p_transit_platform",
+      "category": "transit",
+      "city": null,
+      "italian": "Da quale binario parte il treno per…?",
+      "english": "Which platform does the train to… leave from?",
+      "phonetic": "dah KWAH-leh bee-NAH-ryoh PAHR-teh eel TREH-noh pehr",
+      "tags": [
+        "train",
+        "platform"
+      ]
+    },
+    {
+      "id": "p_transit_validate",
+      "category": "transit",
+      "city": null,
+      "italian": "Dove posso convalidare il biglietto?",
+      "english": "Where can I validate my ticket?",
+      "phonetic": "DOH-veh POHS-soh kohn-vah-lee-DAH-reh eel bee-LYEHT-toh",
+      "tags": [
+        "ticket",
+        "train",
+        "bus"
+      ]
+    },
+    {
+      "id": "p_transit_stop",
+      "category": "transit",
+      "city": null,
+      "italian": "Questa è la fermata per…?",
+      "english": "Is this the stop for…?",
+      "phonetic": "KWEH-stah eh lah fehr-MAH-tah pehr",
+      "tags": [
+        "bus",
+        "stop"
+      ]
+    },
+    {
+      "id": "p_transit_late",
+      "category": "transit",
+      "city": null,
+      "italian": "Il treno è in ritardo?",
+      "english": "Is the train late?",
+      "phonetic": "eel TREH-noh eh een ree-TAHR-doh",
+      "tags": [
+        "train",
+        "delay"
+      ]
+    },
+    {
+      "id": "p_transit_taxi",
+      "category": "transit",
+      "city": null,
+      "italian": "Mi può chiamare un taxi?",
+      "english": "Could you call me a taxi?",
+      "phonetic": "mee pwoh kyah-MAH-reh oon TAHK-see",
+      "tags": [
+        "taxi"
+      ]
+    },
+    {
+      "id": "p_dir_where",
+      "category": "directions",
+      "city": null,
+      "italian": "Mi scusi, dov'è…?",
+      "english": "Excuse me, where is…?",
+      "phonetic": "mee SKOO-zee, doh-VEH",
+      "tags": [
+        "where"
+      ]
+    },
+    {
+      "id": "p_dir_toilet",
+      "category": "directions",
+      "city": null,
+      "italian": "Dov'è il bagno?",
+      "english": "Where is the restroom?",
+      "phonetic": "doh-VEH eel BAH-nyoh",
+      "tags": [
+        "toilet",
+        "bathroom",
+        "wc"
+      ]
+    },
+    {
+      "id": "p_dir_far",
+      "category": "directions",
+      "city": null,
+      "italian": "È lontano a piedi?",
+      "english": "Is it far on foot?",
+      "phonetic": "eh lohn-TAH-noh ah PYEH-dee",
+      "tags": [
+        "walk",
+        "distance"
+      ]
+    },
+    {
+      "id": "p_dir_lost",
+      "category": "directions",
+      "city": null,
+      "italian": "Mi sono perso. / Mi sono persa.",
+      "english": "I'm lost. (said by a man / by a woman)",
+      "phonetic": "mee SOH-noh PEHR-soh / PEHR-sah",
+      "tags": [
+        "lost"
+      ]
+    },
+    {
+      "id": "p_dir_map",
+      "category": "directions",
+      "city": null,
+      "italian": "Me lo può mostrare sulla mappa?",
+      "english": "Can you show me on the map?",
+      "phonetic": "meh loh pwoh moh-STRAH-reh SOOL-lah MAHP-pah",
+      "tags": [
+        "map"
+      ]
+    },
+    {
+      "id": "p_dir_side",
+      "category": "directions",
+      "city": null,
+      "italian": "A destra o a sinistra?",
+      "english": "Right or left?",
+      "phonetic": "ah DEH-strah oh ah see-NEE-strah",
+      "tags": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "id": "p_shop_price",
+      "category": "shopping",
+      "city": null,
+      "italian": "Quanto costa?",
+      "english": "How much is it?",
+      "phonetic": "KWAHN-toh KOH-stah",
+      "tags": [
+        "price"
+      ]
+    },
+    {
+      "id": "p_shop_card",
+      "category": "shopping",
+      "city": null,
+      "italian": "Posso pagare con la carta?",
+      "english": "Can I pay by card?",
+      "phonetic": "POHS-soh pah-GAH-reh kohn lah KAHR-tah",
+      "tags": [
+        "pay",
+        "card"
+      ]
+    },
+    {
+      "id": "p_shop_look",
+      "category": "shopping",
+      "city": null,
+      "italian": "Sto solo guardando, grazie.",
+      "english": "I'm just looking, thanks.",
+      "phonetic": "stoh SOH-loh gwahr-DAHN-doh, GRAH-tsyeh",
+      "tags": [
+        "browse"
+      ]
+    },
+    {
+      "id": "p_shop_size",
+      "category": "shopping",
+      "city": null,
+      "italian": "Ce l'avete in un'altra taglia?",
+      "english": "Do you have it in another size?",
+      "phonetic": "cheh lah-VEH-teh een oo-NAHL-trah TAH-lyah",
+      "tags": [
+        "clothes",
+        "size"
+      ]
+    },
+    {
+      "id": "p_shop_bag",
+      "category": "shopping",
+      "city": null,
+      "italian": "Mi serve una busta, grazie.",
+      "english": "I need a bag, thanks.",
+      "phonetic": "mee SEHR-veh OO-nah BOO-stah, GRAH-tsyeh",
+      "tags": [
+        "bag"
+      ]
+    },
+    {
+      "id": "p_shop_take",
+      "category": "shopping",
+      "city": null,
+      "italian": "Lo prendo.",
+      "english": "I'll take it.",
+      "phonetic": "loh PREHN-doh",
+      "tags": [
+        "buy"
+      ]
+    },
+    {
+      "id": "p_em_help",
+      "category": "emergency_pharmacy",
+      "city": null,
+      "italian": "Aiuto!",
+      "english": "Help!",
+      "phonetic": "ah-YOO-toh",
+      "tags": [
+        "help",
+        "emergency"
+      ]
+    },
+    {
+      "id": "p_em_call112",
+      "category": "emergency_pharmacy",
+      "city": null,
+      "italian": "Chiami il 112!",
+      "english": "Call 112!",
+      "phonetic": "KYAH-mee eel chehn-toh-DOH-dee-chee",
+      "tags": [
+        "emergency",
+        "police",
+        "ambulance"
+      ]
+    },
+    {
+      "id": "p_em_doctor",
+      "category": "emergency_pharmacy",
+      "city": null,
+      "italian": "Ho bisogno di un medico.",
+      "english": "I need a doctor.",
+      "phonetic": "oh bee-ZOH-nyoh dee oon MEH-dee-koh",
+      "tags": [
+        "doctor"
+      ]
+    },
+    {
+      "id": "p_em_pharmacy",
+      "category": "emergency_pharmacy",
+      "city": null,
+      "italian": "Dov'è la farmacia più vicina?",
+      "english": "Where is the nearest pharmacy?",
+      "phonetic": "doh-VEH lah fahr-mah-CHEE-ah pyoo vee-CHEE-nah",
+      "tags": [
+        "pharmacy",
+        "medicine"
+      ]
+    },
+    {
+      "id": "p_em_headache",
+      "category": "emergency_pharmacy",
+      "city": null,
+      "italian": "Ho mal di testa.",
+      "english": "I have a headache.",
+      "phonetic": "oh mahl dee TEH-stah",
+      "tags": [
+        "pain",
+        "pharmacy"
+      ]
+    },
+    {
+      "id": "p_em_stolen",
+      "category": "emergency_pharmacy",
+      "city": null,
+      "italian": "Mi hanno rubato il portafoglio.",
+      "english": "My wallet has been stolen.",
+      "phonetic": "mee AHN-noh roo-BAH-toh eel por-tah-FOH-lyoh",
+      "tags": [
+        "theft",
+        "police"
+      ]
+    },
+    {
+      "id": "p_pol_sorry",
+      "category": "politeness_tipping",
+      "city": null,
+      "italian": "Scusi, non parlo bene l'italiano.",
+      "english": "Sorry, I don't speak Italian well.",
+      "phonetic": "SKOO-zee, nohn PAHR-loh BEH-neh lee-tah-LYAH-noh",
+      "tags": [
+        "sorry"
+      ]
+    },
+    {
+      "id": "p_pol_slowly",
+      "category": "politeness_tipping",
+      "city": null,
+      "italian": "Può parlare più lentamente, per favore?",
+      "english": "Could you speak more slowly, please?",
+      "phonetic": "pwoh pahr-LAH-reh pyoo lehn-tah-MEHN-teh, pehr fah-VOH-reh",
+      "tags": [
+        "slow"
+      ]
+    },
+    {
+      "id": "p_pol_english",
+      "category": "politeness_tipping",
+      "city": null,
+      "italian": "Parla inglese?",
+      "english": "Do you speak English?",
+      "phonetic": "PAHR-lah een-GLEH-zeh",
+      "tags": [
+        "english"
+      ]
+    },
+    {
+      "id": "p_pol_thanks",
+      "category": "politeness_tipping",
+      "city": null,
+      "italian": "Grazie mille, molto gentile!",
+      "english": "Thank you so much, very kind!",
+      "phonetic": "GRAH-tsyeh MEEL-leh, MOHL-toh jehn-TEE-leh",
+      "tags": [
+        "thanks"
+      ]
+    },
+    {
+      "id": "p_pol_keep",
+      "category": "politeness_tipping",
+      "city": null,
+      "italian": "Tenga il resto.",
+      "english": "Keep the change.",
+      "phonetic": "TEHN-gah eel REH-stoh",
+      "tags": [
+        "tip",
+        "change"
+      ]
+    },
+    {
+      "id": "p_pol_service",
+      "category": "politeness_tipping",
+      "city": null,
+      "italian": "Il servizio è incluso?",
+      "english": "Is service included?",
+      "phonetic": "eel sehr-VEE-tsyoh eh een-KLOO-zoh",
+      "tags": [
+        "tip",
+        "service"
+      ]
+    },
+    {
+      "id": "p_rome_nasone",
+      "category": "cafe_food",
+      "city": "rome",
+      "italian": "Si può bere l'acqua del nasone?",
+      "english": "Can you drink the water from the nasone fountain?",
+      "phonetic": "see pwoh BEH-reh LAHK-kwah dehl nah-ZOH-neh",
+      "tags": [
+        "water",
+        "fountain"
+      ]
+    },
+    {
+      "id": "p_rome_vatican",
+      "category": "transit",
+      "city": "rome",
+      "italian": "Qual è la fermata della metro per i Musei Vaticani?",
+      "english": "Which metro stop is for the Vatican Museums?",
+      "phonetic": "kwah-LEH lah fehr-MAH-tah DEHL-lah MEH-troh pehr ee moo-ZEH-ee vah-tee-KAH-nee",
+      "tags": [
+        "metro",
+        "vatican"
+      ]
+    },
+    {
+      "id": "p_rome_colosseo",
+      "category": "directions",
+      "city": "rome",
+      "italian": "Dove si comprano i biglietti per il Colosseo?",
+      "english": "Where do you buy tickets for the Colosseum?",
+      "phonetic": "DOH-veh see KOHM-prah-noh ee bee-LYEHT-tee pehr eel koh-lohs-SEH-oh",
+      "tags": [
+        "colosseum",
+        "tickets"
+      ]
+    },
+    {
+      "id": "p_flo_bistecca",
+      "category": "cafe_food",
+      "city": "florence",
+      "italian": "Una bistecca alla fiorentina per due, al sangue.",
+      "english": "A Florentine T-bone steak for two, rare.",
+      "phonetic": "OO-nah bee-STEHK-kah AHL-lah fyoh-rehn-TEE-nah pehr DOO-eh, ahl SAHN-gweh",
+      "tags": [
+        "steak",
+        "restaurant"
+      ]
+    },
+    {
+      "id": "p_flo_uffizi",
+      "category": "directions",
+      "city": "florence",
+      "italian": "Dov'è l'ingresso degli Uffizi per chi ha prenotato?",
+      "english": "Where is the Uffizi entrance for booked tickets?",
+      "phonetic": "doh-VEH leen-GREHS-soh DEH-lyee oof-FEE-tsee pehr kee ah preh-noh-TAH-toh",
+      "tags": [
+        "uffizi",
+        "museum"
+      ]
+    },
+    {
+      "id": "p_flo_leather",
+      "category": "shopping",
+      "city": "florence",
+      "italian": "È vera pelle?",
+      "english": "Is it real leather?",
+      "phonetic": "eh VEH-rah PEHL-leh",
+      "tags": [
+        "leather",
+        "market"
+      ]
+    },
+    {
+      "id": "p_ven_vaporetto",
+      "category": "transit",
+      "city": "venice",
+      "italian": "Questo vaporetto va a San Marco?",
+      "english": "Does this water bus go to San Marco?",
+      "phonetic": "KWEH-stoh vah-poh-REHT-toh vah ah sahn MAHR-koh",
+      "tags": [
+        "boat",
+        "water bus"
+      ]
+    },
+    {
+      "id": "p_ven_ombra",
+      "category": "cafe_food",
+      "city": "venice",
+      "italian": "Un'ombra e due cicchetti, per favore.",
+      "english": "A small glass of wine and two bar snacks, please.",
+      "phonetic": "oo-NOHM-brah eh DOO-eh cheek-KEHT-tee, pehr fah-VOH-reh",
+      "tags": [
+        "wine",
+        "snacks",
+        "bacaro"
+      ]
+    },
+    {
+      "id": "p_ven_rialto",
+      "category": "directions",
+      "city": "venice",
+      "italian": "Per Rialto, sempre dritto?",
+      "english": "Is Rialto straight ahead?",
+      "phonetic": "pehr ree-AHL-toh, SEHM-preh DREET-toh",
+      "tags": [
+        "rialto",
+        "bridge"
+      ]
+    },
+    {
+      "id": "p_ama_ferry",
+      "category": "transit",
+      "city": "amalfi",
+      "italian": "A che ora parte l'ultimo traghetto per Amalfi?",
+      "english": "What time does the last ferry to Amalfi leave?",
+      "phonetic": "ah keh OH-rah PAHR-teh LOOL-tee-moh trah-GEHT-toh pehr ah-MAHL-fee",
+      "tags": [
+        "ferry",
+        "boat"
+      ]
+    },
+    {
+      "id": "p_ama_bus",
+      "category": "transit",
+      "city": "amalfi",
+      "italian": "Dove compro il biglietto per l'autobus SITA?",
+      "english": "Where do I buy a ticket for the SITA bus?",
+      "phonetic": "DOH-veh KOHM-proh eel bee-LYEHT-toh pehr LOW-toh-boos SEE-tah",
+      "tags": [
+        "bus",
+        "ticket"
+      ]
+    },
+    {
+      "id": "p_ama_lido",
+      "category": "shopping",
+      "city": "amalfi",
+      "italian": "Quanto costano due lettini e un ombrellone?",
+      "english": "How much for two sunbeds and a beach umbrella?",
+      "phonetic": "KWAHN-toh KOH-stah-noh DOO-eh leht-TEE-nee eh oon ohm-brehl-LOH-neh",
+      "tags": [
+        "beach",
+        "lido"
+      ]
+    }
+  ],
+  "tips": [
+    {
+      "id": "t_coperto",
+      "city": null,
+      "title": "Coperto is not a tip",
+      "body": "Many restaurants add a small coperto (cover charge) per person for bread and table service; it is listed on the menu. Tipping is not expected. Rounding up or leaving a few euros for great service is a kind extra."
+    },
+    {
+      "id": "t_bar_price",
+      "city": null,
+      "title": "Standing at the bar costs less",
+      "body": "At many bars a coffee is cheaper al banco (standing at the counter) than at a table, where you also pay for service. In busy bars, pay at the till first and show the receipt to the barista."
+    },
+    {
+      "id": "t_train_validate",
+      "city": null,
+      "title": "Validate paper regional tickets",
+      "body": "Paper tickets for regional trains must be validated in the machines on the platform before you board, or you risk a fine. For digital tickets, follow the check-in steps in the app."
+    },
+    {
+      "id": "t_farmacia",
+      "city": null,
+      "title": "Look for the green cross",
+      "body": "Pharmacies (farmacia) have a green cross sign, and pharmacists can help with minor problems. At night and on Sundays, a notice on the door lists the duty pharmacy (farmacia di turno)."
+    },
+    {
+      "id": "t_112",
+      "city": null,
+      "title": "112 for any emergency",
+      "body": "112 is the European emergency number and works across Italy, including from mobiles. Start with where you are: the street, a landmark or your hotel."
+    },
+    {
+      "id": "t_ztl",
+      "city": null,
+      "title": "ZTL: do not drive in",
+      "body": "Many historic centres are a ZTL (zona a traffico limitato), watched by cameras. Driving in without a permit brings fines by post, often months later. Park outside and walk in."
+    },
+    {
+      "id": "t_rome_nasoni",
+      "city": "rome",
+      "title": "Drink from the nasoni",
+      "body": "Rome's small street fountains, the nasoni, give free drinking water. Block the spout with a finger and the water comes up through the hole on top."
+    },
+    {
+      "id": "t_rome_dress",
+      "city": "rome",
+      "title": "Cover shoulders and knees",
+      "body": "St Peter's Basilica and many churches refuse entry in shorts or sleeveless tops. Carry a light scarf."
+    },
+    {
+      "id": "t_flo_book",
+      "city": "florence",
+      "title": "Book the Uffizi and the dome",
+      "body": "Queues at the Uffizi can be long, and climbing the Duomo dome needs a timed reservation. Book online before you go."
+    },
+    {
+      "id": "t_flo_ztl",
+      "city": "florence",
+      "title": "Arrive by train",
+      "body": "Most of central Florence is a ZTL. Arrive by train: Santa Maria Novella station is a short walk from the Duomo."
+    },
+    {
+      "id": "t_ven_validate",
+      "city": "venice",
+      "title": "Validate before every vaporetto",
+      "body": "Tap your vaporetto ticket or card on the reader at the stop before each boarding. Inspectors fine passengers without a validated ticket."
+    },
+    {
+      "id": "t_ven_traghetto",
+      "city": "venice",
+      "title": "Cross by traghetto",
+      "body": "A traghetto is a gondola ferry that crosses the Grand Canal at a few points. It costs far less than a gondola ride, and passengers often stand."
+    },
+    {
+      "id": "t_ama_sita",
+      "city": "amalfi",
+      "title": "SITA buses: ticket first",
+      "body": "Buy coastal bus (SITA) tickets before boarding, at tabacchi or newsstands, and validate them when you get on. Buses fill up in summer, so leave extra time."
+    },
+    {
+      "id": "t_ama_ferry",
+      "city": "amalfi",
+      "title": "Ferries beat the traffic",
+      "body": "In summer the coast road is slow. Ferries link Amalfi, Positano and Salerno; check the last departure of the day, as boats stop earlier than buses."
+    }
+  ]
+}
