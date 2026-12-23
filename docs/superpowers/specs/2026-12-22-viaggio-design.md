@@ -2,6 +2,8 @@
 
 Tarih: 2026-12-22 · Durum: onay bekliyor · Çalışma adı: **Viaggio** (değişebilir)
 
+> **Güncelleme 2026-12-24 (ürün sahibi kararı):** Uygulamanın adı artık **Gatto**, rehber sarı bir kedi (Giulia yok). Gatto **yalnızca eğitim** uygulamasıdır: kullanıcıya seyahat, seyahat tarihi ya da şehir sorulmaz; Trip Pass, In Italy Now ve turist görevleri yoktur. Bu belgeyle çelişen her konuda `docs/superpowers/specs/2026-12-24-gatto-learning-plan.md` geçerlidir. O belge şu bölümlerin yerini alır: §4.1 omurga, §4.2 onboarding, §4.4 günlük akış, §4.12 para kazanma. Aşağıda çelişen yerler ayrıca işaretlendi.
+
 Bu belge, kodu yazacak kişinin (ya da yapay zekâ asistanının) ürün sahibine geri dönmeden plan yapabilmesi için yazıldı. "Ürün sahibi kararı" olarak işaretlenenleri ürün sahibi verdi. "Önerimiz" olarak işaretlenenler tasarım sırasında verilen kararlar; ürün sahibi değiştirebilir.
 
 Not: Taslak ekranlardaki Türkçe metinler yalnızca örnek; uygulama İngilizce olacak.
@@ -16,7 +18,7 @@ App Store için bir İtalyanca öğrenme uygulaması. Ürünün konusu yalnızca
 
 Ürün sahibinin en beğendiği deneyim **Unedo**: her gün kısa bir oyun, ardından okunup dinlenen, dergi hissi veren kısa kültür yazıları ve yazılardan çıkan kelime kartları. Unedo'da eksik olan iki şeyi biz yapacağız:
 1. **A0'dan başlayanlar** da hedefte; Unedo yalnızca orta seviyeye hitap ediyor. *(Ürün sahibi kararı)*
-2. Deneyim bir **macera ve yolculuk** olarak kurgulanıyor; Unedo'da ilerleme hissi yok. *(Ürün sahibi kararı)*
+2. Deneyim bir **macera ve yolculuk** olarak kurgulanıyor; Unedo'da ilerleme hissi yok. *(Ürün sahibi kararı)* *(2026-12-24: "yolculuk" bir metafor; ilerleme seyahat hazırlığıyla değil, CEFR seviyesi ve dört beceriyle ölçülür. Bkz. yeni plan §0, §4.)*
 
 Uygulama önce **kullanıcıyı tanır** (neden öğreniyor, neyi seviyor, seviyesi ne), eğitimi buna göre verir. Kullanıcı yapay zekâyla **konuşabilir**, kelime seçme gibi **oyunlar** oynar, yolculuk boyunca **İtalyan ressamlarını ve tablolarını** tanır. *(Ürün sahibi kararı)*
 
@@ -25,7 +27,7 @@ Uygulama önce **kullanıcıyı tanır** (neden öğreniyor, neyi seviyor, seviy
 **Hedefler**
 - A0 seviyesindeki biri ilk gün bir İtalya hikâyesini okuyup anlayabilmeli ve 10-15 dakikalık günlük akışı bitirebilmeli.
 - Kullanıcı nerede olduğunu (hangi bölge, hangi seviye) ve sırada ne olduğunu her an görmeli.
-- Uygulama bir dil kursu gibi değil, bir **İtalya dergisi ve seyahati** gibi hissettirmeli.
+- Uygulama kuru bir dil kursu gibi değil, bir **İtalya kültür dergisi** gibi hissettirmeli; ama ilerlemesi ölçülebilir olmalı. *(2026-12-24'te güncellendi: "seyahat" çıkarıldı.)*
 - Rehber karakter Giulia, kullanıcının adını, ilgi alanlarını ve zorlandığı kelimeleri hatırlamalı.
 
 **Hedef dışı (ilk sürümde yok)**
@@ -53,6 +55,8 @@ Uygulama önce **kullanıcıyı tanır** (neden öğreniyor, neyi seviyor, seviy
 ## 4. Ürün tasarımı
 
 ### 4.1 Omurga: bölge bölge yolculuk *(Ürün sahibi kararı)*
+
+> **Yerini aldı (2026-12-24):** Bölgeler gidilecek yerler değil, CEFR'e bağlı **ders üniteleridir** (A0 → B1). Her ünitenin dil hedefi, kalıpları, kültür içeriği ve ünite sonu sınavı vardır. Bkz. `docs/superpowers/specs/2026-12-24-gatto-learning-plan.md` §2.
 
 Değerlendirilen yaklaşımlar:
 
@@ -82,12 +86,14 @@ Bölgeler ve seviyeler *(önerimiz; sıra ve eşleştirme içerik ekibine göre 
 
 ### 4.2 Kullanıcıyı tanıma (onboarding) ve hafıza
 
+> **Yerini aldı (2026-12-24):** Onboarding tek yoldur ve seyahat sormaz. Öğrenme amacı seçeneklerinde seyahat yoktur. Sonunda "Senin planın" ekranı gösterilir. Bkz. `docs/superpowers/specs/2026-12-24-gatto-learning-plan.md` §5, §6.
+
 - Onboarding bir form değil, **Giulia ile sohbet** biçiminde. *(Önerimiz; taslak ekran 1)*
-- Öğrenilenler: ad, İtalyanca öğrenme nedeni (seyahat, yemek, sanat, iş, biri için, taşınma…), ilgi alanları, mevcut seviye (kısa bir kelime tanıma testi), günlük süre hedefi ve hatırlatma saati.
+- Öğrenilenler: ad, İtalyanca öğrenme nedeni (~~seyahat~~, yemek, sanat, iş, biri için, ~~taşınma~~…; 2026-12-24'te değişti, bkz. yeni plan §6), ilgi alanları, mevcut seviye (kısa bir kelime tanıma testi), günlük süre hedefi ve hatırlatma saati.
 - Sonuç: başlangıç bölgesi ve kullanıcıya göre öne çıkarılan temalar.
 - **Kişiselleştirmenin kapsamı** *(önerimiz)*: Günlük hikâye ve oyun içeriği herkes için aynıdır, ilgi alanına göre birden fazla sürüm yazılmaz. Kişiselleştirme şunları değiştirir: Giulia'nın sohbetteki örnekleri ve soruları, sohbet senaryosunun ayrıntıları, "ekstra" içeriklerin sırası ve bildirim metinleri. Bu, editör yükünü artırmaz.
 - **MVP'de seviye testi** *(önerimiz)*: Test seviyeyi ölçer ve kaydeder, ama MVP'de herkes Roma'dan başlar. Seviyesi yüksek kullanıcıya "İleri bölgeler yakında; Roma'yı hızlı geçebilirsin" denir. Bölge atlama mantığı sonraki sürümde kurulur.
-- **Hafıza:** Giulia, sohbetlerden kullanıcı hakkında bilgiler çıkarır ve saklar (ör. "carbonara'yı seviyor", "Haziran'da Roma'ya gidecek"). Sonraki sohbetlerde bunları kullanır. Kullanıcı bu bilgileri görebilir ve silebilir. (Langua'nın "memories" özelliğinden esinlenildi.)
+- **Hafıza:** Giulia, sohbetlerden kullanıcı hakkında bilgiler çıkarır ve saklar (ör. "carbonara'yı seviyor", "essere/avere'yi karıştırıyor"). Sonraki sohbetlerde bunları kullanır. Kullanıcı bu bilgileri görebilir ve silebilir. (Langua'nın "memories" özelliğinden esinlenildi.)
 
 ### 4.3 Rehber karakter: Giulia
 
@@ -106,6 +112,8 @@ Bölgeler ve seviyeler *(önerimiz; sıra ve eşleştirme içerik ekibine göre 
   Animasyon aracı ve çizim tarzının ayrıntıları uygulayıcıya ve tasarımcıya kalır (Rive önerilir). Giulia'nın sesi tutarlı tek bir yapay zekâ sesi olmalı ve İtalyanca telaffuzu doğal olmalı.
 
 ### 4.4 Günlük akış ("Bugün") *(önerimiz; taslak ekran 3)*
+
+> **Yerini aldı (2026-12-24):** Günlük ders beş adımdır: duy → fark et → söyle → kullan → sakla. Bkz. `docs/superpowers/specs/2026-12-24-gatto-learning-plan.md` §3.
 
 Her gün 10-15 dakikada bitirilebilen dört adım. Her adım bir öncekinin kelimelerini kullanır:
 1. **Günün oyunu** (2-3 dk): o günün temasındaki 4-6 yeni kelimeyi tanıtır.
@@ -152,21 +160,23 @@ Sonraki oyun fikirleri (hedef dışı, liste için): harf harf kalıp tamamlama,
 ### 4.9 Motivasyon
 
 - Günlük seri (streak) ve kaçırılan gün için "seri koruma" hakkı.
-- Bölge tamamlayınca o bölgenin **pasaport damgası** ve Giulia'dan kısa bir kutlama.
+- Bölge tamamlayınca o bölgenin **pasaport damgası** ve Giulia'dan kısa bir kutlama. *(2026-12-24: damga, ünite sonu sınavı geçilince verilen **ünite damgası**dır; pasaport ve seyahat günlüğü dili kullanılmaz. Bkz. yeni plan §4.)*
 - Kullanıcının seçtiği saatte hatırlatma bildirimi; bildirim metinleri Giulia'nın ağzından.
 
 ### 4.10 Gezinme
 
-Alt menüde dört sekme *(önerimiz)*: **Yolculuk** (harita), **Bugün** (günlük akış), **Kartlar** (tekrar ve kelime listesi), **Ben** (profil, ilerleme, Giulia'nın hafızası, ayarlar).
+Alt menüde dört sekme *(önerimiz)*: **Yolculuk** (harita; 2026-12-24'ten sonra "Course": harita müfredatın görsel hâli), **Bugün** (günlük akış), **Kartlar** (tekrar ve kelime listesi), **Ben** (profil, ilerleme, Giulia'nın hafızası, ayarlar).
 
 ### 4.11 Görsel dil *(önerimiz; taslak artifact'te gösterildi)*
 
-- "**Afiş gibi dünya, sevimli bir rehber**": bölge, hikâye ve oyun görselleri retro seyahat afişi tarzında, dokulu illüstrasyonlar; Giulia ise sevimli, stilize bir karakter.
+- "**Afiş gibi dünya, sevimli bir rehber**": bölge, hikâye ve oyun görselleri retro seyahat afişi tarzında (yalnızca görsel üslup; ürün seyahat amaçlı değildir), dokulu illüstrasyonlar; Giulia ise sevimli, stilize bir karakter.
 - Renkler: krem kâğıt zemin, mürekkep kahvesi yazı; bölge vurguları terrakota (Roma), zeytin yeşili (Toskana), laguna mavisi (Venedik), limon sarısı (Amalfi/Napoli) vb.
 - Yazı tipleri: başlıklarda serif (ör. Fraunces), metinde sans (ör. Inter).
 - Kelimeler oyun kartı metaforuyla gösterilir.
 
 ### 4.12 Para kazanma *(önerimiz; ürün sahibi henüz karar vermedi)*
+
+> **Yerini aldı (2026-12-24):** Seyahate bağlı "Trip Pass" yoktur; abonelik planları eğitim odaklıdır. Bkz. `docs/superpowers/specs/2026-12-24-gatto-learning-plan.md` §8.
 
 - Ücretsiz: her gün günlük akış (oyun + hikâye + kısa sohbet + tekrar), ilk bölge tamamen açık.
 - Ücretli abonelik: sonraki bölgeler, sınırsız serbest sohbet, tüm hikâye arşivi, ayrıntılı geri bildirim.
@@ -217,7 +227,7 @@ Dahil:
 
 Hariç: ödeme (App Store'a çıkmadan önce eklenecek), video avatar, diğer bölgeler, sosyal özellikler, Android.
 
-Başarı ölçütü *(önerimiz)*: TestFlight'taki A0 kullanıcıların Roma'nın ilk 3 gününü tamamlama oranı ve günlük akışı bitirme süresi (hedef ≤15 dk).
+Başarı ölçütü *(önerimiz; 2026-12-24'ten sonra etki ölçütleri için bkz. `docs/superpowers/specs/2026-12-24-gatto-learning-plan.md` §7)*: TestFlight'taki A0 kullanıcıların Roma'nın ilk 3 gününü tamamlama oranı ve günlük akışı bitirme süresi (hedef ≤15 dk).
 
 ## 8. Açık sorular (kodlamayı engellemiyor)
 
