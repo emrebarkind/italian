@@ -81,7 +81,15 @@ class StoryScreen extends ConsumerWidget {
     }
     return Scaffold(
       key: const ValueKey('screen-story'),
-      appBar: AppBar(),
+      appBar: AppBar(
+        // Opened by a deep link or `go` there is nothing to pop: fall back
+        // to Today so the reader is never stuck.
+        leading: BackButton(
+          key: const ValueKey('story-back'),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/today'),
+        ),
+      ),
       body: body,
     );
   }

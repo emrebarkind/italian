@@ -144,7 +144,9 @@ class _AlreadyPlayed extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(
               key: const ValueKey('game-to-story'),
-              onPressed: () => context.go('/day/$dayId/story'),
+              // Replace the finished game so the story's back arrow returns to
+              // the screen that opened the game (Today).
+              onPressed: () => context.pushReplacement('/day/$dayId/story'),
               child: const Text('Continue to the story'),
             ),
           ],
@@ -193,7 +195,9 @@ class _ResultView extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton(
             key: const ValueKey('game-continue'),
-            onPressed: () => context.go('/day/$dayId/story'),
+            // Replace the finished game so the story's back arrow returns to
+            // the screen that opened the game (Today).
+            onPressed: () => context.pushReplacement('/day/$dayId/story'),
             child: const Text('Continue to the story'),
           ),
         ],

@@ -32,22 +32,25 @@ void main() {
     WidgetTester t, {
     FakeContentRepository? content,
     UserRepository? userRepo,
+    GoRouter? routerOverride,
   }) async {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    final router = GoRouter(
-      initialLocation: '/day/rome-1/game',
-      routes: [
-        GoRoute(
-          path: '/day/:dayId/game',
-          builder: (_, s) => GameScreen(dayId: s.pathParameters['dayId']!),
-        ),
-        GoRoute(
-          path: '/day/:dayId/story',
-          builder: (_, _) => const Text('at story'),
-        ),
-      ],
-    );
+    final router =
+        routerOverride ??
+        GoRouter(
+          initialLocation: '/day/rome-1/game',
+          routes: [
+            GoRoute(
+              path: '/day/:dayId/game',
+              builder: (_, s) => GameScreen(dayId: s.pathParameters['dayId']!),
+            ),
+            GoRoute(
+              path: '/day/:dayId/story',
+              builder: (_, _) => const Text('at story'),
+            ),
+          ],
+        );
     await t.pumpWidget(
       ProviderScope(
         overrides: [
@@ -120,6 +123,61 @@ void main() {
       expect(find.text('at story'), findsOneWidget);
     },
   );
+
+  testWidgets('the story opened from the result can go back to Today', (
+    t,
+  ) async {
+    final base = await FakeContentRepository().day('rome', 1);
+    final g = base.game! as WordMatchGame;
+    final router = GoRouter(
+      initialLocation: '/today',
+      routes: [
+        GoRoute(
+          path: '/today',
+          builder: (context, _) => Scaffold(
+            body: TextButton(
+              onPressed: () => context.push('/day/rome-1/game'),
+              child: const Text('at today'),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/day/:dayId/game',
+          builder: (_, s) => GameScreen(dayId: s.pathParameters['dayId']!),
+        ),
+        GoRoute(
+          path: '/day/:dayId/story',
+          builder: (_, _) =>
+              Scaffold(appBar: AppBar(), body: const Text('at story')),
+        ),
+      ],
+    );
+    await pump(
+      t,
+      routerOverride: router,
+      content: FakeContentRepository(
+        gameOverride: WordMatchGame(items: g.items, listenRound: false),
+      ),
+    );
+    await t.tap(find.text('at today'));
+    await t.pumpAndSettle();
+    for (final w in base.words) {
+      await t.tap(find.byKey(ValueKey('match-image-${w.id}')));
+      await t.pump();
+      await t.tap(find.byKey(ValueKey('match-word-${w.id}')));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('game-continue')));
+    await t.pumpAndSettle();
+    expect(find.text('at story'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    // Back skips the finished game and lands on Today.
+    expect(find.text('at today'), findsOneWidget);
+    expect(find.byType(GameScreen), findsNothing);
+  });
 
   testWidgets('the step is marked done even if adding cards fails', (t) async {
     final flaky = FlakyUserRepository(db, failCards: true);

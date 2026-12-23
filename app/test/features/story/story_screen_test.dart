@@ -199,6 +199,15 @@ void main() {
     expect(router.state.uri.path, '/today');
   });
 
+  testWidgets('opened without history, the back arrow goes to Today', (
+    t,
+  ) async {
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('story-back')));
+    await t.pumpAndSettle();
+    expect(router.state.uri.path, '/today');
+  });
+
   testWidgets('Done logs the story step once, not again on a revisit', (
     t,
   ) async {
