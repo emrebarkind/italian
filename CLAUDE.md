@@ -14,7 +14,7 @@ iPhone app that teaches English speakers Italian through a region-by-region jour
 ## Rules
 - All UI copy is English. Code and identifiers are English too.
 - AI provider keys never ship in the app. They live only in server-side functions.
-- Claude runs on Amazon Bedrock by default (`LLM_PROVIDER=bedrock`, AWS credits); `LLM_PROVIDER=anthropic` switches to the direct API. Only `functions/src/llm/client.ts` and `tools/content/llmClient.ts` know the provider; call sites use logical model ids. Setup: `docs/aws-bedrock-setup.md`.
+- Claude runs on Amazon Bedrock by default (`LLM_PROVIDER=bedrock`, AWS credits); `LLM_PROVIDER=anthropic` switches to the direct API. Only `functions/src/llm/client.ts` and `tools/content/llmClient.ts` know the provider; call sites use logical model ids. Models per role live in `functions/src/llm/models.ts` and `tools/content/models.ts` (Sonnet 4.6 today via `us.anthropic.` inference profiles; switch to 5.6 with `CLAUDE_MODEL_*`). Setup: `docs/aws-bedrock-setup.md`.
 - Show only editor-approved content to learners.
 - Run `scripts/check.sh` before every commit. It must pass.
 - Ask the owner before any credit-spending generation (images, audio, LLM batches) or any software install.
