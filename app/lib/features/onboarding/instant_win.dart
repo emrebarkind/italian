@@ -25,8 +25,11 @@ class InstantWin extends StatelessWidget {
   final bool busy;
 
   String get _headline {
+    if (phrases.isNotEmpty) {
+      final hero = phrases.last.replaceFirst(RegExp(r'[.!?]+$'), '');
+      return 'You said "$hero" — in Italian!';
+    }
     if (completed) return winLine.text;
-    if (phrases.isNotEmpty) return "Time's up, but you already spoke Italian!";
     return "Time's up! You'll nail it next time.";
   }
 

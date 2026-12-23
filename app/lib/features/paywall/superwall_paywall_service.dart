@@ -121,4 +121,15 @@ class SuperwallPaywallService extends sw.PurchaseController
     analytics.paywallResult(placement, outcome.name);
     return outcome;
   }
+
+  @override
+  Future<void> setUserAttributes(Map<String, Object> attributes) async {
+    try {
+      await sw.Superwall.shared
+          .setUserAttributes(attributes)
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Attributes only tune the paywall; never block onboarding on them.
+    }
+  }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,7 @@ import '../paywall/paywall_attributes.dart';
 import '../paywall/paywall_service.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/time/local_date.dart';
+import '../../domain/user/readiness_plan.dart';
 import '../../domain/user/trip_countdown.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
@@ -19,10 +22,15 @@ import 'cafe_roleplay.dart';
 import 'instant_win.dart';
 import 'level_test.dart';
 import 'onboarding_script.dart';
+import 'readiness_plan_card.dart';
+import 'review_ask.dart';
 
-/// Both paths start with name and path. General: reason, interests, level,
-/// minutes, reminder, finish. Trip: cities, tripDate, fear, level, minutes,
-/// reminder, plan, micPriming, cafe, win (win saves and opens Today).
+/// Both paths start with name and path. General: reason, interests,
+/// selfLevel, level, minutes, reminder. Trip: cities, tripDate, fear,
+/// selfLevel, level, minutes, reminder, plan. `level` is skipped for a
+/// complete beginner. Both then share the funnel: micPriming, cafe, win,
+/// readiness, reviewAsk (not after a timed-out café), the onboarding_win
+/// paywall, save, Today.
 enum _Step {
   name,
   path,
@@ -31,6 +39,7 @@ enum _Step {
   tripDate,
   fear,
   interests,
+  selfLevel,
   level,
   minutes,
   reminder,
@@ -38,7 +47,8 @@ enum _Step {
   micPriming,
   cafe,
   win,
-  finish,
+  readiness,
+  reviewAsk,
 }
 
 const _months = [
@@ -88,6 +98,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _voice = false;
   bool _askingMic = false;
   CafeResult? _cafe;
+  String? _selfLevel;
+  String? _reviewAnswer;
+  bool _pathChosen = false;
+  int _stepIndex = 0;
+  bool _completedLogged = false;
+  late final DateTime _startedAt;
   Cefr _level = Cefr.a0;
   int _minutes = 10;
   String _reminder = '';
@@ -98,8 +114,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(analyticsProvider).onboardingStep(_Step.name.name);
+    _startedAt = ref.read(nowProvider)();
+    final analytics = ref.read(analyticsProvider);
+    analytics.onboardingStep(_Step.name.name);
+    analytics.onboardingStepViewed(_Step.name.name, 0, _pathName);
   }
+
+  String get _pathName => _pathChosen ? _path.name : 'unknown';
 
   @override
   void dispose() {
@@ -113,8 +134,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _reply(String text) => _bubbles.add(_Bubble(text, fromGatto: false));
 
   void _advance(void Function() change) {
+    final previous = _step;
     setState(change);
-    ref.read(analyticsProvider).onboardingStep(_step.name);
+    final analytics = ref.read(analyticsProvider);
+    analytics.onboardingStep(_step.name);
+    if (_step != previous) {
+      analytics.onboardingStepCompleted(previous.name, _stepIndex, _pathName);
+      _stepIndex++;
+      analytics.onboardingStepViewed(_step.name, _stepIndex, _pathName);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -136,6 +164,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _pickPath(Choice c) => _advance(() {
     _reply(c.label);
+    _pathChosen = true;
     if (c.id == 'trip') {
       _path = LearningPath.trip;
       _reason = 'travel';
@@ -184,8 +213,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _pickFear(Choice c) => _advance(() {
     _fear = c.id;
     _reply(c.label);
-    _say(askLevel);
-    _step = _Step.level;
+    _say(askSelfLevel);
+    _step = _Step.selfLevel;
   });
 
   void _pickReason(Choice c) => _advance(() {
@@ -210,8 +239,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           .map((c) => c.label)
           .join(', '),
     );
-    _say(askLevel);
-    _step = _Step.level;
+    _say(askSelfLevel);
+    _step = _Step.selfLevel;
+  });
+
+  void _pickSelfLevel(Choice c) => _advance(() {
+    _selfLevel = c.id;
+    _reply(c.label);
+    if (c.id == 'beginner') {
+      _level = Cefr.a0;
+      _say(levelResult(_level));
+      _say(askMinutes);
+      _step = _Step.minutes;
+    } else {
+      _say(askLevel);
+      _step = _Step.level;
+    }
   });
 
   void _answerWord(bool known) {
@@ -231,7 +274,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _pickMinutes(int m) => _advance(() {
     _minutes = m;
-    _reply('$m min');
+    _reply(minuteLabel(m));
     _say(askReminder);
     _step = _Step.reminder;
   });
@@ -251,7 +294,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
     _say(startRome);
     if (_level != Cefr.a0) _say(skipAhead);
-    _step = _Step.finish;
+    _say(micPriming);
+    _step = _Step.micPriming;
   });
 
   void _planDone() => _advance(() {
@@ -273,10 +317,50 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _step = _Step.cafe;
   });
 
-  void _cafeFinished(CafeResult result) => _advance(() {
-    _cafe = result;
-    _step = _Step.win;
-  });
+  void _cafeFinished(CafeResult result) {
+    ref
+        .read(analyticsProvider)
+        .onboardingAhaCompleted(
+          phrasesCount: result.phrases.length,
+          timedOut: result.timedOut,
+          usedVoice: _voice,
+        );
+    _advance(() {
+      _cafe = result;
+      _step = _Step.win;
+    });
+  }
+
+  void _winDone() => _advance(() => _step = _Step.readiness);
+
+  void _readinessDone() {
+    if (_cafe!.timedOut) {
+      unawaited(_openPaywall());
+      return;
+    }
+    _advance(() => _step = _Step.reviewAsk);
+    ref.read(analyticsProvider).reviewPromptShown();
+  }
+
+  Future<void> _answerReview(String answer) async {
+    if (_saving || _paywallShown) return;
+    ref.read(analyticsProvider).reviewPromptAnswered(answer);
+    setState(() {
+      _reviewAnswer = answer;
+      _saving = true;
+    });
+    if (answer == 'yes') {
+      try {
+        await ref
+            .read(reviewPromptProvider)
+            .request()
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    _saving = false;
+    await _openPaywall();
+  }
 
   Future<void> _pickTime() async {
     final t = await showTimePicker(
@@ -306,9 +390,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     tripDate: _tripDate,
     biggestFear: _fear,
     onboardingRoleplayDone: _cafe != null,
+    selfLevel: _selfLevel,
+    reviewPromptAnswer: _reviewAnswer,
+    highlightedPlan: highlightedPlanFor(_path),
+    onboardingCompletedAt: ref.read(nowProvider)().toUtc(),
   );
 
-  Future<void> _winContinue() async {
+  /// Shows the onboarding_win paywall once, then saves. Whatever the
+  /// outcome (bought, declined, skipped), onboarding continues to Today.
+  Future<void> _openPaywall() async {
     if (_saving) return;
     if (_paywallShown) return _save();
     _paywallShown = true;
@@ -317,21 +407,37 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final wall = ref.read(paywallServiceProvider);
     final attributes = paywallAttributes(draft, ref.read(nowProvider)());
     ref.read(purchasesProvider).setTripDate(draft.tripDate);
-    if (!_cafe!.timedOut) {
-      try {
-        await ref
-            .read(reviewPromptProvider)
-            .request()
-            .timeout(const Duration(seconds: 3));
-      } catch (_) {}
-    }
-    if (!mounted) return;
+    try {
+      await wall.setUserAttributes(attributes);
+    } catch (_) {}
+    ref
+        .read(analyticsProvider)
+        .paywallPresented('onboarding_win', draft.highlightedPlan!);
     try {
       await wall.present('onboarding_win', attributes);
     } catch (_) {}
     if (!mounted) return;
     _saving = false;
     await _save(draft);
+  }
+
+  void _logCompleted(UserProfile p) {
+    if (_completedLogged) return;
+    _completedLogged = true;
+    final analytics = ref.read(analyticsProvider);
+    final seconds = ref.read(nowProvider)().difference(_startedAt).inSeconds;
+    analytics.onboardingCompleted(
+      path: p.path.name,
+      durationSec: seconds < 0 ? 0 : seconds,
+    );
+    analytics.setUserProperties({
+      'learning_path': p.path.name,
+      'primary_fear': p.biggestFear ?? 'none',
+      'self_level': p.selfLevel ?? 'unknown',
+      'trip_city_primary': p.tripCities.firstOrNull ?? 'none',
+      'daily_minutes': p.dailyMinutes,
+      'highlighted_plan': p.highlightedPlan ?? highlightedPlanFor(p.path),
+    });
   }
 
   Future<void> _save([UserProfile? draft]) async {
@@ -348,12 +454,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ref.read(reminderSchedulerProvider),
       _reminder,
     );
+    final profile = (draft ?? _draftProfile()).copyWith(
+      timezone: reminder.timezone,
+    );
     try {
-      await ref
-          .read(userRepositoryProvider)
-          .saveOnboarding(
-            (draft ?? _draftProfile()).copyWith(timezone: reminder.timezone),
-          );
+      await ref.read(userRepositoryProvider).saveOnboarding(profile);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -363,6 +468,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       return;
     }
+    _logCompleted(profile);
     router.go('/today');
   }
 
@@ -384,27 +490,56 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         );
       case _Step.win:
         final cafe = _cafe!;
-        return Column(
-          children: [
-            Expanded(
-              child: InstantWin(
-                phrases: cafe.phrases,
-                completed: !cafe.timedOut,
-                busy: _saving,
-                onContinue: _winContinue,
-              ),
+        return InstantWin(
+          phrases: cafe.phrases,
+          completed: !cafe.timedOut,
+          onContinue: _winDone,
+        );
+      case _Step.readiness:
+        return _withSaveError(
+          ReadinessPlanCard(
+            plan: buildReadinessPlan(
+              path: _path,
+              cities: _cities,
+              daysUntilTrip: daysUntilTrip(_tripDate, ref.read(nowProvider)()),
+              dailyMinutes: _minutes,
+              biggestFear: _fear,
             ),
-            if (_saveError)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                child: _saveErrorText(context),
-              ),
-          ],
+            busy: _saving || _paywallShown,
+            onContinue: _readinessDone,
+          ),
+        );
+      case _Step.reviewAsk:
+        return _withSaveError(
+          ReviewAsk(busy: _saving || _paywallShown, onAnswer: _answerReview),
         );
       default:
         return _buildChat(context);
     }
   }
+
+  /// A full-screen step with the save error and a retry under it.
+  Widget _withSaveError(Widget child) => Column(
+    children: [
+      Expanded(child: child),
+      if (_saveError)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _saveErrorText(context),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
 
   Widget _saveErrorText(BuildContext context) => Text(
     "Sorry, we couldn't save your answers. Check your "
@@ -541,8 +676,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
           ],
         );
+      case _Step.selfLevel:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final c in selfLevelChoices)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton(
+                  onPressed: () => _pickSelfLevel(c),
+                  child: Text(c.label),
+                ),
+              ),
+          ],
+        );
       case _Step.cafe:
       case _Step.win:
+      case _Step.readiness:
+      case _Step.reviewAsk:
         // Full-screen steps, built by _buildBody.
         return const SizedBox.shrink();
       case _Step.reason:
@@ -619,7 +771,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           children: [
             for (final m in minuteChoices)
               ActionChip(
-                label: Text('$m min'),
+                label: Text(minuteLabel(m)),
                 onPressed: () => _pickMinutes(m),
               ),
           ],
@@ -632,21 +784,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             for (final t in reminderChoices)
               ActionChip(label: Text(t), onPressed: () => _finishReminder(t)),
             ActionChip(label: const Text('Pick a time'), onPressed: _pickTime),
-          ],
-        );
-      case _Step.finish:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_saveError)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _saveErrorText(context),
-              ),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: const Text("Let's go"),
-            ),
           ],
         );
     }

@@ -3,6 +3,12 @@ import 'package:viaggio/data/analytics.dart';
 /// Records every event instead of sending it.
 class RecordingAnalytics extends Analytics {
   final events = <({String name, Map<String, Object> params})>[];
+  final userProperties = <Map<String, Object>>[];
+
+  @override
+  Future<void> applyUserProperties(Map<String, Object> properties) async {
+    userProperties.add(properties);
+  }
 
   @override
   Future<void> log(String name, Map<String, Object> params) async {

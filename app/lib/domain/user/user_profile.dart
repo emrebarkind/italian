@@ -22,6 +22,10 @@ class UserProfile {
     this.tripDate,
     this.biggestFear,
     this.onboardingRoleplayDone = false,
+    this.selfLevel,
+    this.reviewPromptAnswer,
+    this.highlightedPlan,
+    this.onboardingCompletedAt,
   });
 
   final String name;
@@ -54,6 +58,18 @@ class UserProfile {
   /// The onboarding café roleplay was played to the end (or timed out).
   final bool onboardingRoleplayDone;
 
+  /// `beginner`, `few_words` or `rusty`, as the learner described themselves.
+  final String? selfLevel;
+
+  /// `yes` or `not_yet` from the in-app review pre-prompt.
+  final String? reviewPromptAnswer;
+
+  /// The plan the onboarding paywall highlighted (`trip_pass` or `annual`).
+  final String? highlightedPlan;
+
+  /// When onboarding was saved (UTC).
+  final DateTime? onboardingCompletedAt;
+
   UserProfile copyWith({
     String? reminderTime,
     String? timezone,
@@ -61,6 +77,10 @@ class UserProfile {
     DateTime? tripDate,
     bool clearTripDate = false,
     bool? onboardingRoleplayDone,
+    String? selfLevel,
+    String? reviewPromptAnswer,
+    String? highlightedPlan,
+    DateTime? onboardingCompletedAt,
   }) => UserProfile(
     name: name,
     reason: reason,
@@ -76,6 +96,10 @@ class UserProfile {
     biggestFear: biggestFear,
     onboardingRoleplayDone:
         onboardingRoleplayDone ?? this.onboardingRoleplayDone,
+    selfLevel: selfLevel ?? this.selfLevel,
+    reviewPromptAnswer: reviewPromptAnswer ?? this.reviewPromptAnswer,
+    highlightedPlan: highlightedPlan ?? this.highlightedPlan,
+    onboardingCompletedAt: onboardingCompletedAt ?? this.onboardingCompletedAt,
   );
 
   @override
@@ -93,7 +117,11 @@ class UserProfile {
       _listEq(other.tripCities, tripCities) &&
       other.tripDate == tripDate &&
       other.biggestFear == biggestFear &&
-      other.onboardingRoleplayDone == onboardingRoleplayDone;
+      other.onboardingRoleplayDone == onboardingRoleplayDone &&
+      other.selfLevel == selfLevel &&
+      other.reviewPromptAnswer == reviewPromptAnswer &&
+      other.highlightedPlan == highlightedPlan &&
+      other.onboardingCompletedAt == onboardingCompletedAt;
 
   @override
   int get hashCode => Object.hash(
@@ -110,6 +138,10 @@ class UserProfile {
     tripDate,
     biggestFear,
     onboardingRoleplayDone,
+    selfLevel,
+    reviewPromptAnswer,
+    highlightedPlan,
+    onboardingCompletedAt,
   );
 
   static bool _listEq(List<String> a, List<String> b) {

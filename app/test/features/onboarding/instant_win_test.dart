@@ -20,7 +20,10 @@ void main() {
   testWidgets('celebrates, lists the phrases and continues', (t) async {
     var continued = 0;
     await pump(t, InstantWin(phrases: phrases, onContinue: () => continued++));
-    expect(find.text('You just ordered in Italian!'), findsOneWidget);
+    expect(
+      find.text('You said "Il conto, per favore" — in Italian!'),
+      findsOneWidget,
+    );
     for (final p in phrases) {
       expect(find.text(p), findsOneWidget);
     }
@@ -41,7 +44,10 @@ void main() {
         onContinue: () {},
       ),
     );
-    expect(find.text("Time's up, but you already spoke Italian!"), findsOne);
+    expect(
+      find.text('You said "Vorrei un caffè, per favore" — in Italian!'),
+      findsOne,
+    );
     expect(find.text(phrases.first), findsOneWidget);
   });
 

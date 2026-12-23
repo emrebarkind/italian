@@ -58,6 +58,14 @@ class _Offers implements PaywallService, ReviewPrompt {
     attributes = params;
     return outcome;
   }
+
+  @override
+  Future<void> setUserAttributes(Map<String, Object> attributes) async {
+    calls.add('attributes');
+    userAttributes = attributes;
+  }
+
+  Map<String, Object>? userAttributes;
 }
 
 void main() {
@@ -148,125 +156,33 @@ void main() {
     expect(avatars.last.animate, isTrue);
   });
 
-  testWidgets('full flow saves profile once and goes to /today', (t) async {
-    await pumpApp(t);
+  List<Object> steps() => [
+    for (final e in analytics.named('onboarding_step')) e['step']!,
+  ];
+
+  Future<void> generalToReminder(
+    WidgetTester t, {
+    String self = 'Complete beginner — starting from zero',
+    bool knowAll = false,
+    String minutes = '5 min · Casual',
+    String reminder = '08:00',
+  }) async {
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
-    expect(find.text('Emre'), findsWidgets);
     await tapText(t, 'I just love Italian');
     await tapText(t, 'Travel');
     await tapText(t, 'Food');
     await tapText(t, 'Art');
     await tapText(t, 'Done');
-    // Level test: know all real words, reject pseudo words.
-    for (final w in levelTestWords) {
-      await tapText(t, w.isPseudo ? 'Not sure' : 'I know it');
+    await tapText(t, self);
+    if (self != 'Complete beginner — starting from zero') {
+      for (final w in levelTestWords) {
+        await tapText(t, knowAll && !w.isPseudo ? 'I know it' : 'Not sure');
+      }
     }
-    expect(find.text(levelResult(Cefr.b1).text), findsOneWidget);
-    await tapText(t, '10 min');
-    await tapText(t, '19:00');
-    expect(find.text('We start in Rome.'), findsOneWidget);
-    expect(
-      find.text(
-        'Further regions are coming soon — you can breeze through Rome.',
-      ),
-      findsOneWidget,
-    );
-    await tapText(t, "Let's go");
-
-    final snap = await db.collection('users').doc('u1').get();
-    final d = snap.data()!;
-    expect(d['name'], 'Emre');
-    expect(d['reason'], 'travel');
-    expect(d['interests'], ['food', 'art']);
-    expect(d['measuredLevel'], 'b1');
-    expect(d['dailyMinutes'], 10);
-    expect(d['reminderTime'], '19:00');
-    expect(d['timezone'], 'Europe/Rome');
-    expect(scheduler.scheduled.first, '19:00');
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
-  });
-
-  testWidgets('A0 learner gets no skip-ahead message', (t) async {
-    await pumpApp(t);
-    await t.enterText(find.byType(TextField), 'Emre');
-    await tapText(t, 'Send');
-    await tapText(t, 'I just love Italian');
-    await tapText(t, 'Travel');
-    await tapText(t, 'Food');
-    await tapText(t, 'Done');
-    for (var i = 0; i < levelTestWords.length; i++) {
-      await tapText(t, 'Not sure');
-    }
-    expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
-    await tapText(t, '5 min');
-    await tapText(t, '08:00');
-    expect(find.text('We start in Rome.'), findsOneWidget);
-    expect(find.textContaining('Further regions'), findsNothing);
-  });
-
-  Future<void> runA0Flow(WidgetTester t) async {
-    await t.enterText(find.byType(TextField), 'Emre');
-    await tapText(t, 'Send');
-    await tapText(t, 'I just love Italian');
-    await tapText(t, 'Travel');
-    await tapText(t, 'Food');
-    await tapText(t, 'Done');
-    for (var i = 0; i < levelTestWords.length; i++) {
-      await tapText(t, 'Not sure');
-    }
-    await tapText(t, '5 min');
-    await tapText(t, '08:00');
-    await tapText(t, "Let's go");
+    await tapText(t, minutes);
+    await tapText(t, reminder);
   }
-
-  testWidgets('permission denied: no crash, time still saved', (t) async {
-    await pumpApp(t, sched: FakeReminderScheduler(grant: false));
-    await runA0Flow(t);
-    final d = (await db.doc('users/u1').get()).data()!;
-    expect(d['reminderTime'], '08:00');
-    expect(d['timezone'], 'Europe/Rome');
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
-  });
-
-  testWidgets('scheduler failure: no crash, profile still saved', (t) async {
-    await pumpApp(t, sched: FakeReminderScheduler(throws: true));
-    await runA0Flow(t);
-    final d = (await db.doc('users/u1').get()).data()!;
-    expect(d['reminderTime'], '08:00');
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
-  });
-
-  testWidgets('a failed save shows an error and lets the learner retry', (
-    t,
-  ) async {
-    await pumpApp(t, repo: _FailingSaveRepo(db));
-    await runA0Flow(t);
-    expect(find.byKey(const ValueKey('screen-onboarding')), findsOneWidget);
-    expect(find.textContaining("couldn't save"), findsOneWidget);
-    expect((await db.doc('users/u1').get()).exists, isFalse);
-
-    await tapText(t, "Let's go");
-    expect((await db.doc('users/u1').get()).exists, isTrue);
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
-  });
-
-  testWidgets('interests are limited to four', (t) async {
-    await pumpApp(t);
-    await t.enterText(find.byType(TextField), 'Emre');
-    await tapText(t, 'Send');
-    await tapText(t, 'I just love Italian');
-    await tapText(t, 'Travel');
-    for (final i in ['Food', 'Art', 'History', 'Music', 'Nature']) {
-      await tapText(t, i);
-    }
-    final chips = t.widgetList<FilterChip>(find.byType(FilterChip));
-    expect(chips.where((c) => c.selected), hasLength(4));
-  });
-
-  List<Object> steps() => [
-    for (final e in analytics.named('onboarding_step')) e['step']!,
-  ];
 
   Future<void> tripToReminder(WidgetTester t, {bool booked = true}) async {
     await t.enterText(find.byType(TextField), 'Ada');
@@ -277,10 +193,8 @@ void main() {
     await tapText(t, 'Done');
     await tapText(t, booked ? 'Pick a date' : 'Not booked yet');
     await tapText(t, 'Sounding rude');
-    for (var i = 0; i < levelTestWords.length; i++) {
-      await tapText(t, 'Not sure');
-    }
-    await tapText(t, '5 min');
+    await tapText(t, 'Complete beginner — starting from zero');
+    await tapText(t, '5 min · Casual');
     await tapText(t, '08:00');
   }
 
@@ -290,43 +204,115 @@ void main() {
     }
   }
 
-  testWidgets('general path: same steps as before, saved as general', (
+  /// From the mic priming screen to the review question (or the paywall when
+  /// the café timed out).
+  Future<void> cafeToReadiness(WidgetTester t) async {
+    await tapText(t, "Can't talk right now");
+    await playCafeByTapping(t);
+    await tapText(t, 'Continue'); // win
+  }
+
+  testWidgets('general path: café, win, plan, review, paywall, Today', (
     t,
   ) async {
     await pumpApp(t);
-    await runA0Flow(t);
+    await generalToReminder(t, self: 'I know a few words', knowAll: true);
+    expect(find.text(levelResult(Cefr.b1).text), findsOneWidget);
+    expect(find.text('We start in Rome.'), findsOneWidget);
+    expect(find.textContaining('Further regions'), findsOneWidget);
+    await cafeToReadiness(t);
+    expect(find.text('Your Italian plan · 5 min/day'), findsOneWidget);
+    await tapText(t, 'Continue'); // readiness
+    expect(find.text('Enjoying Gatto so far?'), findsOneWidget);
+    await tapText(t, 'Not yet');
+    expect(offers.calls, ['attributes', 'onboarding_win']);
+    expect(offers.attributes!['highlighted_plan'], 'annual');
+    expect(offers.userAttributes, offers.attributes);
     expect(steps(), [
       'name',
       'path',
       'reason',
       'interests',
+      'selfLevel',
       'level',
       'minutes',
       'reminder',
-      'finish',
+      'micPriming',
+      'cafe',
+      'win',
+      'readiness',
+      'reviewAsk',
     ]);
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['path'], 'general');
-    expect(offers.calls, isEmpty);
     expect(d['reason'], 'travel');
-    expect(d['tripCities'], isEmpty);
-    expect(d['tripDate'], isNull);
-    expect(d['biggestFear'], isNull);
-    expect(d['onboardingRoleplayDone'], isFalse);
-    expect(mic.requests, 0);
+    expect(d['interests'], ['food', 'art']);
+    expect(d['measuredLevel'], 'b1');
+    expect(d['selfLevel'], 'few_words');
+    expect(d['dailyMinutes'], 5);
+    expect(d['reminderTime'], '08:00');
+    expect(d['timezone'], 'Europe/Rome');
+    expect(d['reviewPromptAnswer'], 'not_yet');
+    expect(d['highlightedPlan'], 'annual');
+    expect(d['onboardingCompletedAt'], isNotNull);
+    expect(d['onboardingRoleplayDone'], isTrue);
+    expect(scheduler.scheduled.first, '08:00');
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 
+  testWidgets('beginner skips the 30-word test and is A0', (t) async {
+    await pumpApp(t);
+    await generalToReminder(t);
+    expect(find.byKey(const ValueKey('level-word')), findsNothing);
+    expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
+    expect(find.textContaining('Further regions'), findsNothing);
+    expect(steps(), isNot(contains('level')));
+    await cafeToReadiness(t);
+    await tapText(t, 'Continue');
+    await tapText(t, 'Not yet');
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['measuredLevel'], 'a0');
+    expect(d['selfLevel'], 'beginner');
+  });
+
+  testWidgets('few words still runs the level test', (t) async {
+    await pumpApp(t);
+    await t.enterText(find.byType(TextField), 'Emre');
+    await tapText(t, 'Send');
+    await tapText(t, 'I just love Italian');
+    await tapText(t, 'Travel');
+    await tapText(t, 'Food');
+    await tapText(t, 'Done');
+    await tapText(t, 'Rusty — studied before');
+    expect(find.byKey(const ValueKey('level-word')), findsOneWidget);
+  });
+
+  testWidgets('minutes carry commitment labels', (t) async {
+    expect(minuteLabel(5), '5 min · Casual');
+    expect(minuteLabel(10), '10 min · Regular');
+    expect(minuteLabel(15), '15 min · Serious');
+  });
+
   for (final outcome in PaywallOutcome.values) {
-    testWidgets('win continues to Today after $outcome', (tester) async {
+    testWidgets('trip: Yes asks for a review, then paywall, then Today '
+        '($outcome)', (tester) async {
       await pumpApp(tester);
       offers.outcome = outcome;
       await tripToReminder(tester);
       await tapText(tester, "Let's practise");
-      await tapText(tester, "Can't talk right now");
-      await playCafeByTapping(tester);
+      await cafeToReadiness(tester);
+      expect(
+        find.text('Your Rome & Amalfi Coast readiness plan: 24 days · 5 min/day'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Focus: polite phrases that always sound friendly.'),
+        findsOneWidget,
+      );
+      expect(offers.calls, isEmpty);
       await tapText(tester, 'Continue');
-      expect(offers.calls, ['review', 'onboarding_win']);
+      await tapText(tester, 'Yes, love it');
+      expect(offers.calls, ['review', 'attributes', 'onboarding_win']);
       expect(offers.attributes, {
         'learning_path': 'trip',
         'trip_cities': 'rome,amalfi',
@@ -334,11 +320,29 @@ void main() {
         'biggest_fear': 'being_rude',
         'level': 'A0',
         'daily_minutes': 5,
+        'primary_fear': 'being_rude',
+        'self_level': 'beginner',
+        'trip_city_primary': 'rome',
+        'highlighted_plan': 'trip_pass',
       });
       expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+      final d = (await db.doc('users/u1').get()).data()!;
+      expect(d['reviewPromptAnswer'], 'yes');
+      expect(d['highlightedPlan'], 'trip_pass');
     });
   }
-  testWidgets('trip path: plan, mic, café, win, then Today', (t) async {
+
+  testWidgets('Not yet never shows the native review', (t) async {
+    await pumpApp(t);
+    await tripToReminder(t);
+    await tapText(t, "Let's practise");
+    await cafeToReadiness(t);
+    await tapText(t, 'Continue');
+    await tapText(t, 'Not yet');
+    expect(offers.calls, ['attributes', 'onboarding_win']);
+  });
+
+  testWidgets('trip path: full order, offline, saved fields', (t) async {
     await pumpApp(t);
     await tripToReminder(t);
     expect(datePickerCalls.single.first, DateTime(2026, 12, 23));
@@ -352,7 +356,6 @@ void main() {
       findsOneWidget,
     );
     expect(mic.requests, 0, reason: 'never ask before the priming screen');
-
     await tapText(t, "Let's practise");
     await tapText(t, 'Turn on microphone');
     expect(mic.requests, 1);
@@ -360,23 +363,28 @@ void main() {
       await t.tap(find.byKey(const ValueKey('cafe-say')));
       await t.pumpAndSettle();
     }
-    expect(find.text('You just ordered in Italian!'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('win-continue')));
-    await t.pumpAndSettle();
-
+    expect(
+      find.text('You said "Il conto, per favore" — in Italian!'),
+      findsOneWidget,
+    );
+    await tapText(t, 'Continue');
+    await tapText(t, 'Continue');
+    await tapText(t, 'Yes, love it');
     expect(steps(), [
       'name',
       'path',
       'cities',
       'tripDate',
       'fear',
-      'level',
+      'selfLevel',
       'minutes',
       'reminder',
       'plan',
       'micPriming',
       'cafe',
       'win',
+      'readiness',
+      'reviewAsk',
     ]);
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['path'], 'trip');
@@ -386,12 +394,53 @@ void main() {
     expect(d['tripDate'], '2027-01-16');
     expect(d['biggestFear'], 'being_rude');
     expect(d['onboardingRoleplayDone'], isTrue);
-    expect(d['reminderTime'], '08:00');
-    expect(scheduler.scheduled.first, '08:00');
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
-    // Offline and free: no chat session, translation or voice transport.
     expect(chatApi.created, isEmpty);
     expect(chatApi.translated, isEmpty);
+  });
+
+  testWidgets('funnel analytics: indexed steps, aha, review, paywall, done', (
+    t,
+  ) async {
+    await pumpApp(t);
+    await tripToReminder(t);
+    await tapText(t, "Let's practise");
+    await cafeToReadiness(t);
+    await tapText(t, 'Continue');
+    await tapText(t, 'Yes, love it');
+
+    final viewed = analytics.named('onboarding_step_viewed');
+    expect([for (final v in viewed) v['step_index']], [
+      for (var i = 0; i < viewed.length; i++) i,
+    ]);
+    expect(viewed.first, {'step': 'name', 'step_index': 0, 'path': 'unknown'});
+    expect(viewed.last['step'], 'reviewAsk');
+    expect(viewed.last['path'], 'trip');
+    final completed = analytics.named('onboarding_step_completed');
+    expect(completed.length, viewed.length - 1);
+    expect(completed.first['step'], 'name');
+    expect(analytics.named('onboarding_aha_completed').single, {
+      'phrases_count': 3,
+      'timed_out': false,
+      'used_voice': false,
+    });
+    expect(analytics.named('review_prompt_shown'), hasLength(1));
+    expect(analytics.named('review_prompt_answered').single, {'answer': 'yes'});
+    expect(analytics.named('paywall_presented').single, {
+      'placement': 'onboarding_win',
+      'highlighted_plan': 'trip_pass',
+    });
+    final done = analytics.named('onboarding_completed').single;
+    expect(done['path'], 'trip');
+    expect(done['duration_sec'], isA<int>());
+    expect(analytics.userProperties.single, {
+      'learning_path': 'trip',
+      'primary_fear': 'being_rude',
+      'self_level': 'beginner',
+      'trip_city_primary': 'rome',
+      'daily_minutes': 5,
+      'highlighted_plan': 'trip_pass',
+    });
   });
 
   testWidgets('trip path: Not booked yet saves no date', (t) async {
@@ -403,9 +452,13 @@ void main() {
       findsOneWidget,
     );
     await tapText(t, "Let's practise");
-    await tapText(t, "Can't talk right now");
-    await playCafeByTapping(t);
+    await cafeToReadiness(t);
+    expect(
+      find.text('Your Rome & Amalfi Coast readiness plan · 5 min/day'),
+      findsOneWidget,
+    );
     await tapText(t, 'Continue');
+    await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d.containsKey('tripDate'), isTrue);
     expect(d['tripDate'], isNull);
@@ -443,35 +496,37 @@ void main() {
     expect(mic.requests, 1);
     expect(find.byKey(const ValueKey('cafe-say')), findsNothing);
     await playCafeByTapping(t);
-    expect(find.text('You just ordered in Italian!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('win-continue')), findsOneWidget);
   });
 
-  testWidgets("Can't talk right now: tap mode, mic never asked", (t) async {
+  testWidgets("Can't talk right now: mic never asked", (t) async {
     await pumpApp(t);
-    await tripToReminder(t);
-    await tapText(t, "Let's practise");
-    await tapText(t, "Can't talk right now");
+    await generalToReminder(t);
+    await cafeToReadiness(t);
     expect(mic.requests, 0);
-    await playCafeByTapping(t);
-    await tapText(t, 'Continue');
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 
-  testWidgets('the café timing out still ends on the win screen', (t) async {
+  testWidgets('café timeout: no review question, straight to paywall', (
+    t,
+  ) async {
     await pumpApp(t);
     await tripToReminder(t);
     await tapText(t, "Let's practise");
     await tapText(t, "Can't talk right now");
     await t.pump(const Duration(seconds: 61));
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('win-continue')), findsOneWidget);
-    await tapText(t, 'Continue');
-    expect(offers.calls, ['onboarding_win']);
+    await tapText(t, 'Continue'); // win
+    await tapText(t, 'Continue'); // readiness
+    expect(find.text('Enjoying Gatto so far?'), findsNothing);
+    expect(offers.calls, ['attributes', 'onboarding_win']);
+    expect(analytics.named('review_prompt_shown'), isEmpty);
+    expect(analytics.named('onboarding_aha_completed').single['timed_out'], true);
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['onboardingRoleplayDone'], isTrue);
+    expect(d['reviewPromptAnswer'], isNull);
   });
 
-  testWidgets('trip save error: retry from the win screen, mic asked once', (
+  testWidgets('save error: retry saves once, paywall and mic not repeated', (
     t,
   ) async {
     await pumpApp(t, repo: _FailingSaveRepo(db));
@@ -483,13 +538,50 @@ void main() {
       await t.pumpAndSettle();
     }
     await tapText(t, 'Continue');
+    await tapText(t, 'Continue');
+    await tapText(t, 'Yes, love it');
     expect(find.byKey(const ValueKey('onboarding-save-error')), findsOneWidget);
     expect((await db.doc('users/u1').get()).exists, isFalse);
+    expect(analytics.named('onboarding_completed'), isEmpty);
 
-    await tapText(t, 'Continue');
+    await tapText(t, 'Try again');
     expect((await db.doc('users/u1').get()).exists, isTrue);
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
     expect(mic.requests, 1);
-    expect(offers.calls, ['review', 'onboarding_win']);
+    expect(offers.calls, ['review', 'attributes', 'onboarding_win']);
+    expect(analytics.named('onboarding_completed'), hasLength(1));
+  });
+
+  testWidgets('permission denied: no crash, time still saved', (t) async {
+    await pumpApp(t, sched: FakeReminderScheduler(grant: false));
+    await generalToReminder(t);
+    await cafeToReadiness(t);
+    await tapText(t, 'Continue');
+    await tapText(t, 'Not yet');
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['reminderTime'], '08:00');
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+  });
+
+  testWidgets('scheduler failure: no crash, profile still saved', (t) async {
+    await pumpApp(t, sched: FakeReminderScheduler(throws: true));
+    await generalToReminder(t);
+    await cafeToReadiness(t);
+    await tapText(t, 'Continue');
+    await tapText(t, 'Not yet');
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+  });
+
+  testWidgets('interests are limited to four', (t) async {
+    await pumpApp(t);
+    await t.enterText(find.byType(TextField), 'Emre');
+    await tapText(t, 'Send');
+    await tapText(t, 'I just love Italian');
+    await tapText(t, 'Travel');
+    for (final i in ['Food', 'Art', 'History', 'Music', 'Nature']) {
+      await tapText(t, i);
+    }
+    final chips = t.widgetList<FilterChip>(find.byType(FilterChip));
+    expect(chips.where((c) => c.selected), hasLength(4));
   });
 }
