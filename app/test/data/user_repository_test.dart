@@ -62,6 +62,81 @@ void main() {
     expect(read.name, 'Emre');
   });
 
+  final tripProfile = UserProfile(
+    name: 'Ada',
+    reason: 'travel',
+    interests: const [],
+    measuredLevel: 'a0',
+    dailyMinutes: 5,
+    reminderTime: '08:00',
+    timezone: 'Europe/Rome',
+    streak: const StreakState.initial(),
+    path: LearningPath.trip,
+    tripCities: const ['rome', 'amalfi'],
+    tripDate: DateTime(2027, 5, 14),
+    biggestFear: 'fast_replies',
+    onboardingRoleplayDone: true,
+  );
+
+  test('trip fields round-trip', () async {
+    await repo.saveOnboarding(tripProfile);
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['path'], 'trip');
+    expect(d['tripCities'], ['rome', 'amalfi']);
+    expect(d['tripDate'], '2027-05-14');
+    expect(d['biggestFear'], 'fast_replies');
+    expect(d['onboardingRoleplayDone'], isTrue);
+    expect(await repo.watchProfile().first, tripProfile);
+  });
+
+  test('a trip that is not booked stores a null date', () async {
+    await repo.saveOnboarding(tripProfile.copyWith(clearTripDate: true));
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d.containsKey('tripDate'), isTrue);
+    expect(d['tripDate'], isNull);
+    expect((await repo.watchProfile().first)!.tripDate, isNull);
+  });
+
+  test('a legacy profile without trip fields reads as general', () async {
+    await db.doc('users/u1').set({
+      'name': 'Old',
+      'reason': 'food',
+      'interests': ['food'],
+      'measuredLevel': 'a0',
+      'dailyMinutes': 10,
+      'reminderTime': '19:00',
+      'timezone': 'UTC',
+    });
+    final p = (await repo.watchProfile().first)!;
+    expect(p.path, LearningPath.general);
+    expect(p.tripCities, isEmpty);
+    expect(p.tripDate, isNull);
+    expect(p.biggestFear, isNull);
+    expect(p.onboardingRoleplayDone, isFalse);
+  });
+
+  test('an unknown path value reads as general', () async {
+    await repo.saveOnboarding(tripProfile);
+    await db.doc('users/u1').update({'path': 'cruise'});
+    expect((await repo.watchProfile().first)!.path, LearningPath.general);
+  });
+
+  test('saveOnboarding with trip fields keeps the streak', () async {
+    await repo.saveProfile(profile);
+    await repo.saveOnboarding(tripProfile);
+    final read = (await repo.watchProfile().first)!;
+    expect(read.streak, profile.streak);
+    expect(read.path, LearningPath.trip);
+  });
+
+  test('profiles differing only in trip fields are not equal', () {
+    expect(tripProfile, isNot(tripProfile.copyWith(clearTripDate: true)));
+    expect(
+      tripProfile.copyWith(onboardingRoleplayDone: false).hashCode,
+      isNot(tripProfile.hashCode),
+    );
+  });
+
   test('markStepDone twice does not duplicate doneSteps', () async {
     await repo.markStepDone('day-1', FlowStep.game);
     await repo.markStepDone('day-1', FlowStep.game);

@@ -4,13 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/app.dart';
 import 'package:viaggio/app/providers.dart';
+import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
+import 'package:viaggio/features/onboarding/cafe_roleplay.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
 import 'package:viaggio/features/onboarding/onboarding_script.dart';
 
 import '../../support/fakes.dart';
+import '../../support/recording_analytics.dart';
+import '../chat/chat_fakes.dart';
 
 Future<void> tapText(WidgetTester t, String text) async {
   final f = find.text(text);
@@ -37,17 +41,29 @@ class _FailingSaveRepo extends UserRepository {
 void main() {
   late FakeFirebaseFirestore db;
   late FakeReminderScheduler scheduler;
+  late RecordingAnalytics analytics;
+  late FakeChatApi chatApi;
+  late FakeMicPermission mic;
+  late List<({DateTime first, DateTime last})> datePickerCalls;
+  DateTime? pickedTripDate;
   setUp(() {
     db = FakeFirebaseFirestore();
     scheduler = FakeReminderScheduler();
+    analytics = RecordingAnalytics();
+    chatApi = FakeChatApi();
+    mic = FakeMicPermission(granted: true);
+    datePickerCalls = [];
+    pickedTripDate = DateTime(2027, 1, 16);
   });
 
   Future<void> pumpApp(
     WidgetTester t, {
     FakeReminderScheduler? sched,
     UserRepository? repo,
+    bool micGranted = true,
   }) async {
     if (sched != null) scheduler = sched;
+    mic = FakeMicPermission(granted: micGranted);
     await t.binding.setSurfaceSize(const Size(430, 1200));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
@@ -57,6 +73,17 @@ void main() {
             repo ?? UserRepository(firestore: db, uid: 'u1'),
           ),
           reminderSchedulerProvider.overrideWithValue(scheduler),
+          analyticsProvider.overrideWithValue(analytics),
+          chatApiProvider.overrideWithValue(chatApi),
+          chatTransportFactoryProvider.overrideWithValue(
+            () => throw StateError('onboarding must not open a chat'),
+          ),
+          micPermissionProvider.overrideWithValue(mic),
+          nowProvider.overrideWithValue(() => DateTime(2026, 12, 23, 9)),
+          tripDatePickerProvider.overrideWithValue((context, first, last) {
+            datePickerCalls.add((first: first, last: last));
+            return Future.value(pickedTripDate);
+          }),
         ],
         child: const GattoApp(),
       ),
@@ -100,6 +127,7 @@ void main() {
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
     expect(find.text('Emre'), findsWidgets);
+    await tapText(t, 'I just love Italian');
     await tapText(t, 'Travel');
     await tapText(t, 'Food');
     await tapText(t, 'Art');
@@ -137,6 +165,7 @@ void main() {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
+    await tapText(t, 'I just love Italian');
     await tapText(t, 'Travel');
     await tapText(t, 'Food');
     await tapText(t, 'Done');
@@ -153,6 +182,7 @@ void main() {
   Future<void> runA0Flow(WidgetTester t) async {
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
+    await tapText(t, 'I just love Italian');
     await tapText(t, 'Travel');
     await tapText(t, 'Food');
     await tapText(t, 'Done');
@@ -199,11 +229,217 @@ void main() {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
+    await tapText(t, 'I just love Italian');
     await tapText(t, 'Travel');
     for (final i in ['Food', 'Art', 'History', 'Music', 'Nature']) {
       await tapText(t, i);
     }
     final chips = t.widgetList<FilterChip>(find.byType(FilterChip));
     expect(chips.where((c) => c.selected), hasLength(4));
+  });
+
+  List<Object> steps() => [
+    for (final e in analytics.named('onboarding_step')) e['step']!,
+  ];
+
+  Future<void> tripToReminder(WidgetTester t, {bool booked = true}) async {
+    await t.enterText(find.byType(TextField), 'Ada');
+    await tapText(t, 'Send');
+    await tapText(t, "I'm going to Italy");
+    await tapText(t, 'Rome');
+    await tapText(t, 'Amalfi Coast');
+    await tapText(t, 'Done');
+    await tapText(t, booked ? 'Pick a date' : 'Not booked yet');
+    await tapText(t, 'Sounding rude');
+    for (var i = 0; i < levelTestWords.length; i++) {
+      await tapText(t, 'Not sure');
+    }
+    await tapText(t, '5 min');
+    await tapText(t, '08:00');
+  }
+
+  Future<void> playCafeByTapping(WidgetTester t) async {
+    for (final turn in cafeTurns) {
+      await tapText(t, turn.phrase);
+    }
+  }
+
+  testWidgets('general path: same steps as before, saved as general', (
+    t,
+  ) async {
+    await pumpApp(t);
+    await runA0Flow(t);
+    expect(steps(), [
+      'name',
+      'path',
+      'reason',
+      'interests',
+      'level',
+      'minutes',
+      'reminder',
+      'finish',
+    ]);
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['path'], 'general');
+    expect(d['reason'], 'travel');
+    expect(d['tripCities'], isEmpty);
+    expect(d['tripDate'], isNull);
+    expect(d['biggestFear'], isNull);
+    expect(d['onboardingRoleplayDone'], isFalse);
+    expect(mic.requests, 0);
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+  });
+
+  testWidgets('trip path: plan, mic, café, win, then Today', (t) async {
+    await pumpApp(t);
+    await tripToReminder(t);
+    expect(datePickerCalls.single.first, DateTime(2026, 12, 23));
+    expect(datePickerCalls.single.last, DateTime(2027, 12, 23));
+    expect(find.text('16 Jan 2027'), findsOneWidget);
+    expect(
+      find.text(
+        'Your 24-day Rome & Amalfi Coast plan is ready: '
+        '12 missions, 6 roleplays.',
+      ),
+      findsOneWidget,
+    );
+    expect(mic.requests, 0, reason: 'never ask before the priming screen');
+
+    await tapText(t, "Let's practise");
+    await tapText(t, 'Turn on microphone');
+    expect(mic.requests, 1);
+    for (var i = 0; i < cafeTurns.length; i++) {
+      await t.tap(find.byKey(const ValueKey('cafe-say')));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('You just ordered in Italian!'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('win-continue')));
+    await t.pumpAndSettle();
+
+    expect(steps(), [
+      'name',
+      'path',
+      'cities',
+      'tripDate',
+      'fear',
+      'level',
+      'minutes',
+      'reminder',
+      'plan',
+      'micPriming',
+      'cafe',
+      'win',
+    ]);
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['path'], 'trip');
+    expect(d['reason'], 'travel');
+    expect(d['interests'], isEmpty);
+    expect(d['tripCities'], ['rome', 'amalfi']);
+    expect(d['tripDate'], '2027-01-16');
+    expect(d['biggestFear'], 'being_rude');
+    expect(d['onboardingRoleplayDone'], isTrue);
+    expect(d['reminderTime'], '08:00');
+    expect(scheduler.scheduled.first, '08:00');
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    // Offline and free: no chat session, translation or voice transport.
+    expect(chatApi.created, isEmpty);
+    expect(chatApi.translated, isEmpty);
+  });
+
+  testWidgets('trip path: Not booked yet saves no date', (t) async {
+    await pumpApp(t);
+    await tripToReminder(t, booked: false);
+    expect(datePickerCalls, isEmpty);
+    expect(
+      find.text('Your Rome & Amalfi Coast starter plan is ready.'),
+      findsOneWidget,
+    );
+    await tapText(t, "Let's practise");
+    await tapText(t, "Can't talk right now");
+    await playCafeByTapping(t);
+    await tapText(t, 'Continue');
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d.containsKey('tripDate'), isTrue);
+    expect(d['tripDate'], isNull);
+  });
+
+  testWidgets('a cancelled date picker keeps asking for the date', (t) async {
+    pickedTripDate = null;
+    await pumpApp(t);
+    await t.enterText(find.byType(TextField), 'Ada');
+    await tapText(t, 'Send');
+    await tapText(t, "I'm going to Italy");
+    await tapText(t, 'Rome');
+    await tapText(t, 'Done');
+    await tapText(t, 'Pick a date');
+    expect(find.text('Not booked yet'), findsOneWidget);
+    expect(steps().last, 'tripDate');
+  });
+
+  testWidgets('cities need at least one pick', (t) async {
+    await pumpApp(t);
+    await t.enterText(find.byType(TextField), 'Ada');
+    await tapText(t, 'Send');
+    await tapText(t, "I'm going to Italy");
+    final done = t.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Done'),
+    );
+    expect(done.onPressed, isNull);
+  });
+
+  testWidgets('mic denied: the café falls back to tapping', (t) async {
+    await pumpApp(t, micGranted: false);
+    await tripToReminder(t);
+    await tapText(t, "Let's practise");
+    await tapText(t, 'Turn on microphone');
+    expect(mic.requests, 1);
+    expect(find.byKey(const ValueKey('cafe-say')), findsNothing);
+    await playCafeByTapping(t);
+    expect(find.text('You just ordered in Italian!'), findsOneWidget);
+  });
+
+  testWidgets("Can't talk right now: tap mode, mic never asked", (t) async {
+    await pumpApp(t);
+    await tripToReminder(t);
+    await tapText(t, "Let's practise");
+    await tapText(t, "Can't talk right now");
+    expect(mic.requests, 0);
+    await playCafeByTapping(t);
+    await tapText(t, 'Continue');
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+  });
+
+  testWidgets('the café timing out still ends on the win screen', (t) async {
+    await pumpApp(t);
+    await tripToReminder(t);
+    await tapText(t, "Let's practise");
+    await tapText(t, "Can't talk right now");
+    await t.pump(const Duration(seconds: 61));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('win-continue')), findsOneWidget);
+    await tapText(t, 'Continue');
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['onboardingRoleplayDone'], isTrue);
+  });
+
+  testWidgets('trip save error: retry from the win screen, mic asked once', (
+    t,
+  ) async {
+    await pumpApp(t, repo: _FailingSaveRepo(db));
+    await tripToReminder(t);
+    await tapText(t, "Let's practise");
+    await tapText(t, 'Turn on microphone');
+    for (var i = 0; i < cafeTurns.length; i++) {
+      await t.tap(find.byKey(const ValueKey('cafe-say')));
+      await t.pumpAndSettle();
+    }
+    await tapText(t, 'Continue');
+    expect(find.byKey(const ValueKey('onboarding-save-error')), findsOneWidget);
+    expect((await db.doc('users/u1').get()).exists, isFalse);
+
+    await tapText(t, 'Continue');
+    expect((await db.doc('users/u1').get()).exists, isTrue);
+    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    expect(mic.requests, 1);
   });
 }
