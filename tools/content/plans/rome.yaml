@@ -1,0 +1,126 @@
+# Rome (A0), 7 days. Themes approved by the owner on 2026-12-23
+# (plan Task 17, step 1). Word ids must be unique across the dataset.
+region: rome
+cefr: A0
+days:
+  - number: 1
+    theme: Ciao, Roma!
+    category: Social life
+    targetWords:
+      - { italian: "ciao", english: "hi / bye (informal)" }
+      - { italian: "buongiorno", english: "good morning" }
+      - { italian: "grazie", english: "thank you" }
+      - { italian: "per favore", english: "please" }
+      - { italian: "mi chiamo", english: "my name is" }
+      - { italian: "piacere", english: "nice to meet you" }
+    phrases: ["Ciao, mi chiamo …", "Piacere!", "Grazie mille!"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: Your new neighbour on the stairs of your building in Rome
+      userTask: Say hello, tell Giulia your name and say thank you.
+
+  - number: 2
+    theme: Al bar
+    category: Food
+    targetWords:
+      - { italian: "il caffè", english: "coffee (espresso)" }
+      - { italian: "il cornetto", english: "croissant" }
+      - { italian: "l'acqua", english: "water" }
+      - { italian: "il conto", english: "the bill" }
+      - { italian: "vorrei", english: "I would like" }
+    phrases: ["Vorrei un caffè, per favore.", "Il conto, per favore."]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: Barista at a busy bar in Rome
+      userTask: Order an espresso and a cornetto, then ask for the bill.
+
+  - number: 3
+    theme: Campo de' Fiori
+    category: Social life
+    targetWords:
+      - { italian: "quanto costa?", english: "how much is it?" }
+      - { italian: "l'euro", english: "euro" }
+      - { italian: "la mela", english: "apple" }
+      - { italian: "il pomodoro", english: "tomato" }
+      - { italian: "due", english: "two" }
+    phrases: ["Quanto costa?", "Due mele, per favore.", "Uno, due, tre…"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A friendly stallholder at the Campo de' Fiori market
+      userTask: Ask the price of two things and buy two apples.
+
+  - number: 4
+    theme: Il Colosseo
+    category: History
+    targetWords:
+      - { italian: "dov'è?", english: "where is?" }
+      - { italian: "a destra", english: "on the right" }
+      - { italian: "a sinistra", english: "on the left" }
+      - { italian: "dritto", english: "straight on" }
+      - { italian: "il biglietto", english: "ticket" }
+    phrases: ["Dov'è il Colosseo?", "Sempre dritto!", "Un biglietto, per favore."]
+    game: painting
+    painting:
+      # Public-domain candidate; the editor confirms the exact file and licence.
+      title: Interior of the Colosseum, Rome
+      artist: Thomas Cole
+      year: 1832
+      imageSource: https://commons.wikimedia.org/wiki/Category:Colosseum_in_art
+    chat:
+      giuliaRole: A tour guide near the Colosseum
+      userTask: Ask the way to the Colosseum and buy one ticket.
+
+  - number: 5
+    theme: Caravaggio a San Luigi
+    category: Art
+    targetWords:
+      - { italian: "il quadro", english: "painting" }
+      - { italian: "la luce", english: "light" }
+      - { italian: "l'uomo", english: "man" }
+      - { italian: "la mano", english: "hand" }
+      - { italian: "guarda!", english: "look!" }
+    phrases: ["Guarda la luce!", "Che bello!"]
+    game: painting
+    painting:
+      title: The Calling of Saint Matthew
+      artist: Caravaggio
+      year: 1600
+      imageSource: https://commons.wikimedia.org/wiki/File:The_Calling_of_Saint_Matthew-Caravaggo_(1599-1600).jpg
+    chat:
+      giuliaRole: A friend visiting San Luigi dei Francesi with you
+      userTask: Name three things you see in the painting.
+
+  - number: 6
+    theme: A cena in trattoria
+    category: Food
+    targetWords:
+      - { italian: "la cena", english: "dinner" }
+      - { italian: "la carbonara", english: "carbonara (pasta)" }
+      - { italian: "il vino", english: "wine" }
+      - { italian: "buono", english: "good, tasty" }
+      - { italian: "il cameriere", english: "waiter" }
+    phrases: ["Vorrei la carbonara, per favore.", "È buonissimo!"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A waiter in a small trattoria in Trastevere
+      userTask: Order a dish and a drink, then tell Giulia the food is good.
+
+  - number: 7
+    theme: La passeggiata a Trastevere
+    category: Traditions
+    targetWords:
+      - { italian: "la sera", english: "evening" }
+      - { italian: "la piazza", english: "square" }
+      - { italian: "andiamo", english: "let's go" }
+      - { italian: "bello", english: "beautiful" }
+      - { italian: "a domani", english: "see you tomorrow" }
+    phrases: ["Andiamo in piazza!", "Che bella sera!", "Ciao, a domani!"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: Your friend Giulia on an evening walk in Trastevere
+      userTask: Suggest going to the square, say it is beautiful and say goodbye until tomorrow.
