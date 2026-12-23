@@ -1,5 +1,5 @@
-// Settings to apply when the ElevenLabs `giulia` agent is created (deferred
-// until the owner approves Giulia's voice). Field names follow the official
+// Settings to apply when the ElevenLabs `gatto` agent is created (deferred
+// until the owner approves Gatto's voice). Field names follow the official
 // JS SDK 2.86.0 serialization types: ConversationConfigInput
 // (`conversation.max_duration_seconds`, `text_only`),
 // AgentPlatformSettingsRequestModel.overrides ->
@@ -15,7 +15,7 @@
 // - Caveat: dynamic variables need no override permission and are sent by
 //   the client at session start. They fill the placeholders in the prompt
 //   (learner name, scenario, target words, memories, ...), so a modified
-//   client holding a valid conversation token CAN change what Giulia is told
+//   client holding a valid conversation token CAN change what Gatto is told
 //   within those placeholders, and could also send `user_id`/`session_id`
 //   values that do not match the token (the webhook then ignores the call,
 //   see postCallWebhook.ts). The values we issue come from createChatSession,
@@ -25,15 +25,15 @@
 //   webhook, keyed by the conversation id createChatSession binds, so the client sends
 //   none; and enforce Firebase App Check on the callables. Tracked in
 //   docs/testflight-checklist.md.
-// - The `end_call` system tool is enabled so Giulia can hang up when done.
+// - The `end_call` system tool is enabled so Gatto can hang up when done.
 // - The post-call transcription webhook points at `postCallWebhook`.
 import { DYNAMIC_VARIABLE_NAMES, FIRST_MESSAGE_TEMPLATE, PROMPT_VERSION, SYSTEM_PROMPT_TEMPLATE } from './prompt.js'
 
 export const DEFAULT_MAX_CALL_SECONDS = 300
 
-export function giuliaAgentConfig(maxCallSeconds: number = DEFAULT_MAX_CALL_SECONDS) {
+export function gattoAgentConfig(maxCallSeconds: number = DEFAULT_MAX_CALL_SECONDS) {
   return {
-    name: 'giulia',
+    name: 'gatto',
     tags: [PROMPT_VERSION],
     conversation_config: {
       conversation: { max_duration_seconds: maxCallSeconds, text_only: false },

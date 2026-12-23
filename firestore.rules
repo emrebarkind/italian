@@ -28,7 +28,7 @@ service cloud.firestore {
       }
     }
 
-    // Learner reports of Giulia's replies, for editor review. Written by the
+    // Learner reports of Gatto's replies, for editor review. Written by the
     // flagMessage function (admin SDK) only.
     match /flags/{id} {
       allow read, write: if false;

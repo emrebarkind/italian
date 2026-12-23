@@ -11,9 +11,10 @@ import {
 
 const vars = (t: string) => [...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
 
-describe('Giulia prompt', () => {
+describe('Gatto prompt', () => {
   it('system prompt and first message match the snapshot', () => {
-    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"giulia-2026-12-23.1"`)
+    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-23.2"`)
+    expect(SYSTEM_PROMPT_TEMPLATE).toContain('Gatto, a friendly yellow cat who speaks Italian')
     expect(SYSTEM_PROMPT_TEMPLATE).toMatchSnapshot()
     expect(FIRST_MESSAGE_TEMPLATE).toMatchSnapshot()
   })
@@ -43,9 +44,7 @@ describe('Giulia prompt', () => {
     expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/culture facts ONLY from the notes below/)
     expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/<culture_notes>\n\{\{culture_notes\}\}\n<\/culture_notes>/)
     expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/you'll check/)
-    // No built-in facts: no years, museums or artworks beyond Giulia's bio line.
-    const withoutBio = SYSTEM_PROMPT_TEMPLATE.replace(/^- 29, from Florence.*$/m, '')
-    expect(withoutBio).not.toMatch(/\b1[0-9]{3}\b|Uffizi|Colosseum|Botticelli|Michelangelo/)
+    expect(SYSTEM_PROMPT_TEMPLATE).not.toMatch(/\b1[0-9]{3}\b|Uffizi|Colosseum|Botticelli|Michelangelo/)
   })
 
   it('speech rules from the live test: two short sentences, no emojis, no stage directions', () => {
@@ -84,7 +83,7 @@ describe('Giulia prompt', () => {
       sessionId: 's1',
       profile: { name: 'Emre', measuredLevel: 'A0', interests: ['art', 'food'] },
       scenario: {
-        giuliaRole: 'A barista at a coffee bar in Rome',
+        gattoRole: 'A barista at a coffee bar in Rome',
         userTask: 'Order an espresso and ask for the bill.',
         targetWords: [
           { id: 'w_caffe', italian: 'il caffè', english: 'coffee' },

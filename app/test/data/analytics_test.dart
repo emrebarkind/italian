@@ -19,14 +19,14 @@ void main() {
     a.flowStepStart('rome-1', FlowStep.game);
     a.flowStepComplete('rome-1', FlowStep.game, 42);
     a.dayComplete('rome-1', 600);
-    a.chatEnd('daily', 90);
+    a.chatEnd('daily', 90, 'user');
     a.chatFlag();
     expect(a.events.map((e) => '${e.name} ${jsonEncode(e.params)}').toList(), [
       'onboarding_step {"step":"name"}',
       'flow_step_start {"day":"rome-1","step":"game"}',
       'flow_step_complete {"day":"rome-1","step":"game","seconds":42}',
       'day_complete {"day":"rome-1","total_seconds":600}',
-      'chat_end {"mode":"daily","seconds":90}',
+      'chat_end {"mode":"daily","seconds":90,"reason":"user"}',
       'chat_flag {}',
     ]);
   });

@@ -6,6 +6,9 @@
 import { logicalModel } from '../llm/models.js'
 
 export const PAID_CHAT_MINUTES_PER_DAY = 30
+export const FREE_CALL_SECONDS = 180
+export const DAILY_CALL_SECONDS = 300
+export const ENTITLED_CALL_SECONDS = 600
 
 /** USD per million tokens. Add a row before switching a role to a new model. */
 export const CLAUDE_USD_PER_MTOK: Record<string, { input: number; output: number }> = {

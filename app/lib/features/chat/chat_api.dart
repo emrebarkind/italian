@@ -40,7 +40,16 @@ class Correction {
 /// The server-written summary of one conversation.
 @immutable
 class ChatSummary {
-  const ChatSummary({required this.usedWords, required this.corrections});
+  const ChatSummary({
+    required this.usedWords,
+    required this.corrections,
+    this.score,
+    this.scoreReason,
+    this.savedPhrases = const [],
+  });
+  final int? score;
+  final String? scoreReason;
+  final List<String> savedPhrases;
   final List<UsedWord> usedWords;
   final List<Correction> corrections;
 }
@@ -64,12 +73,22 @@ class ChatSessionDoc {
 
   factory ChatSessionDoc.fromMap(Map<String, dynamic> m) {
     final s = m['summary'] as Map<String, dynamic>?;
+    final score = s?['score'];
+    final reason = s?['scoreReason'];
+    final phrases = s?['savedPhrases'];
     return ChatSessionDoc(
       status: m['status'] as String? ?? 'started',
       summaryWritten: m.containsKey('summary'),
       summary: s == null
           ? null
           : ChatSummary(
+              score: score is int && score >= 0 && score <= 100 ? score : null,
+              scoreReason: reason is String ? reason.trim() : null,
+              savedPhrases: [
+                if (phrases is List)
+                  for (final phrase in phrases.whereType<String>())
+                    if (phrase.trim().isNotEmpty) phrase.trim(),
+              ],
               usedWords: [
                 for (final w in (s['usedWords'] as List?) ?? const [])
                   UsedWord(
@@ -143,13 +162,8 @@ class FirebaseChatApi implements ChatApi {
         'dayId': ?dayId,
         'focusWordId': ?focusWordId,
       });
-      final data = Map<String, dynamic>.from(res.data as Map);
-      return ChatSessionInfo(
-        sessionId: data['sessionId'] as String,
-        conversationToken: data['conversationToken'] as String,
-        dynamicVariables: Map<String, Object?>.from(
-          data['dynamicVariables'] as Map,
-        ),
+      return ChatSessionInfo.fromMap(
+        Map<String, dynamic>.from(res.data as Map),
       );
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'resource-exhausted') throw ChatLimitReached(e.message);

@@ -143,10 +143,47 @@ class _SummaryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final score = summary.score;
+    final mood = switch (score) {
+      null || >= 80 => GattoMood.happy,
+      >= 50 => GattoMood.idle,
+      _ => GattoMood.thinking,
+    };
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Center(child: GattoAvatar(mood: GattoMood.happy, size: 96)),
+        Center(child: GattoAvatar(mood: mood, size: 96)),
+        if (score != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Conversation score',
+            style: text.titleLarge,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox.square(
+                dimension: 80,
+                child: CircularProgressIndicator(
+                  key: const ValueKey('summary-score'),
+                  value: score / 100,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest,
+                  strokeWidth: 6,
+                ),
+              ),
+              Text('$score', style: text.headlineMedium),
+            ],
+          ),
+          if (summary.scoreReason case final reason?)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(reason, textAlign: TextAlign.center),
+            ),
+        ],
         const SizedBox(height: 16),
         Text('Words you used', style: text.titleLarge),
         const SizedBox(height: 8),
@@ -170,13 +207,15 @@ class _SummaryView extends StatelessWidget {
         if (summary.corrections.isEmpty)
           const Text('No corrections. Bravissimo!')
         else
-          for (final c in summary.corrections)
+          for (final (index, c) in summary.corrections.indexed)
             Card(
+              key: ValueKey('summary-correction-$index'),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text('You said', style: text.labelMedium),
                     Text(
                       c.said,
                       style: text.bodyLarge?.copyWith(
@@ -188,15 +227,14 @@ class _SummaryView extends StatelessWidget {
                       children: [
                         const Icon(Icons.arrow_forward, size: 18),
                         const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            c.better,
-                            style: text.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
+                        Text('More natural', style: text.labelMedium),
                       ],
+                    ),
+                    Text(
+                      c.better,
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -208,6 +246,19 @@ class _SummaryView extends StatelessWidget {
             'Words you mixed up were added to your cards.',
             style: text.bodySmall,
           ),
+        ],
+        if (summary.savedPhrases.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text(
+            'Phrases to keep',
+            key: const ValueKey('summary-phrases'),
+            style: text.titleLarge,
+          ),
+          for (final phrase in summary.savedPhrases)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(phrase, style: text.bodyLarge),
+            ),
         ],
       ],
     );

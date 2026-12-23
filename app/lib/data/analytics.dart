@@ -24,8 +24,8 @@ abstract class Analytics {
   void dayComplete(String dayId, int totalSeconds) =>
       _send('day_complete', {'day': dayId, 'total_seconds': totalSeconds});
 
-  void chatEnd(String mode, int seconds) =>
-      _send('chat_end', {'mode': mode, 'seconds': seconds});
+  void chatEnd(String mode, int seconds, String reason) =>
+      _send('chat_end', {'mode': mode, 'seconds': seconds, 'reason': reason});
 
   void chatFlag() => _send('chat_flag', const {});
 

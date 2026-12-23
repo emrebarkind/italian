@@ -34,7 +34,7 @@ export function normalizeTranscript(raw: unknown): TranscriptTurn[] {
     if (typeof t !== 'object' || t === null) continue
     const { role, message } = t as Record<string, unknown>
     if (typeof message !== 'string' || !message.trim()) continue
-    if (role === 'agent') out.push({ role: 'giulia', text: message.trim() })
+    if (role === 'agent') out.push({ role: 'gatto', text: message.trim() })
     else if (role === 'user') out.push({ role: 'user', text: message.trim() })
   }
   return out
@@ -108,6 +108,7 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
     tx.set(costRef(db, date, uid), costIncrements(voiceCost, s.mode === 'free' ? minutes : undefined), { merge: true })
     return {
       kind: 'claimed' as const,
+      userTask: typeof s.userTask === 'string' ? s.userTask : undefined,
       targetWords: (Array.isArray(s.targetWords) ? s.targetWords : []) as TargetWord[],
     }
   })
@@ -124,7 +125,7 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
 
   let result
   try {
-    result = await summarize(deps.anthropic, { transcript, targetWords: claim.targetWords })
+    result = await summarize(deps.anthropic, { transcript, targetWords: claim.targetWords, userTask: claim.userTask })
   } catch (e) {
     console.error('summarize failed', sessionId, e)
     await sessionRef.update({ summary: null, summaryError: 'request_failed' })
@@ -176,6 +177,9 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
           return w ? [{ id: w.id, italian: w.italian, english: w.english }] : []
         }),
         corrections: summary.corrections,
+        score: summary.score,
+        scoreReason: summary.scoreReason,
+        savedPhrases: summary.savedPhrases,
       },
     })
   })

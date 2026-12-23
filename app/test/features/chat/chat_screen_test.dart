@@ -65,7 +65,8 @@ void main() {
         ),
         GoRoute(
           path: '/chat/summary/:sessionId',
-          builder: (_, s) => Text('summary ${s.pathParameters['sessionId']}'),
+          builder: (_, s) =>
+              Scaffold(body: Text('summary ${s.pathParameters['sessionId']}')),
         ),
         GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
       ],
@@ -100,6 +101,8 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
     expect(find.textContaining('could not'), findsNothing);
     expect(transport.started.single.voice, isFalse);
+    expect(find.byTooltip('Microphone is off'), findsOneWidget);
+    expect(find.text('Hold to speak'), findsNothing);
 
     await t.enterText(
       find.byKey(const ValueKey('chat-text-field')),
@@ -119,6 +122,80 @@ void main() {
     expect(info.conversationToken, 'tok1');
     expect(info.dynamicVariables['session_id'], 's1');
     expect(find.byKey(const ValueKey('chat-text-field')), findsNothing);
+  });
+
+  testWidgets('only unmutes during a hold, including pointer cancellation', (
+    t,
+  ) async {
+    await pump(t);
+    expect(transport.micChanges, [true]);
+    final mic = find.text('Hold to speak');
+    final press = await t.startGesture(t.getCenter(mic));
+    await t.pump();
+    expect(transport.micChanges, [true, false]);
+    await press.up();
+    await t.pump();
+    expect(transport.micChanges.last, isTrue);
+    final retry = await t.startGesture(t.getCenter(mic));
+    await retry.cancel();
+    await t.pump();
+    expect(transport.micChanges, [true, false, true, false, true]);
+  });
+
+  testWidgets('counts down only the last 30 seconds and stops once at zero', (
+    t,
+  ) async {
+    api.maxCallSeconds = 32;
+    await pump(t);
+    expect(transport.started.single.maxCallSeconds, 32);
+    expect(find.byKey(const ValueKey('chat-countdown')), findsNothing);
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('0:30'), findsOneWidget);
+    await t.pump(const Duration(seconds: 29));
+    expect(find.text('0:01'), findsOneWidget);
+    expect(transport.endCalls, 0);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(transport.endCalls, 1);
+    expect(find.text('summary s1'), findsOneWidget);
+    expect(analytics.named('chat_end').single['reason'], 'timeout');
+  });
+
+  testWidgets('a typed message also resets the idle timer', (t) async {
+    await pump(t, micGranted: false);
+    await t.pump(const Duration(seconds: 40));
+    await t.enterText(find.byKey(const ValueKey('chat-text-field')), 'Ciao');
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pump(const Duration(seconds: 44));
+    expect(transport.endCalls, 0);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(transport.endCalls, 1);
+  });
+
+  testWidgets('only a learner transcript resets the 45 second idle timer', (
+    t,
+  ) async {
+    await pump(t);
+    await t.pump(const Duration(seconds: 40));
+    transport.emit(const UserTranscript('Ciao'));
+    await t.pump(const Duration(seconds: 44));
+    transport.emit(const GattoSpeaking('Ciao!', null));
+    expect(transport.endCalls, 0);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(transport.endCalls, 1);
+    expect(find.text("Still there? Let's stop here."), findsOneWidget);
+    expect(analytics.named('chat_end').single['reason'], 'idle');
+    expect(find.text('summary s1'), findsOneWidget);
+  });
+
+  testWidgets('a failed connection cancels call timers', (t) async {
+    await pump(t);
+    transport.emit(const Failed('network'));
+    await t.pump(const Duration(minutes: 6));
+    expect(transport.endCalls, 0);
+    expect(analytics.named('chat_end'), isEmpty);
   });
 
   testWidgets('Failed shows a "Continue by typing" option', (t) async {
@@ -144,6 +221,7 @@ void main() {
 
     final days = await repo.watchDays().first;
     expect(days['rome-1']!.doneSteps, contains(FlowStep.chat));
+    expect(analytics.named('chat_end').single['reason'], 'user');
     expect(find.text('summary s1'), findsOneWidget);
   });
 
@@ -380,6 +458,7 @@ void main() {
     await t.pumpAndSettle();
     final end = analytics.named('chat_end').single;
     expect(end['mode'], 'daily');
+    expect(end['reason'], 'gatto');
     expect(end['seconds'], isA<int>());
     expect(analytics.named('flow_step_complete').single['step'], 'chat');
   });

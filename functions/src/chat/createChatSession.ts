@@ -2,6 +2,8 @@ import { HttpsError } from 'firebase-functions/v2/https'
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { costDate } from '../cost/constants.js'
 import { freeChatLimitFor } from '../billing/entitlement.js'
+import { DEFAULT_MAX_CALL_SECONDS } from './agentConfig.js'
+import { maxCallSecondsFor } from './sessionLimits.js'
 import type { ContentSource } from './content.js'
 import {
   PROMPT_VERSION,
@@ -14,14 +16,16 @@ import {
 export interface CreateChatSessionDeps {
   db: Firestore
   content: ContentSource
-  /** ElevenLabs WebRTC conversation token for the Giulia agent. */
+  /** ElevenLabs WebRTC conversation token for the Gatto agent. */
   conversationToken(): Promise<{ token: string; conversationId?: string }>
   freeChatMinutesPerDay(): Promise<number>
   entitled(uid: string): Promise<boolean>
+  maxCallSeconds?: number
   now(): Date
 }
 
 export interface CreateChatSessionResult {
+  maxCallSeconds: number
   conversationToken: string
   sessionId: string
   dynamicVariables: DynamicVariables
@@ -81,8 +85,9 @@ export async function createChatSession(
 
   // "Today" in the learner's timezone (UTC if unknown), for both limits.
   const localDate = costDate(p.timezone as string | undefined, deps.now())
+  const entitled = await deps.entitled(uid)
   if (mode === 'free') {
-    const limit = freeChatLimitFor(await deps.entitled(uid), await deps.freeChatMinutesPerDay())
+    const limit = freeChatLimitFor(entitled, await deps.freeChatMinutesPerDay())
     const usage = await db.doc(`costs/${localDate}/users/${uid}`).get()
     const used = Number(usage.get('freeChatMinutes') ?? 0)
     if (isFreeChatCapped(used, limit)) throw new HttpsError('resource-exhausted', FREE_LIMIT_MESSAGE)
@@ -133,18 +138,25 @@ export async function createChatSession(
     memories,
   })
 
+  const ceiling = deps.maxCallSeconds ?? DEFAULT_MAX_CALL_SECONDS
+  if (!Number.isInteger(ceiling) || ceiling <= 0) {
+    throw new HttpsError('unavailable', 'Gatto is not reachable right now.')
+  }
+  const maxCallSeconds = Math.min(ceiling, maxCallSecondsFor(mode, entitled))
+
   let token: { token: string; conversationId?: string }
   try {
     token = await deps.conversationToken()
   } catch {
-    throw new HttpsError('unavailable', 'Giulia is not reachable right now.')
+    throw new HttpsError('unavailable', 'Gatto is not reachable right now.')
   }
   // Fail closed: without the conversation id the webhook cannot be bound to
   // this session, so do not create one.
-  if (!token.conversationId) throw new HttpsError('unavailable', 'Giulia is not reachable right now.')
+  if (!token.conversationId) throw new HttpsError('unavailable', 'Gatto is not reachable right now.')
 
   await ref.set({
     status: 'started',
+    maxCallSeconds,
     mode,
     dayId: mode === 'daily' ? dayId : null,
     focusWordId: typeof focusWordId === 'string' ? focusWordId : null,
@@ -153,9 +165,10 @@ export async function createChatSession(
     conversationId: token.conversationId,
     // Set by the post-call webhook; counts toward the daily replay cap.
     userSpoke: false,
+    ...(scenario ? { userTask: scenario.userTask } : {}),
     targetWords: sessionTargetWords({ scenario, focusWord }),
     promptVersion: PROMPT_VERSION,
   })
 
-  return { conversationToken: token.token, sessionId: ref.id, dynamicVariables }
+  return { conversationToken: token.token, sessionId: ref.id, dynamicVariables, maxCallSeconds }
 }
