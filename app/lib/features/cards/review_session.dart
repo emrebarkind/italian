@@ -354,22 +354,25 @@ class _CardView extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SizedBox(
-                      height: 160,
-                      width: 160,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: word.imageUrl == null
-                            ? const _ImagePlaceholder()
-                            : Image.network(
-                                word.imageUrl!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    const _ImagePlaceholder(),
-                              ),
+                    // Pictures are optional: without one the card is
+                    // text-first instead of showing an empty box.
+                    if (word.imageUrl != null) ...[
+                      SizedBox(
+                        key: const ValueKey('card-image'),
+                        height: 160,
+                        width: 160,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.network(
+                            word.imageUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const _ImagePlaceholder(),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 16),
+                    ],
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -380,12 +383,13 @@ class _CardView extends StatelessWidget {
                             textAlign: TextAlign.center,
                           ),
                         ),
-                        IconButton(
-                          key: const ValueKey('card-audio'),
-                          tooltip: 'Play pronunciation',
-                          icon: const Icon(Icons.volume_up),
-                          onPressed: onAudio,
-                        ),
+                        if (word.audioUrl != null)
+                          IconButton(
+                            key: const ValueKey('card-audio'),
+                            tooltip: 'Play pronunciation',
+                            icon: const Icon(Icons.volume_up),
+                            onPressed: onAudio,
+                          ),
                       ],
                     ),
                     if (flipped) ...[
@@ -422,8 +426,18 @@ class _CardView extends StatelessWidget {
                       child: FilledButton(
                         key: ValueKey('grade-${g.name}'),
                         onPressed: () => onGrade(g),
-                        child: Text(
-                          '${g.name[0].toUpperCase()}${g.name.substring(1)}',
+                        // Four buttons share a 375 pt row: keep the side
+                        // padding small and shrink, never wrap, the label.
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${g.name[0].toUpperCase()}${g.name.substring(1)}',
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
                         ),
                       ),
                     ),

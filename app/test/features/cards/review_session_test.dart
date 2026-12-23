@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -75,8 +76,9 @@ void main() {
     WidgetTester t, {
     String? dayId,
     FakeContentRepository? content,
+    Size size = const Size(430, 1600),
   }) async {
-    await t.binding.setSurfaceSize(const Size(430, 1600));
+    await t.binding.setSurfaceSize(size);
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
       initialLocation: dayId == null ? '/review' : '/review?dayId=$dayId',
@@ -274,6 +276,44 @@ void main() {
     await t.tap(find.byKey(const ValueKey('card-audio')));
     await settle(t);
     expect(find.text('Audio unavailable right now.'), findsOneWidget);
+  });
+
+  testWidgets('grade buttons fit a 375 pt phone on one line each', (t) async {
+    await saveProfile();
+    await addCard('w_ciao');
+    await pump(t, size: const Size(375, 812));
+    await t.tap(find.byKey(const ValueKey('card-front')));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    for (final label in ['Again', 'Hard', 'Good', 'Easy']) {
+      final p = t.renderObject<RenderParagraph>(find.text(label));
+      final lineHeight = p.getFullHeightForCaret(
+        const TextPosition(offset: 0),
+      );
+      expect(p.size.height, lessThanOrEqualTo(lineHeight * 1.2), reason: label);
+    }
+  });
+
+  testWidgets('a word with picture and audio shows both on the card', (
+    t,
+  ) async {
+    await saveProfile();
+    await addCard('w_ciao');
+    await pump(t);
+    expect(find.byKey(const ValueKey('card-image')), findsOneWidget);
+    expect(find.byKey(const ValueKey('card-audio')), findsOneWidget);
+  });
+
+  testWidgets('a word without picture or audio shows a text-only card', (
+    t,
+  ) async {
+    await saveProfile();
+    await addCard('w_ciao');
+    await pump(t, content: FakeContentRepository(wordsWithoutMedia: true));
+    expect(find.text('ciao'), findsOneWidget);
+    expect(find.byKey(const ValueKey('card-image')), findsNothing);
+    expect(find.byKey(const ValueKey('card-audio')), findsNothing);
+    expect(find.byIcon(Icons.image_outlined), findsNothing);
   });
 
   testWidgets('without dayId and a day still to play, no streak is recorded', (

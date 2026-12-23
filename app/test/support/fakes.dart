@@ -20,6 +20,7 @@ class FakeContentRepository implements ContentRepository {
     this.dropGame = false,
     this.gameOverride,
     this.failDay = false,
+    this.wordsWithoutMedia = false,
     Set<int>? failDays,
     Set<int>? notApprovedDays,
   }) : failDays = failDays ?? {},
@@ -29,6 +30,9 @@ class FakeContentRepository implements ContentRepository {
   final Story? Function(Story base)? storyOverride;
   final bool dropGame;
   final Game? gameOverride;
+
+  /// Strips `audioUrl` and `imageUrl` from every word, like live day 1.
+  final bool wordsWithoutMedia;
 
   /// While true, `day()` throws like an offline fetch.
   bool failDay;
@@ -69,6 +73,13 @@ class FakeContentRepository implements ContentRepository {
       throw const ContentNotApproved('not approved');
     }
     final json = _fixture..['number'] = number;
+    if (wordsWithoutMedia) {
+      for (final w in json['words'] as List) {
+        (w as Map<String, dynamic>)
+          ..['audioUrl'] = null
+          ..['imageUrl'] = null;
+      }
+    }
     final base = Day.fromJson(json);
     final story = storyOverride == null
         ? base.story
