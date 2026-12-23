@@ -46,10 +46,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       _wrap(
-        GattoAvatar(
-          mood: GattoMood.idle,
-          assets: GattoAssets(_FakeBundle({})),
-        ),
+        GattoAvatar(mood: GattoMood.idle, assets: GattoAssets(_FakeBundle({}))),
       ),
     );
     await tester.pumpAndSettle();
@@ -68,14 +65,16 @@ void main() {
         home: const Scaffold(body: Center(child: GattoPlaceholder(size: 80))),
       ),
     );
-    final painter = tester
-        .widget<CustomPaint>(
-          find.descendant(
-            of: find.byType(GattoPlaceholder),
-            matching: find.byType(CustomPaint),
-          ),
-        )
-        .painter! as GattoFacePainter;
+    final painter =
+        tester
+                .widget<CustomPaint>(
+                  find.descendant(
+                    of: find.byType(GattoPlaceholder),
+                    matching: find.byType(CustomPaint),
+                  ),
+                )
+                .painter!
+            as GattoFacePainter;
     expect(painter.fur, AppColors.gattoYellow);
     expect(painter.ink, AppColors.onGattoYellow);
     expect(tester.getSize(find.byType(GattoPlaceholder)), const Size(80, 80));

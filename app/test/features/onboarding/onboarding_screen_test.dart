@@ -83,9 +83,7 @@ void main() {
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 
-  testWidgets('only the latest Giulia bubble has an animated avatar', (
-    t,
-  ) async {
+  testWidgets('only the latest Gatto bubble has an animated avatar', (t) async {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');

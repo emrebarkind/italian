@@ -101,9 +101,7 @@ class _GattoRiveViewState extends State<GattoRiveView> {
     if (loader == null) return const SizedBox.shrink();
     return rive.RiveWidgetBuilder(
       fileLoader: loader,
-      stateMachineSelector: rive.StateMachineSelector.byName(
-        gattoStateMachine,
-      ),
+      stateMachineSelector: rive.StateMachineSelector.byName(gattoStateMachine),
       onLoaded: (state) {
         final sm = state.controller.stateMachine;
         // Inputs are mandated by the Gatto asset contract.

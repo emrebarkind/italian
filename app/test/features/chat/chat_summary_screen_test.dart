@@ -43,11 +43,11 @@ void main() {
     t,
   ) async {
     await pump(t);
-    expect(find.text('Giulia is writing your summary…'), findsOneWidget);
+    expect(find.text('Gatto is writing your summary…'), findsOneWidget);
 
     api.session('s1').add(const ChatSessionDoc(status: 'started'));
     await t.pump();
-    expect(find.text('Giulia is writing your summary…'), findsOneWidget);
+    expect(find.text('Gatto is writing your summary…'), findsOneWidget);
 
     api
         .session('s1')

@@ -1,6 +1,6 @@
 import 'level_test.dart';
 
-/// One thing Giulia says. [audioAssetKey] is reserved for pre-recorded audio.
+/// One thing Gatto says. [audioAssetKey] is reserved for pre-recorded audio.
 class ScriptLine {
   const ScriptLine(this.id, this.text, {this.audioAssetKey});
 
@@ -45,7 +45,7 @@ const reminderChoices = <String>['08:00', '12:30', '19:00', '21:00'];
 
 const greeting = ScriptLine(
   'greeting',
-  "Allora! I'm Giulia. I'm from Florence, and I'll be your guide across Italy. What's your name?",
+  "Ciao! I'm Gatto. I'll get you speaking real Italian — starting with your trip. What's your name?",
 );
 const askReason = ScriptLine('reason', 'What brings you to Italian?');
 const askInterests = ScriptLine(
@@ -63,7 +63,7 @@ const askMinutes = ScriptLine(
 const askReminder = ScriptLine('reminder', 'When should I nudge you?');
 const startRome = ScriptLine('rome', 'We start in Rome.');
 
-/// Giulia's reaction to the level test, said before the next question.
+/// Gatto's reaction to the level test, said before the next question.
 ScriptLine levelResult(Cefr level) => level == Cefr.a0
     ? const ScriptLine(
         'level_result',

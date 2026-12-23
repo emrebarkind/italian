@@ -196,7 +196,7 @@ void main() {
     expect(mood(t), GattoMood.listening);
   });
 
-  testWidgets('Translate shows on every Giulia bubble and fetches once', (
+  testWidgets('Translate shows on every Gatto bubble and fetches once', (
     t,
   ) async {
     await pump(t);
@@ -265,14 +265,14 @@ void main() {
     expect(find.byKey(const ValueKey('chat-finish-step')), findsNothing);
   });
 
-  testWidgets('Giulia unavailable: clear message, Try again and Finish step', (
+  testWidgets('Gatto unavailable: clear message, Try again and Finish step', (
     t,
   ) async {
     api.failCreate = true;
     await pump(t);
     expect(
       find.text(
-        "Giulia can't take calls right now \u2014 please try again later or "
+        "Gatto can't take calls right now \u2014 please try again later or "
         'continue by typing.',
       ),
       findsOneWidget,
@@ -288,7 +288,7 @@ void main() {
     expect(find.byKey(const ValueKey('chat-end')), findsOneWidget);
   });
 
-  testWidgets('Giulia unavailable: Finish this step completes the chat step', (
+  testWidgets('Gatto unavailable: Finish this step completes the chat step', (
     t,
   ) async {
     api.failCreate = true;
@@ -347,7 +347,7 @@ void main() {
     expect(find.textContaining('Mi chiamo ...'), findsOneWidget);
   });
 
-  testWidgets('long-press a Giulia reply to report it', (t) async {
+  testWidgets('long-press a Gatto reply to report it', (t) async {
     await pump(t);
     transport.emit(const GattoSpeaking('Ciao!', null));
     transport.emit(const UserTranscript('Ciao'));

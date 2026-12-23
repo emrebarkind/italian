@@ -101,7 +101,7 @@ abstract class ChatApi {
     String? focusWordId,
   });
 
-  /// Reports one of Giulia's replies for editor review. [messageIndex] is the
+  /// Reports one of Gatto's replies for editor review. [messageIndex] is the
   /// bubble's position in the conversation; [text] is what was shown.
   Future<void> flagMessage({
     required String sessionId,
@@ -110,7 +110,7 @@ abstract class ChatApi {
     String? note,
   });
 
-  /// English translation of one of Giulia's lines (cached server-side).
+  /// English translation of one of Gatto's lines (cached server-side).
   Future<String> translateLine({
     required String sessionId,
     required String text,

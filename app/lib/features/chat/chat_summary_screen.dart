@@ -8,7 +8,7 @@ import '../../app/providers.dart';
 import '../gatto/gatto_avatar.dart';
 import 'chat_api.dart';
 
-/// After a conversation: the words the learner used and Giulia's
+/// After a conversation: the words the learner used and Gatto's
 /// corrections, read from the session document once the server writes them.
 class ChatSummaryScreen extends ConsumerStatefulWidget {
   const ChatSummaryScreen({
@@ -84,7 +84,7 @@ class _ChatSummaryScreenState extends ConsumerState<ChatSummaryScreen> {
           children: [
             GattoAvatar(mood: GattoMood.thinking, size: 120),
             SizedBox(height: 16),
-            Text('Giulia is writing your summary…'),
+            Text('Gatto is writing your summary…'),
           ],
         ),
       );

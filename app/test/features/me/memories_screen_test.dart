@@ -67,5 +67,6 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.textContaining('Nothing yet'), findsOneWidget);
+    expect(find.textContaining('Chat with Gatto'), findsOneWidget);
   });
 }

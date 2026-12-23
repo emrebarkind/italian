@@ -49,7 +49,7 @@ void main() {
     expect(find.text('3/7'), findsOneWidget);
     expect(find.byKey(const ValueKey('rome-stamp')), findsNothing);
     expect(find.byKey(const ValueKey('stamp-locked-rome')), findsOneWidget);
-    expect(find.text('What Giulia remembers'), findsOneWidget);
+    expect(find.text('What Gatto remembers'), findsOneWidget);
   });
 
   testWidgets('earned Rome stamp after 7 days', (t) async {
@@ -87,7 +87,7 @@ void main() {
     expect(find.text('7/7'), findsOneWidget);
   });
 
-  testWidgets('Chat with Giulia opens free chat', (t) async {
+  testWidgets('Chat with Gatto opens free chat', (t) async {
     await t.binding.setSurfaceSize(const Size(430, 1800));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final db = FakeFirebaseFirestore();

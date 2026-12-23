@@ -15,7 +15,7 @@ import '../journey/journey_progress.dart';
 import 'chat_api.dart';
 import 'chat_transport.dart';
 
-/// Voice (or typed) conversation with Giulia.
+/// Voice (or typed) conversation with Gatto.
 ///
 /// `daily` (`/day/:dayId/chat`): the day's scene, unlocked after the story.
 /// `free` (`/chat`): open conversation, optionally about [focusWordId].
@@ -41,7 +41,7 @@ class ChatScreen extends ConsumerWidget {
     }
     return Scaffold(
       key: const ValueKey('screen-chat'),
-      appBar: AppBar(title: const Text('Giulia')),
+      appBar: AppBar(title: const Text('Gatto')),
       body: body,
     );
   }
@@ -123,7 +123,7 @@ class _Locked extends StatelessWidget {
                 onPressed: () => context.pushReplacement(
                   '/chat?focusWordId=${Uri.encodeQueryComponent(word)}',
                 ),
-                child: const Text('Ask Giulia about this word'),
+                child: const Text('Ask Gatto about this word'),
               ),
             ],
           ],
@@ -254,11 +254,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       case GattoSpeaking(:final text, :final translationEn):
         setState(() {
           _messages.add(
-            _Message(
-              fromGatto: true,
-              text: text,
-              translationEn: translationEn,
-            ),
+            _Message(fromGatto: true, text: text, translationEn: translationEn),
           );
           _mood = GattoMood.talking;
         });
@@ -336,7 +332,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     }
   }
 
-  /// When Giulia cannot be reached (or the replay cap is hit) the learner can
+  /// When Gatto cannot be reached (or the replay cap is hit) the learner can
   /// still complete the day: mark the chat step done and go back to Today.
   void _finishStepWithoutChat() {
     if (_ended) return;
@@ -502,7 +498,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         return _Notice(
           key: const ValueKey('chat-error'),
           text:
-              "Giulia can't take calls right now \u2014 please try again "
+              "Gatto can't take calls right now \u2014 please try again "
               'later or continue by typing.',
           actions: [
             (
@@ -543,7 +539,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           if (starting)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('Calling Giulia…', style: text.bodyMedium),
+              child: Text('Calling Gatto…', style: text.bodyMedium),
             ),
           if (scenario != null)
             Container(

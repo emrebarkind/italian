@@ -1,0 +1,55 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:viaggio/features/onboarding/level_test.dart';
+import 'package:viaggio/features/onboarding/onboarding_script.dart';
+import 'package:viaggio/features/reminders/reminder_scheduler.dart';
+
+const _oldBrand = ['Giulia', 'Viaggio'];
+
+void main() {
+  test('onboarding and reminder lines speak as Gatto', () {
+    final lines = [
+      greeting,
+      askReason,
+      askInterests,
+      askLevel,
+      askMinutes,
+      askReminder,
+      startRome,
+      for (final level in Cefr.values) levelResult(level),
+      skipAhead,
+      nicePlan('Sam'),
+    ].map((l) => l.text).followedBy(gattoReminderLines);
+    for (final line in lines) {
+      for (final old in _oldBrand) {
+        expect(line, isNot(contains(old)), reason: line);
+      }
+    }
+    expect(greeting.text, contains("I'm Gatto"));
+  });
+
+  test('no app source mentions the old brand or guide', () {
+    // Lower-case ids such as `package:viaggio/` and the `giuliaRole` CMS
+    // field are data contracts, not copy, so the check is case-sensitive.
+    final hits = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      final source = f.readAsLinesSync();
+      for (var i = 0; i < source.length; i++) {
+        if (_oldBrand.any(source[i].contains)) {
+          hits.add('${f.path}:${i + 1}: ${source[i].trim()}');
+        }
+      }
+    }
+    expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+
+  test('the microphone prompt names Gatto', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    final mic = RegExp(
+      r'<key>NSMicrophoneUsageDescription</key>\s*<string>([^<]*)</string>',
+    ).firstMatch(plist);
+    expect(mic?.group(1), contains('Gatto'));
+  });
+}

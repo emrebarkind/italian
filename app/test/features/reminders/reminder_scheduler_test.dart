@@ -75,7 +75,7 @@ void main() {
     );
   });
 
-  test('seven Giulia lines', () => expect(gattoReminderLines, hasLength(7)));
+  test('seven Gatto lines', () => expect(gattoReminderLines, hasLength(7)));
 
   test('parseReminderTime reads HH:mm', () {
     expect(parseReminderTime('08:05'), const TimeOfDay(hour: 8, minute: 5));

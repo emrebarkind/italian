@@ -84,6 +84,5 @@ class GattoFacePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(GattoFacePainter old) =>
-      old.fur != fur || old.ink != ink;
+  bool shouldRepaint(GattoFacePainter old) => old.fur != fur || old.ink != ink;
 }

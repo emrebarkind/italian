@@ -28,8 +28,7 @@ class SettingsScreen extends ConsumerWidget {
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
-            'Turn on notifications for Viaggio in Settings so Giulia can '
-            'remind you.',
+            'Turn on notifications in Settings so Gatto can remind you.',
           ),
         ),
       );
@@ -55,7 +54,7 @@ class SettingsScreen extends ConsumerWidget {
             key: const ValueKey('reminder-time'),
             leading: const Icon(Icons.notifications_outlined),
             title: const Text('Daily reminder'),
-            subtitle: const Text('Giulia nudges you at this time.'),
+            subtitle: const Text('Gatto nudges you at this time.'),
             trailing: Text(
               profile?.reminderTime ?? '',
               style: Theme.of(context).textTheme.titleMedium,

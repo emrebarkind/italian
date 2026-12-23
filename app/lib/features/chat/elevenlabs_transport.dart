@@ -12,7 +12,7 @@ import 'chat_transport.dart';
 ///   only returns what it says)
 /// - `onUserTranscript` / `onMessage(source: user)` (final) ->
 ///   [UserTranscript]; typed text is echoed as a [UserTranscript] when sent
-/// - `onDisconnect(reason: 'user')` -> [Ended] (our `end()` or Giulia's
+/// - `onDisconnect(reason: 'user')` -> [Ended] (our `end()` or Gatto's
 ///   `end_call` tool, which the SDK turns into `endSession()`); any other
 ///   reason or a failed start -> [Failed]
 class ElevenLabsTransport implements ChatTransport {

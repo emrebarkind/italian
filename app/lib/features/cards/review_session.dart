@@ -483,11 +483,7 @@ class _Celebration extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const GattoAvatar(
-              mood: GattoMood.happy,
-              size: 140,
-              animate: false,
-            ),
+            const GattoAvatar(mood: GattoMood.happy, size: 140, animate: false),
             const SizedBox(height: 16),
             if (romeStamp) ...[
               const RegionStamp(

@@ -158,7 +158,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _saveError = false;
     });
     final router = GoRouter.of(context);
-    // Ask for permission and schedule Giulia's reminders at the chosen time;
+    // Ask for permission and schedule Gatto's reminders at the chosen time;
     // a denial or platform failure never blocks onboarding. Done once, so a
     // retried save does not ask again.
     final reminder = _reminderResult ??= await applyReminder(
@@ -204,10 +204,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 itemCount: _bubbles.length,
-                itemBuilder: (_, i) => _BubbleRow(
-                  _bubbles[i],
-                  latestGatto: i == _lastGattoIndex,
-                ),
+                itemBuilder: (_, i) =>
+                    _BubbleRow(_bubbles[i], latestGatto: i == _lastGattoIndex),
               ),
             ),
             Padding(

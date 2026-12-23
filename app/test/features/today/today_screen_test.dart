@@ -269,7 +269,7 @@ void main() {
     expect(find.text('Day 2'), findsOneWidget);
   });
 
-  testWidgets('come back tomorrow offers free chat with Giulia', (t) async {
+  testWidgets('come back tomorrow offers free chat with Gatto', (t) async {
     await saveProfile();
     await repo.completeDay('rome-1', DateTime(2026, 12, 22, 8));
     await pump(t);
@@ -278,13 +278,13 @@ void main() {
     expect(location(), '/chat');
   });
 
-  testWidgets('all days done also offers free chat with Giulia', (t) async {
+  testWidgets('all days done also offers free chat with Gatto', (t) async {
     await saveProfile();
     for (var n = 1; n <= 7; n++) {
       await repo.completeDay('rome-$n', DateTime(2026, 12, n));
     }
     await pump(t);
-    expect(find.text('Chat with Giulia'), findsOneWidget);
+    expect(find.text('Chat with Gatto'), findsOneWidget);
   });
 
   testWidgets('all seven days done: Tuscany is coming soon', (t) async {

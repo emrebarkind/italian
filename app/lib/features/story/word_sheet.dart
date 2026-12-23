@@ -80,7 +80,7 @@ class WordSheet extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: onAskGatto,
-                    child: const Text('Ask Giulia'),
+                    child: const Text('Ask Gatto'),
                   ),
                 ),
               ],
