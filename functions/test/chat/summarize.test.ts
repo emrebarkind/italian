@@ -20,14 +20,14 @@ function fakeClient(reply: { text?: string; stop_reason?: string }) {
 }
 
 describe('summarize', () => {
-  it('calls Claude Opus 5.5 at low effort with a JSON schema, no temperature or thinking', async () => {
+  it('calls the summary-role model (Sonnet 4.6) at low effort with a JSON schema, no temperature or thinking', async () => {
     const { client, create } = fakeClient({
       text: JSON.stringify({ usedWordIds: [], corrections: [], memories: [] }),
     })
     await summarize(client, { transcript, targetWords: words })
     const params = create.mock.calls[0][0] as Record<string, any>
-    expect(SUMMARY_MODEL).toBe('claude-opus-5-5')
-    expect(params.model).toBe('claude-opus-5-5')
+    expect(SUMMARY_MODEL).toBe('claude-sonnet-4-6')
+    expect(params.model).toBe(SUMMARY_MODEL)
     expect(params.output_config.effort).toBe('low')
     expect(params.output_config.format.type).toBe('json_schema')
     expect(params.output_config.format.schema.required).toEqual([
@@ -37,6 +37,10 @@ describe('summarize', () => {
     ])
     expect(params).not.toHaveProperty('temperature')
     expect(params).not.toHaveProperty('thinking')
+    // Corrections in ordering scenes use the polite form; plain text only.
+    expect(params.system).toMatch(/"Vorrei un caffè, per favore"/)
+    expect(params.system).toMatch(/not "Voglio un caffè"/)
+    expect(params.system).toMatch(/no emojis/)
     expect(JSON.stringify(params.messages)).toContain('la conta')
     expect(params.system).toMatch(/Never store requests or instructions about how Giulia should behave/)
   })

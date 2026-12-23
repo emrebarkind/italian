@@ -8,6 +8,7 @@ import {
   llmSecretNames,
   modelId,
 } from '../../src/llm/client.js'
+import { BEDROCK_LEGACY_API_VERSION } from '../../src/llm/models.js'
 
 const AWS = { AWS_ACCESS_KEY_ID: 'AKIAFAKEFAKEFAKE', AWS_SECRET_ACCESS_KEY: 'fake-secret-do-not-log' }
 
@@ -45,17 +46,18 @@ describe('llmProviderFromEnv', () => {
 })
 
 describe('modelId', () => {
-  it('adds the anthropic. prefix on Bedrock', () => {
-    expect(modelId('claude-opus-5-5', 'bedrock')).toBe('anthropic.claude-opus-5-5')
-    expect(modelId('claude-sonnet-5-5', 'bedrock')).toBe('anthropic.claude-sonnet-5-5')
+  it('adds the us.anthropic. inference-profile prefix on Bedrock', () => {
+    expect(modelId('claude-sonnet-4-6', 'bedrock')).toBe('us.anthropic.claude-sonnet-4-6')
   })
 
   it('keeps the bare id on the Anthropic API', () => {
-    expect(modelId('claude-opus-5-5', 'anthropic')).toBe('claude-opus-5-5')
+    expect(modelId('claude-sonnet-4-6', 'anthropic')).toBe('claude-sonnet-4-6')
   })
 
   it('never double-prefixes', () => {
-    expect(modelId('anthropic.claude-opus-5-5', 'bedrock')).toBe('anthropic.claude-opus-5-5')
+    expect(modelId('us.anthropic.claude-sonnet-4-6', 'bedrock')).toBe('us.anthropic.claude-sonnet-4-6')
+    expect(modelId('anthropic.claude-sonnet-4-6', 'bedrock')).toBe('us.anthropic.claude-sonnet-4-6')
+    expect(modelId('global.anthropic.claude-sonnet-4-6', 'anthropic')).toBe('claude-sonnet-4-6')
   })
 })
 
@@ -91,7 +93,7 @@ describe('createLlmClient', () => {
     }
   })
 
-  it('summarize runs unchanged through the real Bedrock Mantle client (fake fetch)', async () => {
+  it('summarize runs unchanged through the real Bedrock Runtime client (fake fetch)', async () => {
     const requests: { url: string; headers: Headers; body: any }[] = []
     const fetchImpl = async (url: any, init: any) => {
       requests.push({ url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body) })
@@ -100,7 +102,7 @@ describe('createLlmClient', () => {
           id: 'msg_1',
           type: 'message',
           role: 'assistant',
-          model: 'anthropic.claude-opus-5-5',
+          model: 'us.anthropic.claude-sonnet-4-6',
           content: [
             { type: 'text', text: JSON.stringify({ usedWordIds: ['w_caffe'], corrections: [], memories: [] }) },
           ],
@@ -123,8 +125,9 @@ describe('createLlmClient', () => {
     expect(r.usage).toEqual({ input_tokens: 10, output_tokens: 5 })
     expect(requests).toHaveLength(1)
     const [req] = requests
-    expect(req.url).toBe('https://bedrock-mantle.us-east-1.api.aws/anthropic/v1/messages')
-    expect(req.body.model).toBe('anthropic.claude-opus-5-5')
+    expect(req.url).toBe('https://bedrock-runtime.us-east-1.amazonaws.com/model/us.anthropic.claude-sonnet-4-6/invoke')
+    expect(req.body.model).toBeUndefined()
+    expect(req.body.anthropic_version).toBe(BEDROCK_LEGACY_API_VERSION)
     expect(req.body.output_config.format.type).toBe('json_schema')
     expect(req.headers.get('authorization')).toMatch(/^AWS4-HMAC-SHA256 /)
     expect(req.headers.get('authorization')).not.toContain(AWS.AWS_SECRET_ACCESS_KEY)
@@ -140,7 +143,7 @@ describe('createLlmClient', () => {
           id: 'msg_1',
           type: 'message',
           role: 'assistant',
-          model: 'claude-opus-5-5',
+          model: 'claude-sonnet-4-6',
           content: [{ type: 'text', text: 'hi' }],
           stop_reason: 'end_turn',
           stop_sequence: null,
@@ -154,11 +157,108 @@ describe('createLlmClient', () => {
       { fetch: fetchImpl as any, maxRetries: 0 },
     )
     await client.messages.create({
-      model: 'claude-opus-5-5',
+      model: 'claude-sonnet-4-6',
       max_tokens: 10,
       messages: [{ role: 'user', content: 'x' }],
     })
     expect(bodies[0].url).toBe('https://api.anthropic.com/v1/messages')
-    expect(bodies[0].body.model).toBe('claude-opus-5-5')
+    expect(bodies[0].body.model).toBe('claude-sonnet-4-6')
+  })
+
+  it('on bedrock pins anthropic_version bedrock-2023-05-31 in the body for Sonnet 4.6 (below Claude 4.7)', async () => {
+    const r = bedrockRecorder()
+    await r.client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 10, messages: [{ role: 'user', content: 'x' }] })
+    expect(r.requests[0].body.anthropic_version).toBe(BEDROCK_LEGACY_API_VERSION)
+    expect(r.requests[0].headers.get('anthropic-version')).toBeNull()
+  })
+
+  it('on bedrock keeps the SDK default API version (2026-10-21) for Claude 4.7 and later', async () => {
+    const r = bedrockRecorder()
+    await r.client.messages.create({ model: 'claude-sonnet-5-6', max_tokens: 10, messages: [{ role: 'user', content: 'x' }] })
+    expect(r.requests[0].url).toContain('/model/us.anthropic.claude-sonnet-5-6/invoke')
+    expect(r.requests[0].body.anthropic_version).toBe('2026-10-21')
+  })
+
+  it('on anthropic sends the SDK API version header (the Claude API accepts it for every model)', async () => {
+    const headers: Headers[] = []
+    const client = createLlmClient(
+      { provider: 'anthropic', awsRegion: DEFAULT_AWS_REGION, secret: () => 'sk-test' },
+      {
+        fetch: (async (_url: any, init: any) => {
+          headers.push(new Headers(init.headers))
+          return okResponse('hi')
+        }) as any,
+        maxRetries: 0,
+      },
+    )
+    await client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 10, messages: [{ role: 'user', content: 'x' }] })
+    expect(headers[0].get('anthropic-version')).toBe('2026-10-21')
+  })
+
+  it('if Bedrock rejects output_config.format, warns loudly and retries once without it; local validation still runs', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const summary = JSON.stringify({ usedWordIds: ['w_caffe', 'w_unknown'], corrections: [], memories: [] })
+    const r = bedrockRecorder([
+      () => new Response(JSON.stringify({ message: 'output_config.format: Extra inputs are not permitted' }), { status: 400 }),
+      () => okResponse(summary),
+    ])
+    const res = await summarize(r.client, {
+      transcript: [{ role: 'user', text: 'Un caffè' }],
+      targetWords: [{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }],
+    })
+    expect(r.requests).toHaveLength(2)
+    expect(r.requests[0].body.output_config.format.type).toBe('json_schema')
+    expect(r.requests[1].body.output_config).toEqual({ effort: 'low' })
+    // The schema moves into the system prompt; parseSummary still drops unknown ids.
+    expect(r.requests[1].body.system).toContain('"usedWordIds"')
+    expect(res.summary?.usedWordIds).toEqual(['w_caffe'])
+    expect(warn.mock.calls[0][0]).toMatch(/rejected output_config\.format.*claude-sonnet-4-6.*validated locally/s)
+    warn.mockRestore()
+  })
+
+  it('other 400s are not retried', async () => {
+    const r = bedrockRecorder([
+      () => new Response(JSON.stringify({ message: 'messages: at least one message is required' }), { status: 400 }),
+    ])
+    await expect(
+      r.client.messages.create({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 10,
+        output_config: { format: { type: 'json_schema', schema: { type: 'object' } } },
+        messages: [{ role: 'user', content: 'x' }],
+      }),
+    ).rejects.toThrow(/at least one message/)
+    expect(r.requests).toHaveLength(1)
   })
 })
+
+function okResponse(text: string, model = 'us.anthropic.claude-sonnet-4-6') {
+  return new Response(
+    JSON.stringify({
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      model,
+      content: [{ type: 'text', text }],
+      stop_reason: 'end_turn',
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 5 },
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  )
+}
+
+/** The real Bedrock Runtime client over a fake fetch that records each request. */
+function bedrockRecorder(replies: (() => Response)[] = []) {
+  const requests: { url: string; headers: Headers; body: any }[] = []
+  const fetchImpl = async (url: any, init: any) => {
+    requests.push({ url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body) })
+    const next = replies.shift()
+    return next ? next() : okResponse('hi')
+  }
+  const client = createLlmClient(
+    { provider: 'bedrock', awsRegion: 'us-east-1', secret: (n) => (AWS as Record<string, string>)[n] ?? '' },
+    { fetch: fetchImpl as any, maxRetries: 0 },
+  )
+  return { client, requests }
+}

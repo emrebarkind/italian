@@ -13,12 +13,12 @@ cp tools/content/.env.example tools/content/.env   # fill in the keys; .env is g
 
 The region document (e.g. slug `rome`) must already exist in Sanity.
 
-Claude runs on Amazon Bedrock by default (`LLM_PROVIDER=bedrock`, paid from AWS credits; setup in `docs/aws-bedrock-setup.md`). Set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` to use the Anthropic API instead. On Bedrock a declined request is retried once on Claude Opus 4.8 / Claude Sonnet 5 by the SDK's client-side fallback; on the Anthropic API the server-side fallback does the same. Logged costs use Anthropic list prices; the AWS bill is the real cost.
+Claude runs on Amazon Bedrock by default (`LLM_PROVIDER=bedrock`, paid from AWS credits; setup in `docs/aws-bedrock-setup.md`). Set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` to use the Anthropic API instead. Both roles run on Claude Sonnet 4.6 for now (`models.ts`); the Claude 5.6 targets are Opus 5.6 for drafting and Sonnet 5.6 for review. Switch a role with `CLAUDE_MODEL_DRAFT=claude-opus-5-6` / `CLAUDE_MODEL_REVIEW=claude-sonnet-5-6` in `.env` once the AWS quota opens. A declined request (refusal) stops with a clear message; nothing is written. On the Anthropic API, Claude 5 models also get the server-side refusal fallback. Logged costs use Anthropic list prices; the AWS bill is the real cost.
 
 ## Commands
 
 ```sh
-# Draft a day: Claude Opus 5.5 drafts, Claude Sonnet 5.5 reviews, drafts land in Sanity.
+# Draft a day: the draft model drafts, the review model reviews, drafts land in Sanity.
 npm --prefix tools/content run generate -- --region rome --day 2 --plan plans/rome.yaml \
   [--overwrite-drafts] [--from-draft runs/draft-rome-2-<time>.json]
 

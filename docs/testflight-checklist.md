@@ -23,23 +23,30 @@ Tick each item; none of it is automated.
 
 Steps in `docs/aws-bedrock-setup.md`.
 
-- [ ] Bedrock model access granted in us-east-1 for Claude Opus 5.5 and
-      Claude Sonnet 5.5 (optional: Claude Opus 4.8 and Claude Sonnet 5 as
-      refusal backups for the content generator).
+- [ ] Bedrock model access granted in us-east-1 for Claude Sonnet 4.6 (every
+      Claude role runs on it for now; ids `us.anthropic.claude-sonnet-4-6`).
+- [ ] Quota increase for Claude Sonnet 5.6 / Opus 5.6 requested (Bedrock →
+      Labs → Quotas, Geo cross-region row). Until it is approved, leave the
+      `CLAUDE_MODEL_*` variables empty.
+- [ ] Before switching drafting to Opus 5.6: confirm zero retention approval
+      or owner consent and the AWS `aws_review` configuration.
 - [ ] IAM user `viaggio-claude` with the `viaggio-claude` policy and an access
       key; key stored with `firebase functions:secrets:set` and in
       `tools/content/.env`, nowhere else.
 - [ ] `functions/.env` copied from `functions/.env.example`
-      (`LLM_PROVIDER=bedrock`, `AWS_REGION=us-east-1`); redeploy after any
+      (`LLM_PROVIDER=bedrock`, `AWS_REGION=us-east-1`, empty
+      `CLAUDE_MODEL_SUMMARY` / `CLAUDE_MODEL_TRANSLATE`); redeploy after any
       change to it.
 - [ ] First real call smoke test (owner approves first; one cheap call):
       tap "translate" on one Giulia line, or finish one short chat, with
-      `LLM_PROVIDER=bedrock`. It confirms that Bedrock's Messages endpoint
-      accepts `output_config.format` (JSON schema) and `effort`, and that the
-      IAM action `bedrock-mantle:CreateInference` is the right one (an
-      AccessDenied names the missing action). If AWS supports model ARNs for
-      that action, narrow its `Resource` from `*` to the two Claude models and
-      repeat the call.
+      `LLM_PROVIDER=bedrock`. Confirm Bedrock Runtime accepts the request
+      for Sonnet 4.6 (`anthropic_version: bedrock-2023-05-31`) with
+      `output_config.format` and `effort`. If the function log shows
+      "Bedrock rejected output_config.format", the call still works (one
+      retry without it, replies validated locally) but tell the developer.
+- [ ] Giulia smoke call: replies are at most two short sentences, with no
+      emojis and no "*smiles*"-style stage directions; in an ordering scene
+      "Io volere un caffè" is corrected to "Vorrei un caffè, per favore".
 - [ ] Then one `generate` run succeeds (ask the owner first: it spends
       credits).
 - [ ] Billing → Credits shows the Bedrock usage drawn from the AWS credits.

@@ -3,7 +3,7 @@ import { anthropicUsd, costDate, voiceUsd } from '../cost/constants.js'
 import { costIncrements, costRef, logCost } from '../cost/logCost.js'
 import type { TargetWord } from './prompt.js'
 import { verifyElevenLabsSignature } from './signature.js'
-import { summarize, type MessagesClient, type TranscriptTurn } from './summarize.js'
+import { SUMMARY_MODEL, summarize, type MessagesClient, type TranscriptTurn } from './summarize.js'
 
 export interface PostCallDeps {
   db: Firestore
@@ -133,7 +133,7 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
   if (result.usage) {
     await logCost(
       uid,
-      { kind: 'llm_tokens', amount: result.usage.input_tokens + result.usage.output_tokens, usd: anthropicUsd(result.usage) },
+      { kind: 'llm_tokens', amount: result.usage.input_tokens + result.usage.output_tokens, usd: anthropicUsd(result.usage, SUMMARY_MODEL) },
       { db, date },
     )
   }

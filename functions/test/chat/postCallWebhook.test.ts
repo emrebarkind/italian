@@ -166,10 +166,10 @@ describe('postCallWebhook', () => {
 
     const c = await costDoc()
     const voice = 2.5 * 0.08 + 0.02
-    const llm = (2000 * 4 + 500 * 20) / 1e6
+    const llm = (2000 * 3 + 500 * 15) / 1e6 // Sonnet 4.6
     expect(c.usd).toBeCloseTo(voice + llm)
     expect(c.amounts.llm_tokens).toBe(2500)
-    expect(c.usdByKind.llm_tokens).toBeCloseTo(llm)
+    expect(c.usdByKind.llm_tokens).toBeCloseTo(llm, 8)
     expect(c.freeChatMinutes ?? 0).toBe(0) // daily mode does not use the free cap
   })
 
@@ -206,7 +206,7 @@ describe('postCallWebhook', () => {
     expect(s.summary).toBeNull()
     const c = await costDoc()
     expect(c.usdByKind.voice_minutes).toBeCloseTo(0.22)
-    expect(c.usdByKind.llm_tokens).toBeCloseTo(100 * 4 / 1e6)
+    expect(c.usdByKind.llm_tokens).toBeCloseTo((100 * 3) / 1e6, 8)
     expect((await db.collection(`users/${uid}/cards`).get()).size).toBe(0)
   })
 

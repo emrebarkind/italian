@@ -1,7 +1,7 @@
 // Token / character cost of a content run and the runs/<date>.json log.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { logicalModel } from './llmClient'
+import { logicalModel } from './models'
 
 /**
  * USD per million tokens (input, output). Anthropic list prices, keyed by
@@ -10,9 +10,14 @@ import { logicalModel } from './llmClient'
  * differ; the run log stays an estimate at these rates.
  */
 export const TOKEN_RATES: Record<string, { input: number; output: number }> = {
+  // Current model for every role.
+  'claude-sonnet-4-6': { input: 3, output: 15 },
+  // Targets once the Claude 5.6 quota opens (models.ts TARGET_MODELS).
+  'claude-opus-5-6': { input: 4, output: 20 },
+  'claude-sonnet-5-6': { input: 2, output: 10 },
+  // Possible server-side fallback targets (Claude API, 5.x models only).
   'claude-opus-5-5': { input: 4, output: 20 },
   'claude-sonnet-5-5': { input: 2, output: 10 },
-  // Possible server-side fallback targets.
   'claude-opus-5': { input: 5, output: 25 },
   'claude-opus-4-8': { input: 5, output: 25 },
   'claude-sonnet-5': { input: 2, output: 10 },

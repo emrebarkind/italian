@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CostMeter } from '../cost'
-import { ExistingDraftsError, generateDay } from '../generate-day'
-import { FALLBACK_BETA, InvalidOutputError, RefusalError, TruncatedError } from '../llm'
+import { DRAFT_MODEL, ExistingDraftsError, generateDay } from '../generate-day'
+import { callStructured, FALLBACK_BETA, InvalidOutputError, RefusalError, TruncatedError } from '../llm'
+import { REVIEW_MODEL } from '../review'
 import { loadPlan } from '../plan'
 import { ApprovedConflictError } from '../sanity'
 import { FakeStore, FIXTURE_PLAN, day2Draft, day2Review, fakeAnthropic, message, silent, type Scripted } from './helpers'
@@ -30,33 +31,72 @@ function setup(queue: Scripted[], store = new FakeStore()) {
 }
 
 const draftMsg = (d: unknown = day2Draft()) => message(JSON.stringify(d))
-const reviewMsg = () => message(JSON.stringify(day2Review()), { model: 'claude-sonnet-5-5' })
+const reviewMsg = () => message(JSON.stringify(day2Review()), { model: REVIEW_MODEL })
 const labels = (m: CostMeter) => m.llm.map((c) => c.label)
 
 describe('generateDay', () => {
-  it('drafts with Opus (high effort, json schema, fallback) and reviews with Sonnet (medium)', async () => {
+  it('drafts (high effort, json schema) and reviews (medium) with the role models; no server-side fallback on Sonnet 4.6', async () => {
     const { calls, headers, store, run } = setup([draftMsg(), reviewMsg()])
     await run()
     expect(calls).toHaveLength(2)
     const [draft, review] = calls
+    expect(DRAFT_MODEL).toBe('claude-sonnet-4-6')
+    expect(REVIEW_MODEL).toBe('claude-sonnet-4-6')
     expect(draft).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: DRAFT_MODEL,
       stream: true,
       output_config: { effort: 'high', format: { type: 'json_schema' } },
-      fallbacks: 'default',
     })
     expect(Object.keys(draft.output_config.format).sort()).toEqual(['schema', 'type'])
     expect(draft.max_tokens).toBeGreaterThanOrEqual(32000)
     expect(draft.system).toContain('Spark')
+    expect(draft.system).toMatch(/polite "Vorrei …".*never "Voglio …"/)
     expect(draft.messages[0].content).toContain('w_cornetto')
     expect(review).toMatchObject({
-      model: 'claude-sonnet-5-5',
+      model: REVIEW_MODEL,
       output_config: { effort: 'medium', format: { type: 'json_schema' } },
-      fallbacks: 'default',
     })
     expect(review.messages[0].content).toContain('w_cornetto')
-    for (const h of headers) expect(h['anthropic-beta']).toContain(FALLBACK_BETA)
+    for (const c of calls) {
+      expect(c).not.toHaveProperty('fallbacks')
+      expect(c).not.toHaveProperty('thinking')
+      expect(c).not.toHaveProperty('temperature')
+    }
+    for (const h of headers) expect(h['anthropic-beta'] ?? '').not.toContain(FALLBACK_BETA)
     expect(store.commits).toHaveLength(1)
+  })
+
+  it('sends the server-side fallback for a Claude 5 model (after the switch to 5.6)', async () => {
+    const { client, calls, headers } = fakeAnthropic([message('{"ok":true}', { model: 'claude-opus-5-6' })])
+    await callStructured(client, new CostMeter(), {
+      label: 'draft',
+      model: 'claude-opus-5-6',
+      effort: 'xhigh',
+      maxTokens: 100,
+      system: 's',
+      user: 'u',
+      schema: { type: 'object' },
+      parse: (t) => ({ ok: true, value: JSON.parse(t) }),
+    })
+    expect(calls[0]).toMatchObject({ model: 'claude-opus-5-6', fallbacks: 'default' })
+    expect(headers[0]['anthropic-beta']).toContain(FALLBACK_BETA)
+  })
+
+  it('rejects xhigh effort on Sonnet 4.6 before any call', async () => {
+    const { client, calls } = fakeAnthropic([])
+    await expect(
+      callStructured(client, new CostMeter(), {
+        label: 'draft',
+        model: 'claude-sonnet-4-6',
+        effort: 'xhigh',
+        maxTokens: 100,
+        system: 's',
+        user: 'u',
+        schema: { type: 'object' },
+        parse: (t) => ({ ok: true, value: t }),
+      }),
+    ).rejects.toThrow(/xhigh.*claude-sonnet-4-6/)
+    expect(calls).toHaveLength(0)
   })
 
   it('retries once with the validation errors when output fails the content checks', async () => {
@@ -185,7 +225,7 @@ describe('generateDay', () => {
     const day = store.docs.get('drafts.day-rome-2')!
     expect(day.reviewReport).toContain('Use caffè with the accent.')
     expect(store.docs.get('drafts.word-rome-2-caffe')!.reviewReport).toContain('Use caffè with the accent.')
-    expect(meter.llm.map((c) => c.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5'])
+    expect(meter.llm.map((c) => c.model)).toEqual([DRAFT_MODEL, REVIEW_MODEL])
   })
 
   it('requires --overwrite-drafts when drafts exist, before any model call', async () => {
@@ -208,7 +248,7 @@ describe('generateDay', () => {
   })
 
   it('keeps the draft when the review fails, and resumes from it without a new draft call', async () => {
-    const first = setup([draftMsg(), message('', { stop_reason: 'refusal', model: 'claude-sonnet-5-5' } as any)])
+    const first = setup([draftMsg(), message('', { stop_reason: 'refusal', model: REVIEW_MODEL } as any)])
     await expect(first.run()).rejects.toBeInstanceOf(RefusalError)
     expect(first.saved).toHaveLength(1)
     expect(first.warnings.join()).toMatch(/--from-draft runs\/draft-1\.json/)
@@ -216,7 +256,7 @@ describe('generateDay', () => {
 
     const second = setup([reviewMsg()])
     await second.run({ fromDraft: JSON.stringify(first.saved[0]) })
-    expect(second.calls.map((c) => c.model)).toEqual(['claude-sonnet-5-5'])
+    expect(second.calls.map((c) => c.model)).toEqual([REVIEW_MODEL])
     expect(second.store.commits).toHaveLength(1)
     expect(second.saved).toHaveLength(0)
   })

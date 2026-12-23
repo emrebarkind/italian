@@ -1,9 +1,15 @@
 // The one place that knows which provider serves Claude. Call sites use
-// logical model ids (`claude-opus-5-5`) and `messages.create`; this factory
-// maps ids and builds the provider's client, so they never branch.
+// logical model ids (llm/models.ts) and `messages.create`; this factory maps
+// ids and builds the provider's client, so they never branch.
+//
+// Bedrock: the Bedrock Runtime endpoint (InvokeModel) with US cross-region
+// inference profiles (`us.anthropic.<model>`); the plain `anthropic.<model>`
+// id is refused for on-demand use, and the Bedrock Mantle endpoint does not
+// serve these models on the owner's account.
 import Anthropic from '@anthropic-ai/sdk'
-import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk'
+import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk'
 import type { MessagesClient } from '../chat/summarize.js'
+import { bedrockApiVersion, logicalModel } from './models.js'
 
 /** `bedrock` (default): Amazon Bedrock, billed to AWS credits. `anthropic`: direct Claude API (fallback). */
 export type LlmProvider = 'bedrock' | 'anthropic'
@@ -29,10 +35,10 @@ export function llmProviderFromEnv(env: Record<string, string | undefined> = pro
   return llmProvider(env.LLM_PROVIDER)
 }
 
-/** Provider model id for a logical Claude model id. Bedrock ids take an `anthropic.` prefix. */
+/** Provider model id for a logical Claude model id. Bedrock ids take the `us.anthropic.` inference-profile prefix. */
 export function modelId(logical: string, provider: LlmProvider): string {
-  const bare = logical.startsWith('anthropic.') ? logical.slice('anthropic.'.length) : logical
-  return provider === 'bedrock' ? `anthropic.${bare}` : bare
+  const bare = logicalModel(logical)
+  return provider === 'bedrock' ? `us.anthropic.${bare}` : bare
 }
 
 /** Secret names the selected provider needs (only these are bound to functions). */
@@ -60,22 +66,65 @@ function required(cfg: LlmConfig, name: string): string {
   return v
 }
 
+type CreateParams = { model: string; system?: unknown; output_config?: Record<string, unknown> | null }
+type RawCreate = (p: unknown, o?: Record<string, unknown>) => Promise<unknown>
+
+/** True when the API refused the request because of `output_config.format`. */
+export function isOutputFormatRejection(e: unknown): boolean {
+  const err = e as { status?: number; message?: string }
+  return err?.status === 400 && /output_config|output_format|json_schema|\bformat\b/i.test(String(err.message ?? ''))
+}
+
+function withSchemaInSystem(system: unknown, schema: unknown): string {
+  const rule =
+    'Respond with only a JSON object (no prose, no code fence) that matches this JSON schema:\n' +
+    JSON.stringify(schema)
+  return typeof system === 'string' && system ? `${system}\n\n${rule}` : rule
+}
+
 export function createLlmClient(cfg: LlmConfig, opts: LlmClientOptions = {}): MessagesClient {
   const raw: MessagesClient =
     cfg.provider === 'bedrock'
-      ? new AnthropicBedrockMantle({
+      ? new AnthropicBedrock({
           awsRegion: cfg.awsRegion || DEFAULT_AWS_REGION,
           awsAccessKey: required(cfg, 'AWS_ACCESS_KEY_ID'),
-          awsSecretAccessKey: required(cfg, 'AWS_SECRET_ACCESS_KEY'),
+          awsSecretKey: required(cfg, 'AWS_SECRET_ACCESS_KEY'),
           // Explicit keys only: never pick up a stray bearer token from the environment.
           apiKey: null,
           ...opts,
         })
       : new Anthropic({ apiKey: required(cfg, 'ANTHROPIC_API_KEY'), ...opts })
-  const create = ((params: { model: string }, options?: unknown) =>
-    (raw.messages.create as (p: unknown, o?: unknown) => unknown)(
-      { ...params, model: modelId(params.model, cfg.provider) },
-      options,
-    )) as unknown as MessagesClient['messages']['create']
+  const send = raw.messages.create.bind(raw.messages) as unknown as RawCreate
+  const create = (async (params: CreateParams, options?: Record<string, unknown>) => {
+    const logical = logicalModel(params.model)
+    const body = { ...params, model: modelId(logical, cfg.provider) }
+    if (cfg.provider === 'anthropic') return send(body, options)
+
+    // The SDK sends API version 2026-10-21; Bedrock accepts it only for Claude
+    // 4.7 and later, so older models get Bedrock's legacy version. The Bedrock
+    // client moves this header into the body's `anthropic_version`.
+    const version = bedrockApiVersion(logical)
+    const opt = version
+      ? { ...options, headers: { ...(options?.headers as object | undefined), 'anthropic-version': version } }
+      : options
+    try {
+      return await send(body, opt)
+    } catch (e) {
+      const format = params.output_config?.format
+      if (!format || !isOutputFormatRejection(e)) throw e
+      // Not silent: the reply is still validated by the caller (schema parse).
+      console.warn(
+        `Bedrock rejected output_config.format for ${logical} (${(e as Error).message}). ` +
+          'Retrying once without it; the reply is still validated locally against the schema.',
+      )
+      const { format: _dropped, ...restConfig } = params.output_config ?? {}
+      const retry = {
+        ...body,
+        system: withSchemaInSystem(params.system, (format as { schema?: unknown }).schema),
+        output_config: Object.keys(restConfig).length ? restConfig : undefined,
+      }
+      return send(retry, opt)
+    }
+  }) as unknown as MessagesClient['messages']['create']
   return { messages: { create } }
 }

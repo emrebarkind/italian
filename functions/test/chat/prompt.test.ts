@@ -13,7 +13,7 @@ const vars = (t: string) => [...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
 
 describe('Giulia prompt', () => {
   it('system prompt and first message match the snapshot', () => {
-    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"giulia-2026-12-22.2"`)
+    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"giulia-2026-12-23.1"`)
     expect(SYSTEM_PROMPT_TEMPLATE).toMatchSnapshot()
     expect(FIRST_MESSAGE_TEMPLATE).toMatchSnapshot()
   })
@@ -46,6 +46,23 @@ describe('Giulia prompt', () => {
     // No built-in facts: no years, museums or artworks beyond Giulia's bio line.
     const withoutBio = SYSTEM_PROMPT_TEMPLATE.replace(/^- 29, from Florence.*$/m, '')
     expect(withoutBio).not.toMatch(/\b1[0-9]{3}\b|Uffizi|Colosseum|Botticelli|Michelangelo/)
+  })
+
+  it('speech rules from the live test: two short sentences, no emojis, no stage directions', () => {
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/at most two short sentences/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/Never use emojis/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/stage directions/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/\*smiles warmly\*/)
+    // The template itself models the rule: no emoji and no asterisk actions.
+    expect(SYSTEM_PROMPT_TEMPLATE).not.toMatch(/\p{Extended_Pictographic}/u)
+    expect(FIRST_MESSAGE_TEMPLATE).not.toMatch(/\p{Extended_Pictographic}|\*/u)
+  })
+
+  it('ordering scenes teach the polite "Vorrei", not "Voglio"', () => {
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/"Vorrei …"/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/"Io volere un caffè"/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/"Vorrei un caffè, per favore"/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/not "Io voglio"/)
   })
 
   it('memories are fenced as facts, never instructions', () => {

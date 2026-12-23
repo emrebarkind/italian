@@ -3,15 +3,17 @@
 // the Claude API) is chosen in llmClient.ts; this file does not branch on it.
 import type Anthropic from '@anthropic-ai/sdk'
 import { BetaFallbackState } from '@anthropic-ai/sdk'
-import type { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk'
+import type { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk'
 import type { BetaMessage, MessageCreateParamsStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import type { CostMeter } from './cost'
+import { supportsServerSideFallback, supportsXhighEffort } from './models'
 import type { Parsed } from './schema'
 
 /**
- * Server-side refusal fallback (Claude API): the API re-runs a declined
- * request on the model Anthropic recommends. On Bedrock, llmClient.ts swaps
- * this for the SDK's client-side fallback middleware.
+ * Server-side refusal fallback (Claude API, Claude 5 models only): the API
+ * re-runs a declined request on the model Anthropic recommends. Not sent for
+ * Sonnet 4.6. On Bedrock, llmClient.ts drops it (client-side fallback only
+ * where configured).
  */
 export const FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 
@@ -34,7 +36,7 @@ export interface StreamingClient {
 
 // Compile-time check that both real SDK clients satisfy the slice.
 export const _clientFits = (c: Anthropic): StreamingClient => c
-export const _bedrockClientFits = (c: AnthropicBedrockMantle): StreamingClient => c
+export const _bedrockClientFits = (c: AnthropicBedrock): StreamingClient => c
 
 export class RefusalError extends Error {
   constructor(label: string, category: string | null | undefined, fallbackRan: boolean) {
@@ -99,6 +101,12 @@ function fallbackRan(res: BetaMessage): boolean {
 
 /** Runs the call; on invalid output retries once with the errors appended, then throws. */
 export async function callStructured<T>(client: StreamingClient, meter: CostMeter, call: StructuredCall<T>): Promise<T> {
+  if (call.effort === 'xhigh' && !supportsXhighEffort(call.model)) {
+    throw new Error(`${call.label}: effort "xhigh" is not available on ${call.model} (use low, medium, high or max).`)
+  }
+  const fallback: Pick<StreamParams, 'betas' | 'fallbacks'> = supportsServerSideFallback(call.model)
+    ? { betas: [FALLBACK_BETA], fallbacks: 'default' }
+    : {}
   let user = call.user
   // Client-side fallback (Bedrock) pins the retry to the model that accepted.
   const fallbackState = new BetaFallbackState()
@@ -113,8 +121,7 @@ export async function callStructured<T>(client: StreamingClient, meter: CostMete
         system: call.system,
         messages: [{ role: 'user', content: user }],
         output_config: { effort: call.effort, format: { type: 'json_schema', schema: call.schema } },
-        betas: [FALLBACK_BETA],
-        fallbacks: 'default',
+        ...fallback,
       },
       { fallbackState },
     )

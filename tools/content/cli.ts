@@ -1,5 +1,5 @@
 // Shared CLI plumbing: args, .env, real clients.
-import { existsSync } from 'node:fs'
+import './loadEnv'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@sanity/client'
@@ -12,11 +12,8 @@ export interface Out {
   warn(s: string): void
 }
 
-const ROOT = fileURLToPath(new URL('.', import.meta.url))
 export const RUNS_DIR = fileURLToPath(new URL('./runs/', import.meta.url))
 
-const envFile = `${ROOT}.env`
-if (existsSync(envFile)) process.loadEnvFile(envFile)
 
 export function env(name: string): string {
   const v = process.env[name]

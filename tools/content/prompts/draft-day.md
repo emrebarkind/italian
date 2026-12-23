@@ -39,6 +39,7 @@ Giulia is the learner's guide: 29, from Florence, studied art history and used t
 - `giuliaRole`: the role Giulia plays in this scene, built from the plan (e.g. "Barista at a busy bar near Campo de' Fiori"). One line.
 - `userTask`: what the learner has to do, in English, addressed to the learner, one or two sentences, achievable in 2-3 minutes with the day's words.
 - `targetPhrases`: every phrase from the plan entry, exactly as written, plus up to two more short, useful phrases for the scene.
+- In ordering scenes (bar, café, restaurant, shop), phrases you add use the polite "Vorrei …" ("Vorrei un caffè, per favore."), never "Voglio …".
 
 ## Culture notes
 

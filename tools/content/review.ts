@@ -2,11 +2,13 @@
 import * as z from 'zod'
 import type { CostMeter } from './cost'
 import { callStructured, type StreamingClient } from './llm'
+import { claudeModel } from './models'
 import { wordIdsOf, type Plan, type PlanDay } from './plan'
 import { dayBrief, loadPrompt } from './prompts'
 import { jsonSchemaOf, parseWith, type Draft } from './schema'
 
-export const REVIEW_MODEL = 'claude-sonnet-5-5'
+/** Logical model for the review (models.ts; target: Claude Sonnet 5.6). */
+export const REVIEW_MODEL = claudeModel('review')
 export const REVIEW_EFFORT = 'medium'
 
 export function reviewTargets(day: PlanDay, draft: Draft): string[] {

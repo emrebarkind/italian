@@ -1,8 +1,8 @@
 // npm --prefix tools/content run generate -- --region rome --day 2 --plan plans/rome.yaml
 //   [--overwrite-drafts] [--from-draft runs/draft-rome-2-<time>.json]
 //
-// Drafts one day with Claude Opus 5.5, has Claude Sonnet 5.5 review it
-// independently, and writes everything to Sanity as `in_review` drafts.
+// Drafts one day with the draft-role model and has the review-role model
+// review it independently (both Claude Sonnet 4.6 today; see models.ts), and writes everything to Sanity as `in_review` drafts.
 // Never approves anything and never overwrites approved documents.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { appendRunLog, CostMeter } from './cost'
 import { arg, createAnthropic, createStore, flag, intArg, isMain, optArg, RUNS_DIR, type Out } from './cli'
 import { callStructured, type StreamingClient } from './llm'
+import { claudeModel } from './models'
 import { loadPlan, planDay, wordIdsOf, type Plan } from './plan'
 import { dayBrief, loadPrompt } from './prompts'
 import { reviewDay } from './review'
@@ -24,7 +25,8 @@ import {
 } from './sanity'
 import { draftJsonSchema, parseDraft, type Draft } from './schema'
 
-export const DRAFT_MODEL = 'claude-opus-5-5'
+/** Logical model for drafting (models.ts; target: Claude Opus 5.6). */
+export const DRAFT_MODEL = claudeModel('draft')
 export const DRAFT_EFFORT = 'high'
 export const DRAFT_MAX_TOKENS = 32000
 

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CostMeter, tokensUsd } from '../cost'
 import { generateDay } from '../generate-day'
-import { FALLBACK_BETA, RefusalError } from '../llm'
+import { callStructured, FALLBACK_BETA, InvalidOutputError, RefusalError } from '../llm'
+import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk'
+import { DRAFT_MODEL } from '../generate-day'
 import {
   BEDROCK_REFUSAL_FALLBACKS,
   createLlmClient,
@@ -9,7 +11,10 @@ import {
   llmProvider,
   logicalModel,
   modelId,
+  providerClient,
 } from '../llmClient'
+import { BEDROCK_LEGACY_API_VERSION, modelVersion, TARGET_MODELS } from '../models'
+import { REVIEW_MODEL } from '../review'
 import { loadPlan } from '../plan'
 import { day2Draft, day2Review, FakeStore, fakeFetch, FIXTURE_PLAN, message, type Scripted } from './helpers'
 
@@ -34,26 +39,28 @@ describe('llmProvider', () => {
 
 describe('modelId / logicalModel', () => {
   it('maps the draft and review models', () => {
-    expect(modelId('claude-opus-5-5', 'bedrock')).toBe('anthropic.claude-opus-5-5')
-    expect(modelId('claude-sonnet-5-5', 'bedrock')).toBe('anthropic.claude-sonnet-5-5')
-    expect(modelId('claude-opus-5-5', 'anthropic')).toBe('claude-opus-5-5')
-    expect(modelId('anthropic.claude-opus-5-5', 'bedrock')).toBe('anthropic.claude-opus-5-5')
+    expect(modelId('claude-sonnet-4-6', 'bedrock')).toBe('us.anthropic.claude-sonnet-4-6')
+    expect(modelId('anthropic.claude-sonnet-4-6', 'bedrock')).toBe('us.anthropic.claude-sonnet-4-6')
+    expect(modelId('claude-opus-5-6', 'bedrock')).toBe('us.anthropic.claude-opus-5-6')
+    expect(modelId('claude-sonnet-5-6', 'bedrock')).toBe('us.anthropic.claude-sonnet-5-6')
+    expect(modelId('claude-opus-5-6', 'anthropic')).toBe('claude-opus-5-6')
+    expect(modelId('us.anthropic.claude-opus-5-6', 'bedrock')).toBe('us.anthropic.claude-opus-5-6')
   })
 
   it('turns provider ids back into logical ids (for pricing)', () => {
-    expect(logicalModel('anthropic.claude-opus-4-8')).toBe('claude-opus-4-8')
+    expect(logicalModel('us.anthropic.claude-opus-4-8')).toBe('claude-opus-4-8')
     expect(logicalModel('claude-sonnet-5')).toBe('claude-sonnet-5')
+    expect(logicalModel('global.anthropic.claude-sonnet-4-6')).toBe('claude-sonnet-4-6')
   })
 
   it('prices Bedrock ids at the logical model rate', () => {
-    expect(tokensUsd('anthropic.claude-opus-5-5', { input_tokens: 1_000_000, output_tokens: 0 })).toBe(4)
+    expect(tokensUsd('us.anthropic.claude-sonnet-4-6', { input_tokens: 1_000_000, output_tokens: 0 })).toBe(3)
+    expect(tokensUsd('us.anthropic.claude-opus-5-6', { input_tokens: 1_000_000, output_tokens: 0 })).toBe(4)
   })
 
-  it('has a client-side refusal fallback for both models', () => {
-    expect(BEDROCK_REFUSAL_FALLBACKS).toEqual({
-      'claude-opus-5-5': 'claude-opus-4-8',
-      'claude-sonnet-5-5': 'claude-sonnet-5',
-    })
+  it('has no Bedrock refusal fallback while only Sonnet 4.6 is callable (never a 5.x target)', () => {
+    expect(BEDROCK_REFUSAL_FALLBACKS).toEqual({})
+    for (const target of Object.values(BEDROCK_REFUSAL_FALLBACKS)) expect(modelVersion(target)).toBeLessThan(5)
   })
 })
 
@@ -105,90 +112,157 @@ function run(provider: 'bedrock' | 'anthropic', queue: Scripted[]) {
   return { ...fake, meter, store, go: () => generateDay(deps, { plan, region: 'rome', dayNumber: 2 }) }
 }
 
-const draftMsg = () => message(JSON.stringify(day2Draft()), { model: 'anthropic.claude-opus-5-5' } as any)
-const reviewMsg = () => message(JSON.stringify(day2Review()), { model: 'anthropic.claude-sonnet-5-5' } as any)
+const draftMsg = () => message(JSON.stringify(day2Draft()), { model: `us.anthropic.${DRAFT_MODEL}` } as any)
+const reviewMsg = () => message(JSON.stringify(day2Review()), { model: `us.anthropic.${REVIEW_MODEL}` } as any)
+const refusalMsg = (model: string, token: string | null) =>
+  message('', {
+    model,
+    stop_reason: 'refusal',
+    stop_details: {
+      type: 'refusal',
+      category: 'cyber',
+      explanation: null,
+      fallback_credit_token: token,
+      fallback_has_prefill_claim: false,
+    },
+    usage: { input_tokens: 100, output_tokens: 0 },
+  } as any)
 
-describe('generateDay through the Bedrock Mantle client (fake fetch)', () => {
-  it('sends anthropic.-prefixed ids to bedrock-mantle, SigV4-signed, without server-side fallbacks', async () => {
+describe('generateDay through the Bedrock Runtime client (fake fetch)', () => {
+  it('sends US profile ids to Bedrock Runtime, SigV4-signed, without server-side fallbacks', async () => {
     const r = run('bedrock', [draftMsg(), reviewMsg()])
     await r.go()
     expect(r.urls).toEqual([
-      `https://bedrock-mantle.${DEFAULT_AWS_REGION}.api.aws/anthropic/v1/messages`,
-      `https://bedrock-mantle.${DEFAULT_AWS_REGION}.api.aws/anthropic/v1/messages`,
+      `https://bedrock-runtime.${DEFAULT_AWS_REGION}.amazonaws.com/model/us.anthropic.${DRAFT_MODEL}/invoke-with-response-stream`,
+      `https://bedrock-runtime.${DEFAULT_AWS_REGION}.amazonaws.com/model/us.anthropic.${REVIEW_MODEL}/invoke-with-response-stream`,
     ])
-    expect(r.calls.map((c) => c.model)).toEqual(['anthropic.claude-opus-5-5', 'anthropic.claude-sonnet-5-5'])
-    expect(r.calls[0]).toMatchObject({
-      stream: true,
-      output_config: { effort: 'high', format: { type: 'json_schema' } },
-    })
+    expect(r.calls[0]).toMatchObject({ output_config: { effort: 'high', format: { type: 'json_schema' } } })
     expect(r.calls[1]).toMatchObject({ output_config: { effort: 'medium', format: { type: 'json_schema' } } })
-    for (const c of r.calls) expect(c).not.toHaveProperty('fallbacks')
+    for (const call of r.calls) {
+      expect(call).not.toHaveProperty('fallbacks')
+      expect(call).not.toHaveProperty('thinking')
+      expect(call.anthropic_beta ?? []).not.toContain(FALLBACK_BETA)
+    }
     for (const h of r.headers) {
       expect(h['anthropic-beta'] ?? '').not.toContain(FALLBACK_BETA)
       expect(h.authorization).toMatch(/^AWS4-HMAC-SHA256 /)
       expect(h.authorization).not.toContain(AWS.AWS_SECRET_ACCESS_KEY)
     }
     // Cost is metered under the logical model ids at their rates.
-    expect(r.meter.llm.map((c) => c.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5'])
+    expect(r.meter.llm.map((c) => c.model)).toEqual([DRAFT_MODEL, REVIEW_MODEL])
     expect(r.store.commits).toHaveLength(1)
   })
 
-  it('on a refusal retries client-side on the fallback model with the credit token', async () => {
-    const refusal = message('', {
-      model: 'anthropic.claude-opus-5-5',
-      stop_reason: 'refusal',
-      stop_details: {
-        type: 'refusal',
-        category: 'cyber',
-        explanation: null,
-        fallback_credit_token: 'tok_1',
-        fallback_has_prefill_claim: false,
-      },
-      usage: { input_tokens: 100, output_tokens: 0 },
-    } as any)
-    const fallback = message(JSON.stringify(day2Draft()), { model: 'anthropic.claude-opus-4-8' } as any)
-    const r = run('bedrock', [refusal, fallback, reviewMsg()])
+  it('pins anthropic_version bedrock-2023-05-31 in the body for Sonnet 4.6 (Bedrock takes 2026-10-21 only from Claude 4.7)', async () => {
+    const r = run('bedrock', [draftMsg(), reviewMsg()])
     await r.go()
-    expect(r.calls.map((c) => c.model)).toEqual([
-      'anthropic.claude-opus-5-5',
-      'anthropic.claude-opus-4-8',
-      'anthropic.claude-sonnet-5-5',
-    ])
-    expect(r.calls[1].fallback_credit_token).toMatchObject({ token: 'tok_1' })
-    expect(r.headers[0]['anthropic-beta']).toContain('fallback-credit-')
-    expect(r.store.commits).toHaveLength(1)
-    expect(r.meter.totalUsd).toBeGreaterThan(0)
+    expect(DRAFT_MODEL).toBe('claude-sonnet-4-6')
+    for (const call of r.calls) expect(call.anthropic_version).toBe(BEDROCK_LEGACY_API_VERSION)
+    for (const h of r.headers) expect(h['anthropic-version']).toBeUndefined()
   })
 
-  it('a refusal with no credit token stops clearly (RefusalError, nothing written)', async () => {
-    const refusal = message('', {
-      model: 'anthropic.claude-opus-5-5',
-      stop_reason: 'refusal',
-      stop_details: {
-        type: 'refusal',
-        category: 'cyber',
-        explanation: null,
-        fallback_credit_token: null,
-        fallback_has_prefill_claim: false,
-      },
-    } as any)
-    const r = run('bedrock', [refusal])
-    await expect(r.go()).rejects.toBeInstanceOf(RefusalError)
+  it('keeps the SDK API version (2026-10-21) for the 5.6 targets', async () => {
+    const fake = fakeFetch([message('{}', { model: `us.anthropic.${TARGET_MODELS.draft}` } as any)])
+    const client = createLlmClient(bedrockEnv(), { fetch: fake.fetchImpl as any, maxRetries: 0 })
+    await client.beta.messages
+      .stream({ model: TARGET_MODELS.draft, max_tokens: 10, messages: [{ role: 'user', content: 'x' }] })
+      .finalMessage()
+    expect(fake.urls[0]).toContain(`/model/us.anthropic.${TARGET_MODELS.draft}/`)
+    expect(fake.calls[0].anthropic_version).toBe('2026-10-21')
+  })
+
+  it('a refusal stops clearly on Bedrock today (RefusalError, one call, nothing written)', async () => {
+    const r = run('bedrock', [refusalMsg(`us.anthropic.${DRAFT_MODEL}`, 'tok_1')])
+    const err = await r.go().catch((e) => e)
+    expect(err).toBeInstanceOf(RefusalError)
+    expect(err.message).toMatch(/no fallback model was available/)
     expect(r.calls).toHaveLength(1)
     expect(r.store.commits).toHaveLength(0)
+  })
+
+  it('a configured client-side fallback (for later) retries on that model with the credit token', async () => {
+    const fake = fakeFetch([
+      refusalMsg('us.anthropic.claude-opus-5-6', 'tok_1'),
+      message(JSON.stringify({ ok: true }), { model: 'us.anthropic.claude-opus-4-8' } as any),
+    ])
+    const raw = new AnthropicBedrock({
+      awsRegion: DEFAULT_AWS_REGION,
+      awsAccessKey: AWS.AWS_ACCESS_KEY_ID,
+      awsSecretKey: AWS.AWS_SECRET_ACCESS_KEY,
+      apiKey: null,
+      fetch: fake.fetchImpl as any,
+      maxRetries: 0,
+    })
+    const client = providerClient(raw, 'bedrock', { 'claude-opus-5-6': 'claude-opus-4-8' })
+    const value = await callStructured(client, new CostMeter(), {
+      label: 'draft',
+      model: 'claude-opus-5-6',
+      effort: 'high',
+      maxTokens: 100,
+      system: 's',
+      user: 'u',
+      schema: { type: 'object' },
+      parse: (t) => ({ ok: true, value: JSON.parse(t) }),
+    })
+    expect(value).toEqual({ ok: true })
+    expect(fake.urls.map((url) => new URL(url).pathname.split('/')[2])).toEqual([
+      'us.anthropic.claude-opus-5-6',
+      'us.anthropic.claude-opus-4-8',
+    ])
+    expect(fake.calls[1].fallback_credit_token).toMatchObject({ token: 'tok_1' })
+  })
+
+  it('if Bedrock rejects output_config.format, warns loudly and retries once without it; local validation still runs', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const r = run('bedrock', [
+      { httpStatus: 400, body: { message: 'output_config.format: Extra inputs are not permitted' } },
+      draftMsg(),
+      reviewMsg(),
+    ])
+    await r.go()
+    expect(r.calls).toHaveLength(3)
+    expect(r.calls[0].output_config.format.type).toBe('json_schema')
+    expect(r.calls[1].output_config).toEqual({ effort: 'high' })
+    expect(r.calls[1].system).toContain('matches this JSON schema')
+    expect(r.calls[1].anthropic_version).toBe(BEDROCK_LEGACY_API_VERSION)
+    expect(warn.mock.calls[0][0]).toMatch(/rejected output_config\.format.*claude-sonnet-4-6.*validated locally/s)
+    expect(r.store.commits).toHaveLength(1)
+    warn.mockRestore()
+  })
+
+  it('a retried reply that fails local validation still fails (validation is never dropped)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const r = run('bedrock', [
+      { httpStatus: 400, body: { message: 'output_config.format is not supported for this model' } },
+      message('not json', { model: `us.anthropic.${DRAFT_MODEL}` } as any),
+      { httpStatus: 400, body: { message: 'output_config.format is not supported for this model' } },
+      message('still not json', { model: `us.anthropic.${DRAFT_MODEL}` } as any),
+    ])
+    await expect(r.go()).rejects.toBeInstanceOf(InvalidOutputError)
+    expect(r.store.commits).toHaveLength(0)
+    warn.mockRestore()
+  })
+
+  it('other 400s are not retried', async () => {
+    const r = run('bedrock', [{ httpStatus: 400, body: { message: 'messages: at least one message is required' } }])
+    await expect(r.go()).rejects.toThrow(/at least one message/)
+    expect(r.calls).toHaveLength(1)
   })
 })
 
 describe('generateDay through the anthropic provider', () => {
-  it('keeps bare ids and the server-side fallback', async () => {
+  it('keeps bare ids; no server-side fallback for Sonnet 4.6; SDK API version header', async () => {
     const r = run('anthropic', [
       message(JSON.stringify(day2Draft())),
-      message(JSON.stringify(day2Review()), { model: 'claude-sonnet-5-5' }),
+      message(JSON.stringify(day2Review()), { model: REVIEW_MODEL }),
     ])
     await r.go()
     expect(r.urls[0]).toBe('https://api.anthropic.com/v1/messages')
-    expect(r.calls.map((c) => c.model)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5'])
-    for (const c of r.calls) expect(c.fallbacks).toBe('default')
-    for (const h of r.headers) expect(h['anthropic-beta']).toContain(FALLBACK_BETA)
+    expect(r.calls.map((c) => c.model)).toEqual([DRAFT_MODEL, REVIEW_MODEL])
+    for (const c of r.calls) expect(c).not.toHaveProperty('fallbacks')
+    for (const h of r.headers) {
+      expect(h['anthropic-beta'] ?? '').not.toContain(FALLBACK_BETA)
+      expect(h['anthropic-version']).toBe('2026-10-21')
+    }
   })
 })

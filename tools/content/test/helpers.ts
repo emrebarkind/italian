@@ -84,7 +84,7 @@ export function message(text: string, opts: Partial<BetaMessage> = {}): BetaMess
     id: 'msg_1',
     type: 'message',
     role: 'assistant',
-    model: 'claude-opus-5-5',
+    model: 'claude-sonnet-4-6',
     content: [{ type: 'text', text, citations: null }],
     stop_reason: 'end_turn',
     stop_sequence: null,
@@ -93,14 +93,17 @@ export function message(text: string, opts: Partial<BetaMessage> = {}): BetaMess
   } as unknown as BetaMessage
 }
 
-/** A scripted API turn: a full message, or a stream that errors after `partialText`. */
-export type Scripted = BetaMessage | { streamError: string; partialText: string; input_tokens: number }
+/** A scripted API turn: a full message, a stream that errors after `partialText`, or an HTTP error. */
+export type Scripted =
+  | BetaMessage
+  | { streamError: string; partialText: string; input_tokens: number }
+  | { httpStatus: number; body: unknown }
 
 function sse(events: unknown[]): string {
   return events.map((e: any) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('')
 }
 
-function toSse(m: Scripted): string {
+function toSse(m: Exclude<Scripted, { httpStatus: number }>): string {
   const isError = 'streamError' in m
   const text = isError ? m.partialText : m.content.flatMap((b: any) => (b.type === 'text' ? [b.text] : [])).join('')
   const start = {
@@ -109,7 +112,7 @@ function toSse(m: Scripted): string {
       id: 'msg_1',
       type: 'message',
       role: 'assistant',
-      model: isError ? 'claude-opus-5-5' : m.model,
+      model: isError ? 'claude-sonnet-4-6' : m.model,
       content: [],
       stop_reason: null,
       stop_sequence: null,
@@ -145,6 +148,12 @@ export function fakeFetch(queue: Scripted[]) {
     headers.push(Object.fromEntries(new Headers(init.headers).entries()))
     const next = queue.shift()
     if (!next) throw new Error('fake anthropic: no more responses')
+    if ('httpStatus' in next) {
+      return new Response(JSON.stringify(next.body), {
+        status: next.httpStatus,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
     return new Response(toSse(next), { status: 200, headers: { 'content-type': 'text/event-stream' } })
   }
   return { fetchImpl, calls, headers, urls }

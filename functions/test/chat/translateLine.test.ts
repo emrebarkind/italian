@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MessagesClient } from '../../src/chat/summarize.js'
-import { translateLine } from '../../src/chat/translateLine.js'
+import { TRANSLATE_MODEL, translateLine } from '../../src/chat/translateLine.js'
 import { testDb, uniqueUid } from '../support/emulator.js'
 
 const db = testDb()
@@ -25,13 +25,17 @@ beforeEach(async () => {
 })
 
 describe('translateLine', () => {
-  it('translates with Opus 5.5 at low effort, caches and logs cost', async () => {
+  it('translates with the translate-role model (Sonnet 4.6) at low effort, no thinking, caches and logs cost', async () => {
     const r = await translateLine(deps, uid, { sessionId: 's1', text: 'Buongiorno! Cosa prendi?' })
     expect(r).toEqual({ translationEn: 'Good morning! What will you have?' })
     const params = create.mock.calls[0][0] as Record<string, any>
-    expect(params.model).toBe('claude-opus-5-5')
+    expect(params.model).toBe(TRANSLATE_MODEL)
+    expect(TRANSLATE_MODEL).toBe('claude-sonnet-4-6')
+    expect(params).not.toHaveProperty('thinking')
     expect(params.output_config).toEqual({ effort: 'low' })
     expect(params.system).toMatch(/return only the translation/)
+    expect(params.system).toMatch(/no emojis/)
+    expect(params.system).toMatch(/stage directions/)
     expect(params).not.toHaveProperty('temperature')
 
     const again = await translateLine(deps, uid, { sessionId: 's1', text: 'Buongiorno! Cosa prendi?' })
@@ -42,7 +46,7 @@ describe('translateLine', () => {
     expect(cache.size).toBe(1)
     const cost = (await db.doc(`costs/2026-12-22/users/${uid}`).get()).data()!
     expect(cost.amounts.llm_tokens).toBe(120)
-    expect(cost.usdByKind.llm_tokens).toBeCloseTo((100 * 4 + 20 * 20) / 1e6)
+    expect(cost.usdByKind.llm_tokens).toBeCloseTo((100 * 3 + 20 * 15) / 1e6, 8)
   })
 
   it('requires sign-in, an own session and text up to 500 chars', async () => {
