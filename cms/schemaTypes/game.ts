@@ -17,7 +17,11 @@ export const wordMatchGame = defineType({
           name: 'wordMatchItem',
           fields: [
             {name: 'word', type: 'reference', to: [{type: 'word'}], validation: (r: any) => r.required()},
-            {name: 'image', type: 'image', validation: (r: any) => r.required()},
+            {
+              name: 'image',
+              type: 'image',
+              description: 'Optional. Without a picture the app shows a text-only card.',
+            },
           ],
         },
       ],

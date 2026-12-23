@@ -194,7 +194,7 @@ export function buildDraftDocuments(input: BuildInput): { docs: SanityDoc[]; del
       title: draft.game.title,
       items: draft.words.map((w) => ({ _key: key(w.wordId), _type: 'wordMatchItem', word: wordRef(w.wordId) })),
       listenRound: day.listenRound,
-      reviewReport: report('game', ['Add a picture to each item (required before publishing).']),
+      reviewReport: report('game', ['Optional: add a picture to items that have a clear image (items without one show as text cards).']),
     }
   }
 

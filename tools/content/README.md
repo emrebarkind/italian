@@ -65,4 +65,4 @@ days:
 
 Word ids are `w_` plus the Italian without its leading article, accents removed, other characters turned into `_` (`l'acqua` → `w_acqua`, `dov'è?` → `w_dov_e`). A word id must be unique across the dataset; `generate` stops if another day already uses it. `test/fixtures/plan.yaml` is a small working example.
 
-Things the editor adds in Studio before approving: pictures for word-match items, the painting image (from `imageSource`) and its hotspot boxes, and story covers.
+Things the editor adds in Studio before approving: optional pictures for word-match items (without one the app shows a text card), the painting image (from `imageSource`) and its hotspot boxes, and story covers.

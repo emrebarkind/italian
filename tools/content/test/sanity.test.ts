@@ -46,6 +46,9 @@ describe('buildDraftDocuments', () => {
     expect(game.listenRound).toBe(true)
     expect(game.items).toHaveLength(5)
     expect(game.items[0]).toMatchObject({ _type: 'wordMatchItem', word: { _ref: 'word-rome-2-caffe' } })
+    expect(game.items[0].image).toBeUndefined()
+    expect(JSON.stringify(game.reviewReport)).toMatch(/Optional: add a picture/)
+    expect(JSON.stringify(game.reviewReport)).not.toMatch(/required before publishing/)
 
     const story = byId['drafts.story-rome-2']
     expect(story).toMatchObject({ _type: 'story', category: 'Food' })

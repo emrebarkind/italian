@@ -95,6 +95,40 @@ describe('story body validation', () => {
   })
 })
 
+/** Runs a field's validation against a recording rule; true when it calls required(). */
+const requires = (field: any): boolean => {
+  if (typeof field.validation !== 'function') return false
+  let required = false
+  const rule: any = new Proxy(
+    {},
+    {
+      get: (_t, prop) => () => {
+        if (prop === 'required') required = true
+        return rule
+      },
+    },
+  )
+  field.validation(rule)
+  return required
+}
+
+describe('game images', () => {
+  const doc = (name: string) => documents.find((d) => d.name === name) as any
+  const field = (fields: any[], name: string) => fields.find((f: any) => f.name === name)
+
+  it('word-match item picture is optional (the app shows a text card)', () => {
+    const items = field(doc('wordMatchGame').fields, 'items')
+    const item = items.of.find((o: any) => o.name === 'wordMatchItem')
+    expect(field(item.fields, 'image').type).toBe('image')
+    expect(requires(field(item.fields, 'image'))).toBe(false)
+    expect(requires(field(item.fields, 'word'))).toBe(true)
+  })
+
+  it('painting game still requires its image', () => {
+    expect(requires(field(doc('paintingWordGame').fields, 'image'))).toBe(true)
+  })
+})
+
 describe('story markers (shared fixture with tools/content and the app)', () => {
   it.each(markerFixture.cases)('$body', ({body, text, ids}) => {
     expect(markupToText(body)).toBe(text)
