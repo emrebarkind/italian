@@ -1,0 +1,122 @@
+# Venice (A0), 7 days. Drafted for Task 5; the editor confirms themes and
+# the painting file before generating. Word ids must be unique across the
+# dataset (checked by test/plans.test.ts).
+region: venice
+cefr: A0
+days:
+  - number: 1
+    theme: In vaporetto
+    category: Travel
+    targetWords:
+      - { italian: "il vaporetto", english: "water bus" }
+      - { italian: "la fermata", english: "stop" }
+      - { italian: "la linea", english: "line (route)" }
+      - { italian: "il taxi acqueo", english: "water taxi" }
+      - { italian: "scendere", english: "to get off" }
+    phrases: ["Quale linea va a San Marco?", "Scendo alla prossima fermata."]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: An attendant at a vaporetto stop on the Grand Canal
+      userTask: Ask which line goes to San Marco and buy one ticket.
+
+  - number: 2
+    theme: Cicchetti al bacaro
+    category: Food
+    targetWords:
+      - { italian: "i cicchetti", english: "Venetian bar snacks" }
+      - { italian: "il bacaro", english: "Venetian wine bar" }
+      - { italian: "un'ombra", english: "a small glass of wine (Venetian)" }
+      - { italian: "il baccalà", english: "salt cod" }
+      - { italian: "questo", english: "this one" }
+    phrases: ["Un'ombra, per favore.", "Questo e questo, grazie."]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: The barman at a busy bacaro near Rialto
+      userTask: Order a small glass of wine and point to two cicchetti.
+
+  - number: 3
+    theme: San Marco e i canali
+    category: Art
+    targetWords:
+      - { italian: "la basilica", english: "basilica" }
+      - { italian: "il campanile", english: "bell tower" }
+      - { italian: "il cielo", english: "sky" }
+      - { italian: "la gente", english: "people" }
+      - { italian: "il canale", english: "canal" }
+    phrases: ["Guarda il campanile!", "Quanta gente!"]
+    game: painting
+    painting:
+      # Public-domain candidate; the editor confirms the exact file and licence.
+      title: Piazza San Marco
+      artist: Canaletto
+      year: c. 1730
+      imageSource: https://commons.wikimedia.org/wiki/Category:Paintings_by_Canaletto
+    chat:
+      giuliaRole: A friend in Piazza San Marco with you
+      userTask: Name three things you see in the painting.
+
+  - number: 4
+    theme: Murano e Burano
+    category: Shopping
+    targetWords:
+      - { italian: "il vetro", english: "glass" }
+      - { italian: "l'isola", english: "island" }
+      - { italian: "il merletto", english: "lace" }
+      - { italian: "la casa", english: "house" }
+      - { italian: "colorato", english: "colourful" }
+    phrases: ["È fatto qui?", "Che case colorate!"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A shop assistant at a glass workshop on Murano
+      userTask: Ask if the glass is made here and how much a small vase costs.
+
+  - number: 5
+    theme: Perdersi a Venezia
+    category: Directions
+    targetWords:
+      - { italian: "mi scusi", english: "excuse me (formal)" }
+      - { italian: "la calle", english: "narrow street (Venetian)" }
+      - { italian: "il campo", english: "square (Venetian)" }
+      - { italian: "vicino", english: "near" }
+      - { italian: "lontano", english: "far" }
+    phrases: ["Mi scusi, dov'è il ponte di Rialto?", "È lontano?"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A local walking a dog in a quiet campo
+      userTask: Say you are lost, ask the way to Rialto and ask if it is far.
+
+  - number: 6
+    theme: Gondola e mercato
+    category: Leisure
+    targetWords:
+      - { italian: "la gondola", english: "gondola" }
+      - { italian: "il gondoliere", english: "gondolier" }
+      - { italian: "il giro", english: "ride / tour" }
+      - { italian: "il mercato", english: "market" }
+      - { italian: "fresco", english: "fresh" }
+    phrases: ["Quanto costa un giro in gondola?", "È fresco?"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A gondolier waiting for passengers
+      userTask: Ask how much a ride costs and how long it lasts.
+
+  - number: 7
+    theme: Arrivederci, Venezia
+    category: Travel
+    targetWords:
+      - { italian: "la valigia", english: "suitcase" }
+      - { italian: "l'aeroporto", english: "airport" }
+      - { italian: "il deposito bagagli", english: "left luggage" }
+      - { italian: "partire", english: "to leave" }
+      - { italian: "arrivederci", english: "goodbye" }
+    phrases: ["Posso lasciare la valigia qui?", "Arrivederci, Venezia!"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A hotel receptionist in Venice on your last morning
+      userTask: Ask to leave your suitcase and how to get to the airport.

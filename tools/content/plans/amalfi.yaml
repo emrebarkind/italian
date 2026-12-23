@@ -1,0 +1,122 @@
+# Amalfi Coast (A0), 7 days. Drafted for Task 5; the editor confirms themes
+# and the painting file before generating. Word ids must be unique across
+# the dataset (checked by test/plans.test.ts).
+region: amalfi
+cefr: A0
+days:
+  - number: 1
+    theme: Autobus e traghetto
+    category: Travel
+    targetWords:
+      - { italian: "l'autobus", english: "bus" }
+      - { italian: "il traghetto", english: "ferry" }
+      - { italian: "il porto", english: "harbour" }
+      - { italian: "il molo", english: "pier" }
+      - { italian: "prossimo", english: "next" }
+    phrases: ["Quando parte il prossimo traghetto per Positano?", "Un biglietto per Ravello, per favore."]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A ticket seller at the ferry pier in Amalfi
+      userTask: Ask when the next ferry to Positano leaves and buy one ticket.
+
+  - number: 2
+    theme: Limoncello e frutti di mare
+    category: Food
+    targetWords:
+      - { italian: "il limone", english: "lemon" }
+      - { italian: "il limoncello", english: "lemon liqueur" }
+      - { italian: "i frutti di mare", english: "seafood" }
+      - { italian: "gli scialatielli", english: "scialatielli (local pasta)" }
+      - { italian: "il dolce", english: "dessert" }
+    phrases: ["Vorrei gli scialatielli ai frutti di mare.", "Un limoncello, per favore."]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A waiter at a seaside restaurant in Amalfi
+      userTask: Order the seafood pasta and ask for a dessert.
+
+  - number: 3
+    theme: In spiaggia
+    category: Leisure
+    targetWords:
+      - { italian: "la spiaggia", english: "beach" }
+      - { italian: "il lettino", english: "sunbed" }
+      - { italian: "l'ombrellone", english: "beach umbrella" }
+      - { italian: "il mare", english: "sea" }
+      - { italian: "per oggi", english: "for today" }
+    phrases: ["Due lettini e un ombrellone, per favore.", "Quanto costa per oggi?"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: The attendant at a beach club (lido) in Positano
+      userTask: Ask for two sunbeds and an umbrella and ask the price for today.
+
+  - number: 4
+    theme: Positano e Ravello
+    category: Art
+    targetWords:
+      - { italian: "il mulino", english: "mill" }
+      - { italian: "la roccia", english: "rock" }
+      - { italian: "l'albero", english: "tree" }
+      - { italian: "la valle", english: "valley" }
+      - { italian: "la vista", english: "view" }
+    phrases: ["Che vista!", "Guarda il mulino!"]
+    game: painting
+    painting:
+      # Public-domain candidate; the editor confirms the exact file and licence.
+      title: The Mill Valley near Amalfi
+      artist: Carl Blechen
+      year: 1831
+      imageSource: https://commons.wikimedia.org/wiki/Category:Carl_Blechen
+    chat:
+      giuliaRole: A fellow traveller in the gardens of Villa Rufolo in Ravello
+      userTask: Describe the view and name three things you see in the painting.
+
+  - number: 5
+    theme: Le ceramiche
+    category: Shopping
+    targetWords:
+      - { italian: "la ceramica", english: "ceramics" }
+      - { italian: "il piatto", english: "plate" }
+      - { italian: "fatto a mano", english: "handmade" }
+      - { italian: "il regalo", english: "gift" }
+      - { italian: "spedire", english: "to ship" }
+    phrases: ["È fatto a mano?", "Potete spedire in America?"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A ceramics shop owner in Vietri sul Mare
+      userTask: Ask if a plate is handmade, say it is a gift and ask if they can ship it.
+
+  - number: 6
+    theme: Prenotare a cena
+    category: Food
+    targetWords:
+      - { italian: "la prenotazione", english: "reservation" }
+      - { italian: "stasera", english: "tonight" }
+      - { italian: "alle otto", english: "at eight" }
+      - { italian: "la terrazza", english: "terrace" }
+      - { italian: "le persone", english: "people (count)" }
+    phrases: ["Vorrei prenotare per stasera alle otto.", "Siamo due persone, in terrazza se possibile."]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: The host of a restaurant with a sea-view terrace
+      userTask: Book a table for two tonight at eight, on the terrace if possible.
+
+  - number: 7
+    theme: Check-out
+    category: Travel
+    targetWords:
+      - { italian: "la camera", english: "room" }
+      - { italian: "la chiave", english: "key" }
+      - { italian: "la colazione", english: "breakfast" }
+      - { italian: "la ricevuta", english: "receipt" }
+      - { italian: "il taxi", english: "taxi" }
+    phrases: ["Ecco la chiave della camera.", "Mi può chiamare un taxi?"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: The receptionist at your hotel in Amalfi
+      userTask: Hand back the key, ask for a receipt and ask them to call a taxi.
