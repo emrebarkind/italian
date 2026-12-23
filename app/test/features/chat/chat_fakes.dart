@@ -9,6 +9,7 @@ class FakeChatTransport implements ChatTransport {
   final _events = StreamController<ChatEvent>.broadcast(sync: true);
   final started = <ChatSessionInfo>[];
   final sent = <String>[];
+  final micChanges = <bool>[];
   int endCalls = 0;
 
   void emit(ChatEvent e) => _events.add(e);
@@ -16,8 +17,12 @@ class FakeChatTransport implements ChatTransport {
   @override
   Stream<ChatEvent> start(ChatSessionInfo info) {
     started.add(info);
+    micChanges.add(true);
     return _events.stream;
   }
+
+  @override
+  Future<void> setMicMuted(bool muted) async => micChanges.add(muted);
 
   @override
   Future<void> sendText(String text) async => sent.add(text);
@@ -33,6 +38,7 @@ class FakeChatApi implements ChatApi {
   FakeChatApi({this.limitReached = false});
 
   bool limitReached;
+  int? maxCallSeconds;
   String? limitMessage;
 
   /// While true, createSession fails like `unavailable` (e.g. no
@@ -63,6 +69,7 @@ class FakeChatApi implements ChatApi {
     return ChatSessionInfo(
       sessionId: 's$_n',
       conversationToken: 'tok$_n',
+      maxCallSeconds: maxCallSeconds,
       dynamicVariables: {'user_id': 'u1', 'session_id': 's$_n'},
     );
   }

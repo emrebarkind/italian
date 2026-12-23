@@ -5,7 +5,7 @@ import 'package:elevenlabs_agents/elevenlabs_agents.dart';
 import 'chat_transport.dart';
 
 /// [ChatTransport] over ElevenLabs Agents (WebRTC via LiveKit), using the
-/// conversation token our server fetched for the private `giulia` agent.
+/// conversation token our server fetched for the private `gatto` agent.
 ///
 /// Mapping (elevenlabs_agents 0.6.1):
 /// - `onMessage(source: ai)` -> [GattoSpeaking] (no translation: the agent
@@ -25,6 +25,8 @@ class ElevenLabsTransport implements ChatTransport {
   ConversationClient? _client;
   String? _sessionId;
   bool _closed = false;
+  bool _muted = true;
+  Future<void> _micUpdate = Future.value();
   String? _lastUserText;
 
   void _emit(ChatEvent e) {
@@ -72,7 +74,7 @@ class ElevenLabsTransport implements ChatTransport {
         ),
       ),
     );
-    unawaited(_connect(client, info));
+    _micUpdate = _connect(client, info);
     return _events.stream;
   }
 
@@ -88,10 +90,31 @@ class ElevenLabsTransport implements ChatTransport {
                 conversation: ConversationSettingsOverrides(textOnly: true),
               ),
       );
-      if (!info.voice) await client.setMicMuted(true);
+      await _applyMute(true);
     } catch (e) {
       _emit(Failed('$e'));
     }
+  }
+
+  Future<void> _applyMute(bool muted) async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      await client.setMicMuted(muted);
+      if (!_closed && muted && !client.isMuted) {
+        _emit(const Failed('Microphone could not be muted.'));
+      }
+    } catch (error) {
+      _emit(Failed('$error'));
+    }
+  }
+
+  @override
+  Future<void> setMicMuted(bool muted) {
+    _muted = muted;
+    return _micUpdate = _micUpdate.then((_) async {
+      if (muted == _muted) await _applyMute(muted);
+    });
   }
 
   @override
@@ -108,6 +131,7 @@ class ElevenLabsTransport implements ChatTransport {
 
   @override
   Future<void> end() async {
+    _muted = true;
     final client = _client;
     if (client == null) {
       if (_sessionId != null) _emit(Ended(_sessionId!));

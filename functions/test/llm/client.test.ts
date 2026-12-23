@@ -11,6 +11,7 @@ import {
 import { BEDROCK_LEGACY_API_VERSION } from '../../src/llm/models.js'
 
 const AWS = { AWS_ACCESS_KEY_ID: 'AKIAFAKEFAKEFAKE', AWS_SECRET_ACCESS_KEY: 'fake-secret-do-not-log' }
+const feedback = { score: 82, scoreReason: 'Good order!', savedPhrases: ['Un caffè', 'Per favore'] }
 
 describe('llmProvider', () => {
   it('defaults to bedrock', () => {
@@ -104,7 +105,7 @@ describe('createLlmClient', () => {
           role: 'assistant',
           model: 'us.anthropic.claude-sonnet-4-6',
           content: [
-            { type: 'text', text: JSON.stringify({ usedWordIds: ['w_caffe'], corrections: [], memories: [] }) },
+            { type: 'text', text: JSON.stringify({ ...feedback, usedWordIds: ['w_caffe'], corrections: [], memories: [] }) },
           ],
           stop_reason: 'end_turn',
           stop_sequence: null,
@@ -197,7 +198,7 @@ describe('createLlmClient', () => {
 
   it('if Bedrock rejects output_config.format, warns loudly and retries once without it; local validation still runs', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const summary = JSON.stringify({ usedWordIds: ['w_caffe', 'w_unknown'], corrections: [], memories: [] })
+    const summary = JSON.stringify({ ...feedback, usedWordIds: ['w_caffe', 'w_unknown'], corrections: [], memories: [] })
     const r = bedrockRecorder([
       () => new Response(JSON.stringify({ message: 'output_config.format: Extra inputs are not permitted' }), { status: 400 }),
       () => okResponse(summary),

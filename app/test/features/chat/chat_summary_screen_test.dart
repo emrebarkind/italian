@@ -7,6 +7,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
 import 'package:viaggio/features/chat/chat_summary_screen.dart';
+import 'package:viaggio/features/gatto/gatto_avatar.dart';
 
 import 'chat_fakes.dart';
 
@@ -39,6 +40,43 @@ void main() {
     await t.pump();
   }
 
+  for (final (score, mood) in [
+    (80, GattoMood.happy),
+    (79, GattoMood.idle),
+    (50, GattoMood.idle),
+    (49, GattoMood.thinking),
+    (0, GattoMood.thinking),
+  ]) {
+    testWidgets('shows conversation score $score with $mood and phrases', (
+      t,
+    ) async {
+      await pump(t);
+      api
+          .session('s1')
+          .add(
+            ChatSessionDoc.fromMap({
+              'status': 'ended',
+              'summary': {
+                'score': score,
+                'scoreReason': 'Keep practising!',
+                'savedPhrases': ['Per favore', 'Il conto'],
+              },
+            }),
+          );
+      await t.pump();
+      expect(t.widget<GattoAvatar>(find.byType(GattoAvatar)).mood, mood);
+      expect(find.text('Conversation score'), findsOneWidget);
+      final ring = find.byKey(const ValueKey('summary-score'));
+      expect(t.widget<CircularProgressIndicator>(ring).value, score / 100);
+      expect(find.text('$score'), findsOneWidget);
+      expect(find.text('Keep practising!'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Il conto'), 120);
+      expect(find.byKey(const ValueKey('summary-phrases')), findsOneWidget);
+      expect(find.text('Phrases to keep'), findsOneWidget);
+      expect(find.text('Il conto'), findsOneWidget);
+    });
+  }
+
   testWidgets('waits for the summary, then shows words and corrections', (
     t,
   ) async {
@@ -67,6 +105,12 @@ void main() {
         );
     await t.pump();
     expect(find.text('grazie'), findsOneWidget);
+    expect(find.byKey(const ValueKey('summary-score')), findsNothing);
+    expect(find.byKey(const ValueKey('summary-phrases')), findsNothing);
+    expect(find.byKey(const ValueKey('summary-correction-0')), findsOneWidget);
+    expect(find.text('You said'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_forward), findsOneWidget);
+    expect(find.text('More natural'), findsOneWidget);
     expect(find.text('Io chiamo Emre'), findsOneWidget);
     expect(find.text('Mi chiamo Emre'), findsOneWidget);
 

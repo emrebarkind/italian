@@ -34,6 +34,7 @@ describe('translateLine', () => {
     expect(params).not.toHaveProperty('thinking')
     expect(params.output_config).toEqual({ effort: 'low' })
     expect(params.system).toMatch(/return only the translation/)
+    expect(params.system).toContain('Gatto, a friendly yellow cat who speaks Italian')
     expect(params.system).toMatch(/no emojis/)
     expect(params.system).toMatch(/stage directions/)
     expect(params).not.toHaveProperty('temperature')

@@ -14,7 +14,7 @@ const content: ContentSource = {
   dailyScenario: async (dayId) =>
     dayId === 'rome-2'
       ? {
-          giuliaRole: 'A barista at a coffee bar in Rome',
+          gattoRole: 'A barista at a coffee bar in Rome',
           userTask: 'Order an espresso and ask for the bill.',
           targetWords: [{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }],
           targetPhrases: ['Un caffè, per favore.'],
@@ -80,13 +80,29 @@ describe('createChatSession', () => {
     expect(r.dynamicVariables.culture_notes).toContain('Coffee at the bar is cheaper.')
     const s = (await db.doc(`users/${uid}/chatSessions/${r.sessionId}`).get()).data()!
     expect(s.status).toBe('started')
+    expect(r.maxCallSeconds).toBe(300)
+    expect(s.maxCallSeconds).toBe(r.maxCallSeconds)
     expect(s.mode).toBe('daily')
+    expect(s.userTask).toBe('Order an espresso and ask for the bill.')
     expect(s.dayId).toBe('rome-2')
     expect(s.conversationId).toBe('conv_1')
     expect(s.localDate).toBe('2026-12-22')
     expect(s.startedAt).toBeDefined()
     expect(s.targetWords).toEqual([{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }])
     expect(s.userSpoke).toBe(false)
+  })
+
+  it('uses only server entitlement and never exceeds the configured agent ceiling', async () => {
+    const free = await createChatSession(deps, uid, { mode: 'free', entitled: true, maxCallSeconds: 999 })
+    expect(free.maxCallSeconds).toBe(180)
+    deps.entitled = async (id) => id === uid
+    for (const ceiling of [240, 900]) {
+      deps.maxCallSeconds = ceiling
+      const result = await createChatSession(deps, uid, { mode: 'free' })
+      expect(result.maxCallSeconds).toBe(Math.min(600, ceiling))
+      const session = await db.doc(`users/${uid}/chatSessions/${result.sessionId}`).get()
+      expect(session.get('maxCallSeconds')).toBe(result.maxCallSeconds)
+    }
   })
 
   it('daily: unknown day is not-found', async () => {
@@ -165,7 +181,9 @@ describe('createChatSession', () => {
 
   it('fails closed when the token has no conversation id', async () => {
     const noId = { ...deps, conversationToken: async () => ({ token: 'lk-token' }) }
-    await expect(createChatSession(noId, uid, { mode: 'free' })).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(createChatSession(noId, uid, { mode: 'free' })).rejects.toMatchObject({
+      code: 'unavailable', message: 'Gatto is not reachable right now.',
+    })
     expect((await db.collection(`users/${uid}/chatSessions`).get()).size).toBe(0)
   })
 
@@ -178,7 +196,7 @@ describe('createChatSession', () => {
     expect(r.sessionId).toBeTruthy()
   })
 
-  it('passes the latest memories to Giulia', async () => {
+  it('passes the latest memories to Gatto', async () => {
     await db.collection(`users/${uid}/memories`).add({
       fact: 'Has a dog called Pippo',
       createdAt: new Date('2026-12-01T00:00:00Z'),

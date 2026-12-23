@@ -52,10 +52,12 @@ const SANITY_PROJECT_ID = defineString('SANITY_PROJECT_ID')
 const SANITY_DATASET = defineString('SANITY_DATASET', { default: 'production' })
 const VOICE_USD_PER_MIN = defineString('VOICE_USD_PER_MIN', { default: String(DEFAULT_VOICE_USD_PER_MIN) })
 /**
+ * Before the Gatto migration:
  * Hard call limit, applied to the ElevenLabs agent as
  * `conversation.max_duration_seconds` when it is created (see
  * chat/agentConfig.ts `giuliaAgentConfig`). Declared here so the deployed
  * value is recorded with the other chat settings (not used at runtime).
+ * Now: apply gattoAgentConfig with this ceiling; it also caps each session at runtime.
  */
 const MAX_CALL_SECONDS = defineInt('MAX_CALL_SECONDS', { default: DEFAULT_MAX_CALL_SECONDS })
 
@@ -64,6 +66,7 @@ export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (requ
     {
       db: getFirestore(),
       content: new SanityContentSource(SANITY_PROJECT_ID.value(), SANITY_DATASET.value()),
+      maxCallSeconds: MAX_CALL_SECONDS.value(),
       conversationToken: () => fetchConversationToken(ELEVENLABS_AGENT_ID.value(), ELEVENLABS_API_KEY.value()),
       freeChatMinutesPerDay,
       entitled: async (uid) => isEntitled((await getFirestore().doc(`entitlements/${uid}`).get()).data(), new Date()),

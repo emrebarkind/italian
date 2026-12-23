@@ -19,7 +19,7 @@ function payload(transcript: { role: string; message: string | null }[], extra: 
     type: 'post_call_transcription',
     event_timestamp: Math.floor(now.getTime() / 1000),
     data: {
-      agent_id: 'agent_giulia',
+      agent_id: 'agent_gatto',
       conversation_id: 'conv_1',
       status: 'done',
       transcript: transcript.map((t) => ({ ...t, time_in_call_secs: 0 })),
@@ -55,6 +55,9 @@ beforeEach(async () => {
   uid = uniqueUid()
   sessionId = `s-${uid}`
   summaryReply = {
+    score: 78,
+    scoreReason: 'You ordered clearly!',
+    savedPhrases: ['Un caffè', 'Il conto'],
     usedWordIds: ['w_caffe'],
     corrections: [{ said: 'la conta', better: 'il conto', wordId: 'w_conto' }],
     memories: ['Drinks espresso every morning'],
@@ -80,6 +83,7 @@ beforeEach(async () => {
     status: 'started',
     mode: 'daily',
     dayId: 'rome-2',
+    userTask: 'Order an espresso and ask for the bill.',
     conversationId: 'conv_1',
     startedAt: new Date('2026-12-22T10:00:00Z'),
     targetWords: [
@@ -90,6 +94,13 @@ beforeEach(async () => {
 })
 
 describe('postCallWebhook', () => {
+  it('scores completion against the approved task from the session', async () => {
+    await handlePostCall(deps, signed(payload(talk)))
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      messages: [expect.objectContaining({ content: expect.stringContaining('Order an espresso and ask for the bill.') })],
+    }))
+  })
+
   it('rejects an unsigned webhook with 401', async () => {
     const r = await handlePostCall(deps, { method: 'POST', rawBody: payload(talk), signature: undefined })
     expect(r.status).toBe(401)
@@ -156,6 +167,10 @@ describe('postCallWebhook', () => {
     const s = (await db.doc(`users/${uid}/chatSessions/${sessionId}`).get()).data()!
     expect(s.status).toBe('ended')
     expect(s.durationSecs).toBe(150)
+    expect(s.transcript[0]).toEqual({ role: 'gatto', text: 'Buongiorno! Cosa prendi?' })
+    expect(s.summary).toMatchObject({
+      score: 78, scoreReason: 'You ordered clearly!', savedPhrases: ['Un caffè', 'Il conto'],
+    })
     expect(s.summary.usedWordIds).toEqual(['w_caffe'])
     expect(s.summary.usedWords).toEqual([{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }])
     expect(s.summary.corrections).toEqual([{ said: 'la conta', better: 'il conto', wordId: 'w_conto' }])

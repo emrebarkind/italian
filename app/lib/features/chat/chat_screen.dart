@@ -188,6 +188,11 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   String? _hint;
   GattoMood _mood = GattoMood.thinking;
   Timer? _moodTimer;
+  Timer? _callTimer;
+  Timer? _idleTimer;
+  int? _countdown;
+  String? _endReason;
+  int? _micPointer;
 
   @override
   void initState() {
@@ -197,10 +202,12 @@ class _ChatViewState extends ConsumerState<_ChatView> {
 
   @override
   void dispose() {
-    _moodTimer?.cancel();
+    _cancelTimers();
     unawaited(_sub?.cancel());
     // Leaving mid-call hangs up; it does not count as finishing the step.
-    if (!_ended && _session != null) unawaited(_transport?.end());
+    if (!_ended && _endReason == null && _session != null) {
+      unawaited(_transport?.end());
+    }
     _text.dispose();
     _scroll.dispose();
     super.dispose();
@@ -251,6 +258,8 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     final transport = ref.read(chatTransportFactoryProvider)();
     setState(() {
       _session = info;
+      _endReason = null;
+      _countdown = info.maxCallSeconds <= 30 ? info.maxCallSeconds : null;
       _transport = transport;
       _voice = voice;
       _keyboard = !voice;
@@ -261,6 +270,46 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     });
     _liveSince ??= ref.read(nowProvider)();
     _sub = transport.start(info.withVoice(voice)).listen(_onEvent);
+    _callTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final remaining = info.maxCallSeconds - timer.tick;
+      if (remaining <= 0) {
+        unawaited(_end('timeout'));
+      } else if (remaining <= 30) {
+        setState(() => _countdown = remaining);
+      }
+    });
+    _resetIdleTimer();
+  }
+
+  void _cancelTimers() {
+    _callTimer?.cancel();
+    _idleTimer?.cancel();
+    _moodTimer?.cancel();
+    _countdown = null;
+  }
+
+  void _resetIdleTimer() {
+    _idleTimer?.cancel();
+    _idleTimer = Timer(const Duration(seconds: 45), () {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              GattoAvatar(mood: GattoMood.idle, size: 36, animate: false),
+              SizedBox(width: 8),
+              Expanded(child: Text("Still there? Let's stop here.")),
+            ],
+          ),
+        ),
+      );
+      unawaited(_end('idle'));
+    });
+  }
+
+  void _releaseMic() {
+    if (_micPointer == null) return;
+    setState(() => _micPointer = null);
+    unawaited(_transport?.setMicMuted(true));
   }
 
   void _onEvent(ChatEvent e) {
@@ -283,6 +332,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         );
         _scrollToEnd();
       case UserTranscript(:final text):
+        if (_endReason == null) _resetIdleTimer();
         _moodTimer?.cancel();
         setState(() {
           _messages.add(_Message(fromGatto: false, text: text));
@@ -294,8 +344,10 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       case Ended(:final sessionId):
         _finish(sessionId);
       case Failed():
-        _moodTimer?.cancel();
+        _cancelTimers();
         setState(() {
+          _micPointer = null;
+          _endReason = null;
           _failed = true;
           _mood = GattoMood.idle;
         });
@@ -313,14 +365,18 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   void _finish(String sessionId, {bool markDone = true}) {
     if (_ended) return;
     _ended = true;
-    _moodTimer?.cancel();
+    _cancelTimers();
     final since = _liveSince;
     final seconds = since == null
         ? 0
         : ref.read(nowProvider)().difference(since).inSeconds;
     ref
         .read(analyticsProvider)
-        .chatEnd(widget.mode.name, seconds < 0 ? 0 : seconds);
+        .chatEnd(
+          widget.mode.name,
+          seconds < 0 ? 0 : seconds,
+          _endReason ?? 'gatto',
+        );
     if (markDone) {
       // Ending the conversation completes the step; the summary may follow.
       _markChatStepDone();
@@ -358,7 +414,11 @@ class _ChatViewState extends ConsumerState<_ChatView> {
 
   bool get _daily => widget.mode == ChatMode.daily && widget.dayId != null;
 
-  Future<void> _end() async {
+  Future<void> _end([String reason = 'user']) async {
+    if (_ended || _endReason != null) return;
+    _endReason = reason;
+    _cancelTimers();
+    _releaseMic();
     final t = _transport;
     if (t == null || _failed) {
       final s = _session;
@@ -551,6 +611,12 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         children: [
           const SizedBox(height: 8),
           GattoAvatar(mood: _mood, size: 96),
+          if (_countdown case final seconds?)
+            Text(
+              '0:${seconds.toString().padLeft(2, '0')}',
+              key: const ValueKey('chat-countdown'),
+              style: text.titleMedium,
+            ),
           if (starting)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -651,6 +717,44 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           icon: const Icon(Icons.call_end),
         ),
         const SizedBox(width: 16),
+        if (_voice && !_keyboard && !_failed && !starting) ...[
+          Flexible(
+            child: Listener(
+              onPointerDown: (event) {
+                if (_micPointer != null || _endReason != null || _ended) return;
+                setState(() => _micPointer = event.pointer);
+                unawaited(_transport?.setMicMuted(false));
+              },
+              onPointerUp: (event) {
+                if (_micPointer == event.pointer) _releaseMic();
+              },
+              onPointerCancel: (event) {
+                if (_micPointer == event.pointer) _releaseMic();
+              },
+              child: Material(
+                shape: const StadiumBorder(),
+                color: _micPointer == null
+                    ? widget.palette.accentSoft
+                    : widget.palette.accent,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(_micPointer == null ? Icons.mic_off : Icons.mic),
+                      const SizedBox(width: 6),
+                      const Flexible(child: Text('Hold to speak')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+        ],
         IconButton.filledTonal(
           key: const ValueKey('chat-input-toggle'),
           tooltip: _keyboard
@@ -658,7 +762,10 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               : 'Type instead',
           onPressed: starting || (!_voice && _keyboard)
               ? null
-              : () => setState(() => _keyboard = !_keyboard),
+              : () {
+                  _releaseMic();
+                  setState(() => _keyboard = !_keyboard);
+                },
           icon: Icon(_keyboard ? Icons.mic_none : Icons.keyboard),
         ),
         if (_phrases.isNotEmpty) ...[

@@ -10,12 +10,26 @@ class ChatSessionInfo {
     required this.sessionId,
     required this.conversationToken,
     required this.dynamicVariables,
+    int? maxCallSeconds,
     this.voice = true,
-  });
+  }) : maxCallSeconds = maxCallSeconds ?? 300;
+
+  factory ChatSessionInfo.fromMap(Map<String, dynamic> data) {
+    final limit = data['maxCallSeconds'];
+    return ChatSessionInfo(
+      sessionId: data['sessionId'] as String,
+      conversationToken: data['conversationToken'] as String,
+      dynamicVariables: Map<String, Object?>.from(
+        data['dynamicVariables'] as Map,
+      ),
+      maxCallSeconds: limit is int && limit > 0 ? limit : null,
+    );
+  }
 
   final String sessionId;
   final String conversationToken;
   final Map<String, Object?> dynamicVariables;
+  final int maxCallSeconds;
 
   /// False when the learner types (mic denied or "Continue by typing").
   final bool voice;
@@ -24,6 +38,7 @@ class ChatSessionInfo {
     sessionId: sessionId,
     conversationToken: conversationToken,
     dynamicVariables: dynamicVariables,
+    maxCallSeconds: maxCallSeconds,
     voice: voice,
   );
 }
@@ -64,6 +79,8 @@ final class Failed extends ChatEvent {
 abstract class ChatTransport {
   /// Connects and returns the conversation's events. Call once per instance.
   Stream<ChatEvent> start(ChatSessionInfo info);
+
+  Future<void> setMicMuted(bool muted);
 
   /// Sends a typed message through the same conversation.
   Future<void> sendText(String text);

@@ -9,7 +9,7 @@ export interface FlagMessageDeps {
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/
 
 /**
- * Stores a learner's report of one of Giulia's replies in `flags/{id}` for
+ * Stores a learner's report of one of Gatto's replies in `flags/{id}` for
  * editor review. `messageIndex` is the bubble's position in the app's chat;
  * `text` is the reply as shown (the call is usually still live, so the
  * server transcript does not exist yet).

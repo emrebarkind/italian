@@ -13,7 +13,7 @@ const APPROVED = 'status == "approved"'
 
 export const DAILY_SCENARIO_QUERY = `*[_type == "day" && ${APPROVED} && region->slug.current == $region && number == $number][0]{
   "chat": select(chatScenario->${APPROVED} => chatScenario->{
-    giuliaRole, userTask, targetPhrases,
+    "gattoRole": giuliaRole, userTask, targetPhrases,
     "targetWords": targetWords[]->[${APPROVED}]{ "id": wordId, italian, english },
     "cultureNotes": cultureNotes[]->[${APPROVED}]{ title, body }
   })
@@ -53,9 +53,9 @@ export class SanityContentSource implements ContentSource {
     if (!key) return null
     const r = (await this.query(DAILY_SCENARIO_QUERY, key)) as { chat?: Record<string, unknown> | null } | null
     const c = r?.chat
-    if (!c || typeof c.giuliaRole !== 'string' || typeof c.userTask !== 'string') return null
+    if (!c || typeof c.gattoRole !== 'string' || typeof c.userTask !== 'string') return null
     return {
-      giuliaRole: c.giuliaRole,
+      gattoRole: c.gattoRole,
       userTask: c.userTask,
       targetPhrases: ((c.targetPhrases as unknown[]) ?? []).filter((p): p is string => typeof p === 'string'),
       targetWords: ((c.targetWords as TargetWord[]) ?? []).filter((w) => w && typeof w.id === 'string'),

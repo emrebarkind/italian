@@ -10,7 +10,7 @@ describe('SanityContentSource', () => {
       ok({
         result: {
           chat: {
-            giuliaRole: 'Barista',
+            gattoRole: 'Barista',
             userTask: 'Order',
             targetPhrases: ['Un caffè'],
             targetWords: [{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }],
@@ -27,6 +27,8 @@ describe('SanityContentSource', () => {
     expect(url.searchParams.get('$region')).toBe('"rome"')
     expect(url.searchParams.get('$number')).toBe('2')
     const q = url.searchParams.get('query')!
+    expect(q).toContain('"gattoRole": giuliaRole')
+    expect(s?.gattoRole).toBe('Barista')
     expect(q.match(/status == "approved"/g)?.length).toBe(4)
   })
 
