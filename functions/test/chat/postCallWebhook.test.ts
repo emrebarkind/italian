@@ -98,7 +98,11 @@ describe('postCallWebhook', () => {
 
   it('rejects a bad or stale signature with 401', async () => {
     const body = payload(talk)
-    const bad = { ...signed(body), signature: signed(body).signature.replace(/v0=./, 'v0=0') }
+    // Flip the first hex digit; always replacing it with '0' was a no-op 1 time in 16.
+    const bad = {
+      ...signed(body),
+      signature: signed(body).signature.replace(/v0=(.)/, (_m, c: string) => `v0=${c === '0' ? '1' : '0'}`),
+    }
     expect((await handlePostCall(deps, bad)).status).toBe(401)
     const stale = signed(body, Math.floor(now.getTime() / 1000) - 31 * 60)
     expect((await handlePostCall(deps, stale)).status).toBe(401)
