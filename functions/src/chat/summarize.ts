@@ -21,8 +21,10 @@ export interface Correction {
 }
 
 export interface ChatSummary {
-  score: number
-  scoreReason: string
+  /** Null when the model's score or reason is unusable; the rest still counts. */
+  score: number | null
+  scoreReason: string | null
+  /** 0–4 phrases; a very short chat may have none worth saving. */
   savedPhrases: string[]
   usedWordIds: string[]
   corrections: Correction[]
@@ -82,7 +84,7 @@ function schema(wordIds: string[]) {
 const SYSTEM = `You review a short spoken Italian practice call between a learner and Gatto, a friendly yellow cat who speaks Italian, and return JSON for the learner's summary screen.
 - score: an integer from 0 to 100 for task completion, comprehensibility and use of available target words, not pronunciation. Give 90+ for natural completion, 70–89 for completion with errors, 40–69 for partial success, below 40 for little Italian. In free chat, judge how well the learner kept the conversation going.
 - scoreReason: explain the score in one encouraging English sentence of at most 120 characters.
-- savedPhrases: 2–4 useful Italian phrases the learner used or should reuse, at most 80 characters each.
+- savedPhrases: up to 4 useful Italian phrases (2–4 when the chat allows) the learner used or should reuse, at most 80 characters each.
 - usedWordIds: target words the learner (not Gatto) actually said, in any form.
 - Give at most ${MAX_CORRECTIONS} corrections, most useful first.
 - corrections: real mistakes by the learner, each with what they said and a short corrected Italian version. Set wordId to the target word the mistake is about, or "" if none. Skip trivial speech-recognition noise. When the learner orders food or drinks, the better version uses the polite "Vorrei …": "Io volere un caffè" becomes "Vorrei un caffè, per favore", not "Voglio un caffè".
@@ -102,16 +104,17 @@ const str = (v: unknown): v is string => typeof v === 'string'
 export function parseSummary(raw: unknown, wordIds: string[]): ChatSummary | null {
   if (typeof raw !== 'object' || raw === null) return null
   const o = raw as Record<string, unknown>
-  if (typeof o.score !== 'number' || !Number.isInteger(o.score)) return null
-  if (!str(o.scoreReason) || !Array.isArray(o.savedPhrases)) return null
-  const score = Math.max(0, Math.min(100, o.score))
-  const scoreReason = o.scoreReason.trim().slice(0, 120)
-  const savedPhrases = o.savedPhrases
+  // Score feedback is optional: a bad score or reason drops only those two
+  // fields, never the words, corrections and memories of the conversation.
+  const reason = str(o.scoreReason) ? o.scoreReason.trim().slice(0, 120) : ''
+  const scored = typeof o.score === 'number' && Number.isInteger(o.score) && reason.length > 0
+  const score = scored ? Math.max(0, Math.min(100, o.score as number)) : null
+  const scoreReason = scored ? reason : null
+  const savedPhrases = (Array.isArray(o.savedPhrases) ? o.savedPhrases : [])
     .filter(str)
     .map((phrase) => phrase.trim().slice(0, 80))
     .filter(Boolean)
     .slice(0, 4)
-  if (!scoreReason || savedPhrases.length < 2) return null
   if (!Array.isArray(o.usedWordIds) || !Array.isArray(o.corrections) || !Array.isArray(o.memories)) return null
   const known = new Set(wordIds)
   const usedWordIds = [...new Set(o.usedWordIds.filter(str).filter((id) => known.has(id)))]

@@ -22,14 +22,27 @@ function fakeClient(reply: { text?: string; stop_reason?: string }) {
 }
 
 describe('summarize', () => {
-  it('clamps integer scores and rejects malformed feedback', () => {
+  it('clamps integer scores; malformed feedback drops only the score', () => {
     expect(parseSummary({ ...valid, score: -3 }, [])?.score).toBe(0)
     expect(parseSummary({ ...valid, score: 102 }, [])?.score).toBe(100)
     for (const score of [undefined, '76', null, 76.5, NaN, Infinity]) {
-      expect(parseSummary({ ...valid, score }, [])).toBeNull()
+      const s = parseSummary({ ...valid, memories: ['Has a dog'], score }, [])
+      expect(s).not.toBeNull()
+      expect(s?.score).toBeNull()
+      expect(s?.scoreReason).toBeNull()
+      expect(s?.memories).toEqual(['Has a dog'])
     }
-    expect(parseSummary({ ...valid, scoreReason: ' ' }, [])).toBeNull()
-    expect(parseSummary({ ...valid, savedPhrases: [' ', 42, 'Ciao'] }, [])).toBeNull()
+    const blankReason = parseSummary({ ...valid, scoreReason: ' ' }, [])
+    expect(blankReason?.score).toBeNull()
+    expect(blankReason?.scoreReason).toBeNull()
+  })
+
+  it('a short chat with fewer than two phrases keeps the rest of the summary', () => {
+    const one = parseSummary({ ...valid, savedPhrases: [' ', 42, 'Ciao'] }, [])
+    expect(one?.savedPhrases).toEqual(['Ciao'])
+    expect(one?.corrections).toEqual(parseSummary(valid, [])?.corrections)
+    expect(parseSummary({ ...valid, savedPhrases: [] }, [])?.savedPhrases).toEqual([])
+    expect(parseSummary({ ...valid, savedPhrases: undefined }, [])?.savedPhrases).toEqual([])
   })
 
   it('keeps the first three useful corrections and bounds the reason and phrases', () => {

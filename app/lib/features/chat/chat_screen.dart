@@ -481,6 +481,9 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     final t = _transport;
     if (text.isEmpty || t == null) return;
     _text.clear();
+    // Typing counts as activity even if the transport does not echo it back
+    // as a UserTranscript.
+    if (_endReason == null) _resetIdleTimer();
     await t.sendText(text);
   }
 

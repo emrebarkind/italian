@@ -161,6 +161,18 @@ void main() {
     expect(analytics.named('chat_end').single['reason'], 'timeout');
   });
 
+  testWidgets('a typed message also resets the idle timer', (t) async {
+    await pump(t, micGranted: false);
+    await t.pump(const Duration(seconds: 40));
+    await t.enterText(find.byKey(const ValueKey('chat-text-field')), 'Ciao');
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pump(const Duration(seconds: 44));
+    expect(transport.endCalls, 0);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(transport.endCalls, 1);
+  });
+
   testWidgets('only a learner transcript resets the 45 second idle timer', (
     t,
   ) async {
