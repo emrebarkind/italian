@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
 import 'package:viaggio/features/gatto/gatto_placeholder.dart';
 import 'package:viaggio/features/gatto/gatto_rive_view.dart';
@@ -56,6 +57,28 @@ void main() {
     await tester.pumpWidget(_wrap(const GattoPlaceholder()));
     expect(find.bySemanticsLabel('Gatto'), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('placeholder is a yellow cat in ink, whatever the theme', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF2F4858)),
+        home: const Scaffold(body: Center(child: GattoPlaceholder(size: 80))),
+      ),
+    );
+    final painter = tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(GattoPlaceholder),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter! as GattoFacePainter;
+    expect(painter.fur, AppColors.gattoYellow);
+    expect(painter.ink, AppColors.onGattoYellow);
+    expect(tester.getSize(find.byType(GattoPlaceholder)), const Size(80, 80));
   });
 
   testWidgets('missing .riv falls back to the static image for the mood', (

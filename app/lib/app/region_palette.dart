@@ -4,6 +4,12 @@ import 'dart:ui' show Color;
 abstract final class AppColors {
   static const paper = Color(0xFFF6EFE3);
   static const ink = Color(0xFF3B2A20);
+
+  /// Gatto's fur: the brand yellow.
+  static const gattoYellow = Color(0xFFF5C518);
+
+  /// Text and line art drawn on [gattoYellow].
+  static const onGattoYellow = ink;
 }
 
 /// Accent colors for one region of Italy.
@@ -20,6 +26,13 @@ class RegionPalette {
 
   static const _light = Color(0xFFFFFFFF);
   static const _dark = AppColors.ink;
+
+  /// The Gatto brand, for screens that do not belong to a region.
+  static const brand = RegionPalette(
+    accent: AppColors.gattoYellow,
+    accentSoft: Color(0xFFFCEFB4),
+    onAccent: AppColors.onGattoYellow,
+  );
 
   static const rome = RegionPalette(
     accent: Color(0xFFC0583A),

@@ -245,7 +245,7 @@ class _GattoRootState extends State<GattoRoot> {
   Widget _plain(Widget home) => MaterialApp(
     title: 'Gatto',
     debugShowCheckedModeBanner: false,
-    theme: buildTheme(RegionPalette.rome),
+    theme: buildTheme(RegionPalette.brand),
     home: Scaffold(body: SafeArea(child: home)),
   );
 }
