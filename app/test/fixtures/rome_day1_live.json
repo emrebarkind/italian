@@ -1,0 +1,172 @@
+{
+ "query": "*[_type == \"day\" && status == \"approved\" && region->slug.current == \"rome\" && number == 1][0]{ \"id\": _id, \"regionId\": region->slug.current, number, explanationLang, theme, \"words\": words[@->status == \"approved\"]->{ \"id\": wordId, explanationLang, italian, article, english, partOfSpeech, ipa, exampleIt, exampleEn, \"audioUrl\": audio.asset->url, \"imageUrl\": image.asset->url }, \"story\": select(story->status == \"approved\" => story->{ \"id\": _id, explanationLang, title, category, \"coverUrl\": cover.asset->url, body, translationEn, \"audioUrl\": audio.asset->url, alignment }), \"game\": select(game->status == \"approved\" => game->{ _type, _type == \"wordMatchGame\" => { \"items\": items[word->status == \"approved\"]{ \"wordId\": word->wordId, \"imageUrl\": image.asset->url }, listenRound }, _type == \"paintingWordGame\" => { \"imageUrl\": image.asset->url, artworkTitle, artist, year, \"hotspots\": hotspots[correctWord->status == \"approved\"]{ box, \"correctWordId\": correctWord->wordId, \"optionWordIds\": optionWords[@->status == \"approved\"]->wordId }, storyAfter } }), \"chat\": select(chatScenario->status == \"approved\" => chatScenario->{ \"id\": _id, explanationLang, giuliaRole, userTask, \"targetWordIds\": targetWords[@->status == \"approved\"]->wordId, targetPhrases, \"cultureNoteIds\": cultureNotes[@->status == \"approved\"]->_id }) }",
+ "result": {
+  "chat": {
+   "cultureNoteIds": [
+    "culture-rome-1-1",
+    "culture-rome-1-2",
+    "culture-rome-1-3"
+   ],
+   "explanationLang": "en",
+   "giuliaRole": "Your new neighbour on the stairs of your building in Rome",
+   "id": "chat-rome-1",
+   "targetPhrases": [
+    "Ciao, mi chiamo …",
+    "Piacere!",
+    "Grazie mille!"
+   ],
+   "targetWordIds": [
+    "w_ciao",
+    "w_buongiorno",
+    "w_grazie",
+    "w_per_favore",
+    "w_mi_chiamo",
+    "w_piacere"
+   ],
+   "userTask": "You've just bumped into your neighbour on the stairs. Say hello, tell her your name, and say thank you when she welcomes you."
+  },
+  "explanationLang": "en",
+  "game": {
+   "_type": "wordMatchGame",
+   "items": [
+    {
+     "imageUrl": null,
+     "wordId": "w_ciao"
+    },
+    {
+     "imageUrl": null,
+     "wordId": "w_buongiorno"
+    },
+    {
+     "imageUrl": null,
+     "wordId": "w_grazie"
+    },
+    {
+     "imageUrl": null,
+     "wordId": "w_per_favore"
+    },
+    {
+     "imageUrl": null,
+     "wordId": "w_mi_chiamo"
+    },
+    {
+     "imageUrl": null,
+     "wordId": "w_piacere"
+    }
+   ],
+   "listenRound": false
+  },
+  "id": "day-rome-1",
+  "number": 1,
+  "regionId": "rome",
+  "story": {
+   "alignment": null,
+   "audioUrl": null,
+   "body": "The morning light hits the ochre walls of Trastevere and the city is already alive. A woman sweeps her doorstep and looks up. \"[[w_buongiorno|Buongiorno]]!\" she says, with the kind of smile that costs nothing and means everything.\n\nYou find the bar on the corner — the one your friend described as \"the one with the green awning\" — and step inside. It smells of espresso and warm pastry. The barista glances over. \"[[w_buongiorno|Buongiorno]]!\"\n\nYou have rehearsed this. You take a breath. \"[[w_buongiorno|Buongiorno]]. Un cornetto, [[w_per_favore|per favore]].\"\n\nIt works. He nods, slides a flaky cornetto onto a small plate and pours an espresso without being asked. You are already doing this.\n\nYou pay, and he hands back your change. \"[[w_grazie|Grazie]]!\" you say. He grins. \"Prego!\"\n\nOutside, a little girl runs past with a red scooter, nearly clipping your ankles. Her father calls after her, then looks at you, apologetic. \"[[w_ciao|Ciao]]!\" he offers, as though one cheerful word can undo a near-collision. It absolutely can.\n\nLater, in the courtyard of your building, you meet your neighbour — a woman about your age carrying a bag of groceries and a potted basil plant. You decide to try.\n\n\"[[w_ciao|Ciao]]! [[w_mi_chiamo|Mi chiamo]] —\" and you say your name.\n\nShe shifts the basil to her other arm and extends a hand. \"[[w_piacere|Piacere]]! [[w_mi_chiamo|Mi chiamo]] Giulia.\"\n\nYou remember one more thing. \"[[w_grazie|Grazie]]!\" you say, though you are not entirely sure what you are thanking her for. She laughs anyway. In Rome, [[w_grazie|grazie]] is never wrong.",
+   "category": "Social life",
+   "coverUrl": null,
+   "explanationLang": "en",
+   "id": "story-rome-1",
+   "title": "First Steps in Rome",
+   "translationEn": null
+  },
+  "theme": "Ciao, Roma!",
+  "words": [
+   {
+    "article": null,
+    "audioUrl": null,
+    "english": "hi / bye (informal)",
+    "exampleEn": "Hi! My name is Marco.",
+    "exampleIt": "Ciao! Mi chiamo Marco.",
+    "explanationLang": "en",
+    "id": "w_ciao",
+    "imageUrl": null,
+    "ipa": "/ˈtʃao/",
+    "italian": "ciao",
+    "partOfSpeech": "interjection"
+   },
+   {
+    "article": null,
+    "audioUrl": null,
+    "english": "good morning",
+    "exampleEn": "Good morning! One cornetto, please.",
+    "exampleIt": "Buongiorno! Un cornetto, per favore.",
+    "explanationLang": "en",
+    "id": "w_buongiorno",
+    "imageUrl": null,
+    "ipa": "/bwɔnˈdʒorno/",
+    "italian": "buongiorno",
+    "partOfSpeech": "interjection"
+   },
+   {
+    "article": null,
+    "audioUrl": null,
+    "english": "thank you",
+    "exampleEn": "Thank you very much!",
+    "exampleIt": "Grazie mille!",
+    "explanationLang": "en",
+    "id": "w_grazie",
+    "imageUrl": null,
+    "ipa": "/ˈɡrattsje/",
+    "italian": "grazie",
+    "partOfSpeech": "interjection"
+   },
+   {
+    "article": null,
+    "audioUrl": null,
+    "english": "please",
+    "exampleEn": "One cornetto, please.",
+    "exampleIt": "Un cornetto, per favore.",
+    "explanationLang": "en",
+    "id": "w_per_favore",
+    "imageUrl": null,
+    "ipa": "/per faˈvore/",
+    "italian": "per favore",
+    "partOfSpeech": "phrase"
+   },
+   {
+    "article": null,
+    "audioUrl": null,
+    "english": "my name is",
+    "exampleEn": "Hi! My name is Giulia.",
+    "exampleIt": "Ciao! Mi chiamo Giulia.",
+    "explanationLang": "en",
+    "id": "w_mi_chiamo",
+    "imageUrl": null,
+    "ipa": "/mi ˈkjamo/",
+    "italian": "mi chiamo",
+    "partOfSpeech": "phrase"
+   },
+   {
+    "article": null,
+    "audioUrl": null,
+    "english": "nice to meet you",
+    "exampleEn": "Nice to meet you! My name is Giulia.",
+    "exampleIt": "Piacere! Mi chiamo Giulia.",
+    "explanationLang": "en",
+    "id": "w_piacere",
+    "imageUrl": null,
+    "ipa": "/pjaˈtʃere/",
+    "italian": "piacere",
+    "partOfSpeech": "interjection"
+   }
+  ]
+ },
+ "syncTags": [
+  "s1:Z7ZB/Q",
+  "s1:JzEpCA",
+  "s1:0GLDFw",
+  "s1:uaL9PA",
+  "s1:H9Px6w",
+  "s1:LO90mw",
+  "s1:PbJSAQ",
+  "s1:Lq29JA",
+  "s1:S93b6g",
+  "s1:RWaGVg",
+  "s1:+tMagg",
+  "s1:lwyRXA",
+  "s1:EFHT9g",
+  "s1:DWLcDA"
+ ],
+ "ms": 50
+}

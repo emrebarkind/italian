@@ -267,8 +267,10 @@ Game? _readyGame(Map<String, dynamic>? json) {
   return Game.fromJson(json);
 }
 
-List<String> _strings(Object? v) =>
-    List.unmodifiable((v as List?)?.cast<String>() ?? const <String>[]);
+/// Null elements (a dangling or unapproved reference) are skipped.
+List<String> _strings(Object? v) => List.unmodifiable(
+  (v as List?)?.whereType<String>() ?? const <String>[],
+);
 
 /// A day of the journey. [story], [game] and [chat] are null when the
 /// referenced document is not editor-approved (the query drops it).
@@ -293,7 +295,7 @@ class Day {
     theme: json['theme'] as String,
     explanationLang: json['explanationLang'] as String? ?? 'en',
     words: ((json['words'] as List?) ?? const [])
-        .cast<Map<String, dynamic>>()
+        .whereType<Map<String, dynamic>>()
         .map(Word.fromJson)
         .toList(growable: false),
     story: json['story'] == null

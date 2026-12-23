@@ -120,7 +120,7 @@ const String _gameProjection =
   _type == "paintingWordGame" => {
     "imageUrl": image.asset->url, artworkTitle, artist, year,
     "hotspots": hotspots[correctWord->$_approved]{ box, "correctWordId": correctWord->wordId,
-      "optionWordIds": optionWords[]->[$_approved].wordId },
+      "optionWordIds": optionWords[@->$_approved]->wordId },
     storyAfter
   }
 }''';
@@ -128,9 +128,9 @@ const String _gameProjection =
 const String _chatProjection =
     '''{
   "id": _id, explanationLang, giuliaRole, userTask,
-  "targetWordIds": targetWords[]->[$_approved].wordId,
+  "targetWordIds": targetWords[@->$_approved]->wordId,
   targetPhrases,
-  "cultureNoteIds": cultureNotes[]->[$_approved]._id
+  "cultureNoteIds": cultureNotes[@->$_approved]->_id
 }''';
 
 String _lit(String s) => jsonEncode(s);
@@ -145,7 +145,7 @@ String approvedDayQuery(String regionId, int number) =>
   number,
   explanationLang,
   theme,
-  "words": words[]->[$_approved]$_wordProjection,
+  "words": words[@->$_approved]->$_wordProjection,
   "story": select(story->$_approved => story->$_storyProjection),
   "game": select(game->$_approved => game->$_gameProjection),
   "chat": select(chatScenario->$_approved => chatScenario->$_chatProjection)

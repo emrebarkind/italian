@@ -36,19 +36,71 @@ void main() {
     const a = 'status == "approved"';
     for (final fragment in [
       '_type == "day" && $a', // the day itself
-      'words[]->[$a]', // words
+      'words[@->$a]->{', // words
       'story->$a', // story
       'game->$a', // game
       'chatScenario->$a', // chat
       'items[word->$a]', // game item words
       'hotspots[correctWord->$a]', // hotspot correct word
-      'optionWords[]->[$a]', // hotspot options
-      'targetWords[]->[$a]', // chat targets
-      'cultureNotes[]->[$a]', // culture notes
+      'optionWords[@->$a]->wordId', // hotspot options
+      'targetWords[@->$a]->wordId', // chat targets
+      'cultureNotes[@->$a]->_id', // culture notes
     ]) {
       expect(q, contains(fragment));
     }
     expect(q, contains('explanationLang'));
+  });
+
+  test('query does not use the broken array-deref filter form', () {
+    expect(approvedDayQuery('rome', 1), isNot(contains(']->[')));
+  });
+
+  test('null elements in reference arrays are skipped', () {
+    final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
+    final json = Map<String, dynamic>.from(raw['result'] as Map);
+    final words = json['words'] as List;
+    final chat = Map<String, dynamic>.from(json['chat'] as Map)
+      ..['targetWordIds'] = [null, 'w_a', null]
+      ..['cultureNoteIds'] = [null, 'c_1'];
+    final game = Map<String, dynamic>.from(json['game'] as Map);
+    final day = Day.fromJson({
+      ...json,
+      'words': [null, ...words, null],
+      'chat': chat,
+    });
+    expect(day.words.length, words.length);
+    expect(day.chat!.targetWordIds, ['w_a']);
+    expect(day.chat!.cultureNoteIds, ['c_1']);
+    expect(game['_type'], isNotNull);
+    final p = Game.fromJson({
+      '_type': 'paintingWordGame',
+      'imageUrl': 'u',
+      'artworkTitle': 'T',
+      'artist': 'A',
+      'year': 1600,
+      'hotspots': [
+        {
+          'box': {'x': 0, 'y': 0, 'w': 1, 'h': 1},
+          'correctWordId': 'w_a',
+          'optionWordIds': [null, 'w_a', null, 'w_b'],
+        },
+      ],
+    }) as PaintingWordGame;
+    expect(p.hotspots.single.optionWordIds, ['w_a', 'w_b']);
+  });
+
+  test('Day.fromJson parses the live Sanity response for Rome day 1', () {
+    final raw =
+        jsonDecode(
+              File('test/fixtures/rome_day1_live.json').readAsStringSync(),
+            )
+            as Map<String, dynamic>;
+    final day = Day.fromJson(raw['result'] as Map<String, dynamic>);
+    expect(day.regionId, 'rome');
+    expect(day.words.length, inInclusiveRange(5, 6));
+    expect(day.story, isNotNull);
+    expect(day.game, isNotNull);
+    expect(day.chat, isNotNull);
   });
 
   test('query escapes the region id', () {
