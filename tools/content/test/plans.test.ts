@@ -8,7 +8,7 @@ const files = readdirSync(DIR).filter((f) => f.endsWith('.yaml')).sort()
 
 describe('plans/*.yaml', () => {
   it('has a plan for every city', () => {
-    expect(files).toEqual(['amalfi.yaml', 'florence.yaml', 'rome.yaml', 'venice.yaml'])
+    expect(files).toEqual(['florence.yaml', 'milan.yaml', 'naples.yaml', 'rome.yaml'])
   })
 
   for (const file of files) {

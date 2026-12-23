@@ -39,8 +39,8 @@ void main() {
 
     test('singular counts for a one-day plan', () {
       expect(
-        planHeadline(cities: const ['venice'], daysUntil: 1),
-        'Your 1-day Venice plan is ready: 1 mission, 1 roleplay.',
+        planHeadline(cities: const ['milan'], daysUntil: 1),
+        'Your 1-day Milan plan is ready: 1 mission, 1 roleplay.',
       );
     });
 
@@ -69,10 +69,10 @@ void main() {
       );
       expect(
         planHeadline(
-          cities: const ['rome', 'florence', 'amalfi'],
+          cities: const ['rome', 'florence', 'naples'],
           daysUntil: null,
         ),
-        'Your Rome, Florence & Amalfi Coast starter plan is ready.',
+        'Your Rome, Florence & Naples starter plan is ready.',
       );
     });
 

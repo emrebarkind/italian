@@ -1,0 +1,123 @@
+# Naples (A0), 7 days. Drafted for Task 5 (Venice and Amalfi swapped for
+# Naples and Milan on 2026-12-23); the editor confirms themes and the
+# painting file before generating. Word ids must be unique across the
+# dataset (checked by test/plans.test.ts).
+region: naples
+cefr: A0
+days:
+  - number: 1
+    theme: Benvenuti a Napoli
+    category: Social life
+    targetWords:
+      - { italian: "benvenuto", english: "welcome" }
+      - { italian: "la città", english: "city" }
+      - { italian: "il vicolo", english: "alley" }
+      - { italian: "il vulcano", english: "volcano" }
+      - { italian: "il golfo", english: "gulf / bay" }
+    phrases: ["Benvenuti a Napoli!", "Che bella città!"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A friendly shop owner in the Spanish Quarter of Naples
+      userTask: Say hello, say where you are from and say the city is beautiful.
+
+  - number: 2
+    theme: In pizzeria
+    category: Food
+    targetWords:
+      - { italian: "la pizza", english: "pizza" }
+      - { italian: "la margherita", english: "margherita pizza" }
+      - { italian: "la mozzarella", english: "mozzarella" }
+      - { italian: "il forno", english: "oven" }
+      - { italian: "la birra", english: "beer" }
+    phrases: ["Una margherita, per favore.", "Una birra piccola, grazie."]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A pizzaiolo at a busy pizzeria in Naples
+      userTask: Order a margherita and a small beer.
+
+  - number: 3
+    theme: Caffè e sfogliatella
+    category: Food
+    targetWords:
+      - { italian: "la sfogliatella", english: "sfogliatella (shell-shaped pastry)" }
+      - { italian: "il babà", english: "rum baba" }
+      - { italian: "sospeso", english: "paid forward (a coffee left for someone)" }
+      - { italian: "zucchero", english: "sugar" }
+      - { italian: "caldo", english: "hot" }
+    phrases: ["Un caffè e una sfogliatella, per favore.", "Senza zucchero, grazie."]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A barista at a historic café near Piazza del Plebiscito
+      userTask: Order a coffee without sugar and a pastry.
+
+  - number: 4
+    theme: Pompei
+    category: History
+    targetWords:
+      - { italian: "le rovine", english: "ruins" }
+      - { italian: "la strada", english: "road / street" }
+      - { italian: "il muro", english: "wall" }
+      - { italian: "la colonna", english: "column" }
+      - { italian: "il fumo", english: "smoke" }
+    phrases: ["Guarda il Vesuvio!", "Che antiche rovine!"]
+    game: painting
+    painting:
+      # Public-domain candidate; the editor confirms the exact file and licence.
+      title: The Last Day of Pompeii
+      artist: Karl Bryullov
+      year: 1833
+      imageSource: https://commons.wikimedia.org/wiki/Category:The_Last_Day_of_Pompeii_(Bryullov)
+    chat:
+      giuliaRole: A guide at the entrance of Pompeii
+      userTask: Name three things you see in the painting.
+
+  - number: 5
+    theme: In Circumvesuviana
+    category: Travel
+    targetWords:
+      - { italian: "il capolinea", english: "end of the line" }
+      - { italian: "la direzione", english: "direction" }
+      - { italian: "il posto", english: "seat" }
+      - { italian: "il ritardo", english: "delay" }
+      - { italian: "libero", english: "free (not taken)" }
+    phrases: ["È libero questo posto?", "Questo treno va in direzione Sorrento?"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A passenger on the Circumvesuviana train to Pompeii
+      userTask: Ask if a seat is free and whether the train goes to Pompeii.
+
+  - number: 6
+    theme: Al mercato
+    category: Shopping
+    targetWords:
+      - { italian: "il pesce", english: "fish" }
+      - { italian: "la frutta", english: "fruit" }
+      - { italian: "il chilo", english: "kilo" }
+      - { italian: "maturo", english: "ripe" }
+      - { italian: "il sacchetto", english: "small bag" }
+    phrases: ["Mezzo chilo di pomodorini, per favore.", "Sono maturi?"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A loud and cheerful stallholder at the Pignasecca market
+      userTask: Buy half a kilo of fruit and ask if it is ripe.
+
+  - number: 7
+    theme: Sul lungomare
+    category: Leisure
+    targetWords:
+      - { italian: "il lungomare", english: "seafront promenade" }
+      - { italian: "il tramonto", english: "sunset" }
+      - { italian: "la passeggiata", english: "walk / stroll" }
+      - { italian: "il castello", english: "castle" }
+      - { italian: "a presto", english: "see you soon" }
+    phrases: ["Facciamo una passeggiata?", "A presto, Napoli!"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A new friend walking along the seafront at sunset
+      userTask: Suggest a walk to the castle and say goodbye until next time.

@@ -494,76 +494,76 @@
       ]
     },
     {
-      "id": "p_ven_vaporetto",
-      "category": "transit",
-      "city": "venice",
-      "italian": "Questo vaporetto va a San Marco?",
-      "english": "Does this water bus go to San Marco?",
-      "phonetic": "KWEH-stoh vah-poh-REHT-toh vah ah sahn MAHR-koh",
-      "tags": [
-        "boat",
-        "water bus"
-      ]
-    },
-    {
-      "id": "p_ven_ombra",
+      "id": "p_nap_pizza",
       "category": "cafe_food",
-      "city": "venice",
-      "italian": "Un'ombra e due cicchetti, per favore.",
-      "english": "A small glass of wine and two bar snacks, please.",
-      "phonetic": "oo-NOHM-brah eh DOO-eh cheek-KEHT-tee, pehr fah-VOH-reh",
+      "city": "naples",
+      "italian": "Una margherita e una birra, per favore.",
+      "english": "A margherita pizza and a beer, please.",
+      "phonetic": "OO-nah mahr-geh-REE-tah eh OO-nah BEER-rah, pehr fah-VOH-reh",
       "tags": [
-        "wine",
-        "snacks",
-        "bacaro"
+        "pizza",
+        "restaurant"
       ]
     },
     {
-      "id": "p_ven_rialto",
+      "id": "p_nap_sfogliatella",
+      "category": "cafe_food",
+      "city": "naples",
+      "italian": "Una sfogliatella riccia, per favore.",
+      "english": "A crispy sfogliatella pastry, please.",
+      "phonetic": "OO-nah sfoh-lyah-TEHL-lah REE-chah, pehr fah-VOH-reh",
+      "tags": [
+        "pastry",
+        "breakfast"
+      ]
+    },
+    {
+      "id": "p_nap_pompei",
+      "category": "transit",
+      "city": "naples",
+      "italian": "Questo treno va a Pompei Scavi?",
+      "english": "Does this train go to Pompeii Scavi?",
+      "phonetic": "KWEH-stoh TREH-noh vah ah pohm-PAY SKAH-vee",
+      "tags": [
+        "train",
+        "pompeii",
+        "circumvesuviana"
+      ]
+    },
+    {
+      "id": "p_mil_duomo",
       "category": "directions",
-      "city": "venice",
-      "italian": "Per Rialto, sempre dritto?",
-      "english": "Is Rialto straight ahead?",
-      "phonetic": "pehr ree-AHL-toh, SEHM-preh DREET-toh",
+      "city": "milan",
+      "italian": "Dov'è l'ingresso per le terrazze del Duomo?",
+      "english": "Where is the entrance to the Duomo rooftop terraces?",
+      "phonetic": "doh-VEH leen-GREHS-soh pehr leh tehr-RAHT-tseh dehl DWOH-moh",
       "tags": [
-        "rialto",
-        "bridge"
+        "duomo",
+        "rooftop"
       ]
     },
     {
-      "id": "p_ama_ferry",
+      "id": "p_mil_aperitivo",
+      "category": "cafe_food",
+      "city": "milan",
+      "italian": "Due aperitivi, per favore. Il buffet è incluso?",
+      "english": "Two aperitifs, please. Is the buffet included?",
+      "phonetic": "DOO-eh ah-peh-ree-TEE-vee, pehr fah-VOH-reh. eel boof-FEH eh een-KLOO-zoh",
+      "tags": [
+        "aperitivo",
+        "drinks"
+      ]
+    },
+    {
+      "id": "p_mil_metro",
       "category": "transit",
-      "city": "amalfi",
-      "italian": "A che ora parte l'ultimo traghetto per Amalfi?",
-      "english": "What time does the last ferry to Amalfi leave?",
-      "phonetic": "ah keh OH-rah PAHR-teh LOOL-tee-moh trah-GEHT-toh pehr ah-MAHL-fee",
+      "city": "milan",
+      "italian": "Quale metro per la stazione Centrale?",
+      "english": "Which metro line goes to Central Station?",
+      "phonetic": "KWAH-leh MEH-troh pehr lah stah-TSYOH-neh chehn-TRAH-leh",
       "tags": [
-        "ferry",
-        "boat"
-      ]
-    },
-    {
-      "id": "p_ama_bus",
-      "category": "transit",
-      "city": "amalfi",
-      "italian": "Dove compro il biglietto per l'autobus SITA?",
-      "english": "Where do I buy a ticket for the SITA bus?",
-      "phonetic": "DOH-veh KOHM-proh eel bee-LYEHT-toh pehr LOW-toh-boos SEE-tah",
-      "tags": [
-        "bus",
-        "ticket"
-      ]
-    },
-    {
-      "id": "p_ama_lido",
-      "category": "shopping",
-      "city": "amalfi",
-      "italian": "Quanto costano due lettini e un ombrellone?",
-      "english": "How much for two sunbeds and a beach umbrella?",
-      "phonetic": "KWAHN-toh KOH-stah-noh DOO-eh leht-TEE-nee eh oon ohm-brehl-LOH-neh",
-      "tags": [
-        "beach",
-        "lido"
+        "metro",
+        "station"
       ]
     }
   ],
@@ -629,28 +629,28 @@
       "body": "Most of central Florence is a ZTL. Arrive by train: Santa Maria Novella station is a short walk from the Duomo."
     },
     {
-      "id": "t_ven_validate",
-      "city": "venice",
-      "title": "Validate before every vaporetto",
-      "body": "Tap your vaporetto ticket or card on the reader at the stop before each boarding. Inspectors fine passengers without a validated ticket."
+      "id": "t_nap_pizza",
+      "city": "naples",
+      "title": "Pizza is eaten whole",
+      "body": "In Naples each person orders a whole pizza, often eaten with knife and fork or folded. Queues at famous pizzerias move fast: give your name at the door and wait to be called."
     },
     {
-      "id": "t_ven_traghetto",
-      "city": "venice",
-      "title": "Cross by traghetto",
-      "body": "A traghetto is a gondola ferry that crosses the Grand Canal at a few points. It costs far less than a gondola ride, and passengers often stand."
+      "id": "t_nap_circum",
+      "city": "naples",
+      "title": "The train to Pompeii",
+      "body": "The Circumvesuviana local train runs from Naples to Pompeii and Sorrento. It is cheap but crowded; keep your bag in front of you and check the direction before boarding."
     },
     {
-      "id": "t_ama_sita",
-      "city": "amalfi",
-      "title": "SITA buses: ticket first",
-      "body": "Buy coastal bus (SITA) tickets before boarding, at tabacchi or newsstands, and validate them when you get on. Buses fill up in summer, so leave extra time."
+      "id": "t_mil_last",
+      "city": "milan",
+      "title": "Book The Last Supper early",
+      "body": "Leonardo's Last Supper can only be seen with a timed ticket, and slots sell out weeks ahead. Book online as soon as your dates are set."
     },
     {
-      "id": "t_ama_ferry",
-      "city": "amalfi",
-      "title": "Ferries beat the traffic",
-      "body": "In summer the coast road is slow. Ferries link Amalfi, Positano and Salerno; check the last departure of the day, as boats stop earlier than buses."
+      "id": "t_mil_metro",
+      "city": "milan",
+      "title": "Tap in and out on the metro",
+      "body": "Milan metro gates accept contactless cards: tap in, and keep the same card to tap out where gates ask for it. Area C means a daily charge for driving into the centre."
     }
   ]
 }

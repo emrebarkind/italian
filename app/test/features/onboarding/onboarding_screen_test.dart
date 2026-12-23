@@ -189,7 +189,7 @@ void main() {
     await tapText(t, 'Send');
     await tapText(t, "I'm going to Italy");
     await tapText(t, 'Rome');
-    await tapText(t, 'Amalfi Coast');
+    await tapText(t, 'Naples');
     await tapText(t, 'Done');
     await tapText(t, booked ? 'Pick a date' : 'Not booked yet');
     await tapText(t, 'Sounding rude');
@@ -303,7 +303,7 @@ void main() {
       await cafeToReadiness(tester);
       expect(
         find.text(
-          'Your Rome & Amalfi Coast readiness plan: 24 days · 5 min/day',
+          'Your Rome & Naples readiness plan: 24 days · 5 min/day',
         ),
         findsOneWidget,
       );
@@ -317,7 +317,7 @@ void main() {
       expect(offers.calls, ['review', 'attributes', 'onboarding_win']);
       expect(offers.attributes, {
         'learning_path': 'trip',
-        'trip_cities': 'rome,amalfi',
+        'trip_cities': 'rome,naples',
         'days_until_trip': 24,
         'biggest_fear': 'being_rude',
         'level': 'A0',
@@ -352,7 +352,7 @@ void main() {
     expect(find.text('16 Jan 2027'), findsOneWidget);
     expect(
       find.text(
-        'Your 24-day Rome & Amalfi Coast plan is ready: '
+        'Your 24-day Rome & Naples plan is ready: '
         '12 missions, 6 roleplays.',
       ),
       findsOneWidget,
@@ -392,7 +392,7 @@ void main() {
     expect(d['path'], 'trip');
     expect(d['reason'], 'travel');
     expect(d['interests'], isEmpty);
-    expect(d['tripCities'], ['rome', 'amalfi']);
+    expect(d['tripCities'], ['rome', 'naples']);
     expect(d['tripDate'], '2027-01-16');
     expect(d['biggestFear'], 'being_rude');
     expect(d['onboardingRoleplayDone'], isTrue);
@@ -451,13 +451,13 @@ void main() {
     await tripToReminder(t, booked: false);
     expect(datePickerCalls, isEmpty);
     expect(
-      find.text('Your Rome & Amalfi Coast starter plan is ready.'),
+      find.text('Your Rome & Naples starter plan is ready.'),
       findsOneWidget,
     );
     await tapText(t, "Let's practise");
     await cafeToReadiness(t);
     expect(
-      find.text('Your Rome & Amalfi Coast readiness plan · 5 min/day'),
+      find.text('Your Rome & Naples readiness plan · 5 min/day'),
       findsOneWidget,
     );
     await tapText(t, 'Continue');

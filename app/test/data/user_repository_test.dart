@@ -72,7 +72,7 @@ void main() {
     timezone: 'Europe/Rome',
     streak: const StreakState.initial(),
     path: LearningPath.trip,
-    tripCities: const ['rome', 'amalfi'],
+    tripCities: const ['rome', 'naples'],
     tripDate: DateTime(2027, 5, 14),
     biggestFear: 'fast_replies',
     onboardingRoleplayDone: true,
@@ -82,7 +82,7 @@ void main() {
     await repo.saveOnboarding(tripProfile);
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['path'], 'trip');
-    expect(d['tripCities'], ['rome', 'amalfi']);
+    expect(d['tripCities'], ['rome', 'naples']);
     expect(d['tripDate'], '2027-05-14');
     expect(d['biggestFear'], 'fast_replies');
     expect(d['onboardingRoleplayDone'], isTrue);

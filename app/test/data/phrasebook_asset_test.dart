@@ -13,7 +13,7 @@ class _FileBundle extends CachingAssetBundle {
 }
 
 void main() {
-  const cities = ['rome', 'florence', 'venice', 'amalfi'];
+  const cities = ['rome', 'florence', 'milan', 'naples'];
 
   test('the bundled phrasebook is complete and well-formed', () async {
     final book = await PhrasebookRepository(_FileBundle()).load();

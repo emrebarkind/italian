@@ -1,0 +1,123 @@
+# Milan (A0), 7 days. Drafted for Task 5 (Venice and Amalfi swapped for
+# Naples and Milan on 2026-12-23); the editor confirms themes and the
+# painting file before generating. Word ids must be unique across the
+# dataset (checked by test/plans.test.ts).
+region: milan
+cefr: A0
+days:
+  - number: 1
+    theme: Ciao, Milano!
+    category: Social life
+    targetWords:
+      - { italian: "il lavoro", english: "work / job" }
+      - { italian: "il collega", english: "colleague" }
+      - { italian: "piacere di conoscerla", english: "pleased to meet you (formal)" }
+      - { italian: "il biglietto da visita", english: "business card" }
+      - { italian: "l'ufficio", english: "office" }
+    phrases: ["Piacere di conoscerla.", "Sono qui per lavoro."]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A colleague meeting you at an office in Milan
+      userTask: Introduce yourself formally and say you are here for work.
+
+  - number: 2
+    theme: L'aperitivo
+    category: Food
+    targetWords:
+      - { italian: "l'aperitivo", english: "aperitif (pre-dinner drink)" }
+      - { italian: "il bicchiere", english: "glass" }
+      - { italian: "le olive", english: "olives" }
+      - { italian: "il buffet", english: "buffet" }
+      - { italian: "incluso", english: "included" }
+    phrases: ["Due aperitivi, per favore.", "Il buffet è incluso?"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A bartender on the Navigli at aperitivo time
+      userTask: Order two drinks and ask if the buffet is included.
+
+  - number: 3
+    theme: Il Duomo
+    category: Sightseeing
+    targetWords:
+      - { italian: "il tetto", english: "roof" }
+      - { italian: "la guglia", english: "spire" }
+      - { italian: "le scale", english: "stairs" }
+      - { italian: "l'ascensore", english: "lift / elevator" }
+      - { italian: "in cima", english: "at the top" }
+    phrases: ["C'è un ascensore?", "Che vista dal tetto!"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A ticket officer at the Duomo rooftop entrance
+      userTask: Ask for one ticket to the roof and whether there is a lift.
+
+  - number: 4
+    theme: L'Ultima Cena
+    category: Art
+    targetWords:
+      - { italian: "la cena", english: "supper (here: the Last Supper)", id: w_ultima_cena }
+      - { italian: "la tavola", english: "table (laid for a meal)" }
+      - { italian: "il pane spezzato", english: "broken bread" }
+      - { italian: "la finestra", english: "window" }
+      - { italian: "gli apostoli", english: "apostles" }
+    phrases: ["Guarda la finestra!", "Quanti apostoli!"]
+    game: painting
+    painting:
+      # Public-domain candidate; the editor confirms the exact file and licence.
+      title: The Last Supper
+      artist: Leonardo da Vinci
+      year: 1495–1498
+      imageSource: https://commons.wikimedia.org/wiki/Category:The_Last_Supper_by_Leonardo_da_Vinci
+    chat:
+      giuliaRole: A guide at Santa Maria delle Grazie
+      userTask: Name three things you see in the painting.
+
+  - number: 5
+    theme: Shopping in centro
+    category: Shopping
+    targetWords:
+      - { italian: "la giacca", english: "jacket" }
+      - { italian: "le scarpe", english: "shoes" }
+      - { italian: "la taglia", english: "size (clothes)" }
+      - { italian: "il camerino", english: "fitting room" }
+      - { italian: "provare", english: "to try on" }
+    phrases: ["Posso provare questa giacca?", "Dov'è il camerino?"]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A shop assistant in a boutique near the Galleria
+      userTask: Ask to try on a jacket in your size and where the fitting room is.
+
+  - number: 6
+    theme: In metro
+    category: Travel
+    targetWords:
+      - { italian: "la metropolitana", english: "underground / metro" }
+      - { italian: "il tornello", english: "ticket gate" }
+      - { italian: "cambiare", english: "to change (lines)" }
+      - { italian: "l'uscita", english: "exit" }
+      - { italian: "il tram", english: "tram" }
+    phrases: ["Dove devo cambiare?", "Qual è l'uscita per il Duomo?"]
+    game: wordMatch
+    listenRound: false
+    chat:
+      giuliaRole: A station attendant at Cadorna metro station
+      userTask: Ask where to change for the Duomo and which exit to take.
+
+  - number: 7
+    theme: Il risotto
+    category: Food
+    targetWords:
+      - { italian: "il risotto", english: "risotto" }
+      - { italian: "lo zafferano", english: "saffron" }
+      - { italian: "la cotoletta", english: "breaded veal cutlet" }
+      - { italian: "consigliare", english: "to recommend" }
+      - { italian: "il secondo", english: "main course" }
+    phrases: ["Cosa mi consiglia?", "Prendo il risotto allo zafferano."]
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A waiter at a traditional Milanese trattoria
+      userTask: Ask for a recommendation and order the saffron risotto.

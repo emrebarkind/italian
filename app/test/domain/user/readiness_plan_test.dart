@@ -32,8 +32,8 @@ void main() {
     expect(plan().headline, 'Your Rome readiness plan · 10 min/day');
     expect(plan(days: 0).headline, 'Your Rome readiness plan · 10 min/day');
     expect(
-      plan(cities: const ['rome', 'venice'], minutes: 5).headline,
-      'Your Rome & Venice readiness plan · 5 min/day',
+      plan(cities: const ['rome', 'milan'], minutes: 5).headline,
+      'Your Rome & Milan readiness plan · 5 min/day',
     );
   });
 

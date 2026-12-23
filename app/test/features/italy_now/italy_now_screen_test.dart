@@ -45,7 +45,7 @@ void main() {
 
   Future<void> pump(
     WidgetTester t, {
-    List<String> cities = const ['venice'],
+    List<String> cities = const ['milan'],
     String? initialCity,
   }) async {
     await t.binding.setSurfaceSize(const Size(430, 1600));
@@ -70,7 +70,7 @@ void main() {
   ) async {
     await pump(t);
     expect(find.byKey(const ValueKey('screen-italy-now')), findsOneWidget);
-    expect(selected(t, 'venice'), isTrue);
+    expect(selected(t, 'milan'), isTrue);
     expect(selected(t, 'rome'), isFalse);
     expect(find.text('Un caffè, per favore.'), findsOneWidget);
     expect(find.text('Questo vaporetto va a San Marco?'), findsOneWidget);
@@ -86,13 +86,13 @@ void main() {
   testWidgets('the city query parameter wins over the trip', (t) async {
     await pump(t, initialCity: 'rome');
     expect(selected(t, 'rome'), isTrue);
-    expect(selected(t, 'venice'), isFalse);
+    expect(selected(t, 'milan'), isFalse);
     expect(find.text("Si può bere l'acqua del nasone?"), findsOneWidget);
   });
 
   testWidgets('chips change the local selection only', (t) async {
     await pump(t);
-    await t.tap(find.byKey(const ValueKey('city-venice')));
+    await t.tap(find.byKey(const ValueKey('city-milan')));
     await t.pumpAndSettle();
     // Nothing selected: every city shows.
     expect(find.text("Si può bere l'acqua del nasone?"), findsOneWidget);
