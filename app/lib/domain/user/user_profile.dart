@@ -2,6 +2,9 @@ import 'package:meta/meta.dart';
 
 import '../progress/streak.dart';
 
+/// Why the learner is here: an upcoming trip to Italy, or Italian in general.
+enum LearningPath { trip, general }
+
 /// Onboarding answers plus streak, stored at `users/{uid}`.
 @immutable
 class UserProfile {
@@ -14,6 +17,11 @@ class UserProfile {
     required this.reminderTime,
     required this.timezone,
     required this.streak,
+    this.path = LearningPath.general,
+    this.tripCities = const [],
+    this.tripDate,
+    this.biggestFear,
+    this.onboardingRoleplayDone = false,
   });
 
   final String name;
@@ -31,10 +39,28 @@ class UserProfile {
   final String timezone;
   final StreakState streak;
 
+  final LearningPath path;
+
+  /// Trip city ids (`rome`, `florence`, `venice`, `amalfi`); empty on the
+  /// general path.
+  final List<String> tripCities;
+
+  /// Local calendar date of the trip; null when it is not booked yet.
+  final DateTime? tripDate;
+
+  /// `freeze_ordering`, `fast_replies`, `being_rude` or `emergencies`.
+  final String? biggestFear;
+
+  /// The onboarding café roleplay was played to the end (or timed out).
+  final bool onboardingRoleplayDone;
+
   UserProfile copyWith({
     String? reminderTime,
     String? timezone,
     StreakState? streak,
+    DateTime? tripDate,
+    bool clearTripDate = false,
+    bool? onboardingRoleplayDone,
   }) => UserProfile(
     name: name,
     reason: reason,
@@ -44,6 +70,12 @@ class UserProfile {
     reminderTime: reminderTime ?? this.reminderTime,
     timezone: timezone ?? this.timezone,
     streak: streak ?? this.streak,
+    path: path,
+    tripCities: tripCities,
+    tripDate: clearTripDate ? null : (tripDate ?? this.tripDate),
+    biggestFear: biggestFear,
+    onboardingRoleplayDone:
+        onboardingRoleplayDone ?? this.onboardingRoleplayDone,
   );
 
   @override
@@ -56,7 +88,12 @@ class UserProfile {
       other.dailyMinutes == dailyMinutes &&
       other.reminderTime == reminderTime &&
       other.timezone == timezone &&
-      other.streak == streak;
+      other.streak == streak &&
+      other.path == path &&
+      _listEq(other.tripCities, tripCities) &&
+      other.tripDate == tripDate &&
+      other.biggestFear == biggestFear &&
+      other.onboardingRoleplayDone == onboardingRoleplayDone;
 
   @override
   int get hashCode => Object.hash(
@@ -68,6 +105,11 @@ class UserProfile {
     reminderTime,
     timezone,
     streak,
+    path,
+    Object.hashAll(tripCities),
+    tripDate,
+    biggestFear,
+    onboardingRoleplayDone,
   );
 
   static bool _listEq(List<String> a, List<String> b) {
