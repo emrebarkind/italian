@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
+import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
@@ -213,6 +214,12 @@ class _DayView extends ConsumerWidget {
                 done: mine.doneSteps.contains(step),
                 unlocked: isStepUnlocked(step, mine.doneSteps),
                 onOpen: () => open(step),
+                subtitle: step == FlowStep.game
+                    ? switch (d.game!) {
+                        WordMatchGame() => "Meet today's words",
+                        PaintingWordGame() => 'Find the words in the painting',
+                      }
+                    : null,
               ),
               const SizedBox(height: 12),
             ],

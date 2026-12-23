@@ -13,6 +13,7 @@ class StepCard extends StatelessWidget {
     required this.done,
     required this.unlocked,
     required this.onOpen,
+    this.subtitle,
   });
 
   final FlowStep step;
@@ -21,12 +22,11 @@ class StepCard extends StatelessWidget {
   final bool unlocked;
   final VoidCallback onOpen;
 
+  /// Overrides the default subtitle, e.g. to name the day's game type.
+  final String? subtitle;
+
   static const _copy = {
-    FlowStep.game: (
-      'Game',
-      'Match the words to pictures',
-      Icons.extension_outlined,
-    ),
+    FlowStep.game: ('Game', "Meet today's words", Icons.extension_outlined),
     FlowStep.story: (
       'Story',
       'A short read about your day',
@@ -42,7 +42,8 @@ class StepCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (title, subtitle, icon) = _copy[step]!;
+    final (title, defaultSubtitle, icon) = _copy[step]!;
+    final subtitle = this.subtitle ?? defaultSubtitle;
     final text = Theme.of(context).textTheme;
     final enabled = unlocked && !done;
     final Widget trailing = done

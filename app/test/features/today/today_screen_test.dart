@@ -8,6 +8,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/today/today_screen.dart';
 
@@ -95,6 +96,30 @@ void main() {
     await t.tap(find.byKey(const ValueKey('step-game')));
     await t.pumpAndSettle();
     expect(location(), '/day/rome-1/game');
+  });
+
+  testWidgets('word match step copy does not promise pictures', (t) async {
+    await saveProfile();
+    await pump(t);
+    expect(find.text("Meet today's words"), findsOneWidget);
+    expect(find.text('Match the words to pictures'), findsNothing);
+  });
+
+  testWidgets('painting step copy names the painting', (t) async {
+    await saveProfile();
+    await pump(
+      t,
+      content: FakeContentRepository(
+        gameOverride: const PaintingWordGame(
+          imageUrl: 'https://example.com/p.png',
+          artworkTitle: 'Art',
+          artist: 'Someone',
+          year: '1500',
+          hotspots: [],
+        ),
+      ),
+    );
+    expect(find.text('Find the words in the painting'), findsOneWidget);
   });
 
   testWidgets('with game done only Story is tappable', (t) async {
