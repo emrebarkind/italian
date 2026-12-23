@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../app/region_palette.dart';
 import '../gatto/gatto_avatar.dart';
 import 'onboarding_kit.dart';
 import 'onboarding_script.dart';
@@ -37,7 +37,7 @@ class InstantWin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final theme = ShadTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -50,58 +50,50 @@ class InstantWin extends StatelessWidget {
               OnboardingSpace.md,
             ),
             children: [
-              Center(
-                child: Container(
-                  width: 176,
-                  height: 176,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: AppColors.gattoYellowSoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const GattoAvatar(mood: GattoMood.happy, size: 140),
-                ),
+              const Center(
+                child: GattoAvatar(mood: GattoMood.happy, size: 128),
               ),
-              const SizedBox(height: OnboardingSpace.lg),
-              Center(child: Eyebrow(phrases.isEmpty ? 'Nice try' : 'Bravo')),
-              const SizedBox(height: OnboardingSpace.xs),
+              const SizedBox(height: OnboardingSpace.md),
+              Center(child: StepBadge(phrases.isEmpty ? 'Nice try' : 'Bravo')),
+              const SizedBox(height: OnboardingSpace.sm),
               Text(
                 _headline,
                 textAlign: TextAlign.center,
-                style: text.headlineMedium?.copyWith(
-                  height: 1.2,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: theme.textTheme.h2.copyWith(fontSize: 28, height: 1.2),
               ),
               if (phrases.isNotEmpty) ...[
-                const SizedBox(height: OnboardingSpace.xl),
-                Text(
-                  'Phrases you used',
-                  style: text.titleSmall?.copyWith(
-                    color: AppColors.inkMuted,
-                    fontWeight: FontWeight.w600,
+                const SizedBox(height: OnboardingSpace.lg),
+                ShadCard(
+                  title: Text(
+                    'Phrases you used',
+                    style: theme.textTheme.small.copyWith(
+                      color: theme.colorScheme.mutedForeground,
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 4),
+                      for (var i = 0; i < phrases.length; i++) ...[
+                        if (i > 0)
+                          const ShadSeparator.horizontal(
+                            margin: EdgeInsets.zero,
+                          ),
+                        _PhraseRow(phrases[i]),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: OnboardingSpace.xs),
-                for (var i = 0; i < phrases.length; i++) ...[
-                  if (i > 0)
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.stone,
-                    ),
-                  _PhraseRow(phrases[i]),
-                ],
               ],
             ],
           ),
         ),
         PinnedActions(
           children: [
-            FilledButton(
+            OnboardingButton(
               key: const ValueKey('win-continue'),
+              label: 'Continue',
               onPressed: busy ? null : onContinue,
-              child: const Text('Continue'),
             ),
           ],
         ),
@@ -116,32 +108,29 @@ class _PhraseRow extends StatelessWidget {
   final String phrase;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 14),
-    child: Row(
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: const BoxDecoration(
-            color: AppColors.gattoYellow,
-            shape: BoxShape.circle,
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Icon(
+            LucideIcons.circleCheck,
+            size: 20,
+            color: theme.colorScheme.foreground,
           ),
-          child: const Icon(
-            Icons.check,
-            size: 18,
-            color: AppColors.onGattoYellow,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              phrase,
+              style: theme.textTheme.p.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: OnboardingSpace.sm),
-        Expanded(
-          child: Text(
-            phrase,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(fontSize: 17, fontWeight: FontWeight.w500),
-          ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

@@ -10,21 +10,6 @@ abstract final class AppColors {
 
   /// Text and line art drawn on [gattoYellow].
   static const onGattoYellow = ink;
-
-  /// A soft wash of [gattoYellow], for selected rows and gentle highlights.
-  static const gattoYellowSoft = Color(0xFFFCEFB4);
-
-  /// A raised paper surface: option rows and panels on [paper].
-  static const paperRaised = Color(0xFFFBF7EF);
-
-  /// Hairlines and quiet borders on [paper].
-  static const stone = Color(0xFFE2D6C3);
-
-  /// Secondary copy on [paper].
-  static const inkMuted = Color(0xFF7A6757);
-
-  /// Warm Roman terracotta, for small accents (eyebrows, the café scene).
-  static const terracotta = Color(0xFFC0583A);
 }
 
 /// Accent colors for one region of Italy.

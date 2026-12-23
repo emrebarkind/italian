@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/domain/user/readiness_plan.dart';
+import 'package:viaggio/features/onboarding/onboarding_kit.dart';
 import 'package:viaggio/features/onboarding/readiness_plan_card.dart';
 
 void main() {
@@ -12,7 +13,11 @@ void main() {
   Future<void> pump(WidgetTester t, Widget w) async {
     await t.binding.setSurfaceSize(const Size(430, 1000));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: w)));
+    await t.pumpWidget(
+      MaterialApp(
+        home: OnboardingShad(child: Scaffold(body: w)),
+      ),
+    );
   }
 
   testWidgets('shows the headline and the focus callout', (t) async {
@@ -29,7 +34,7 @@ void main() {
     await t.tap(cta);
     await t.pump();
     expect(continued, 1);
-    expect(t.widget<FilledButton>(cta).onPressed, isNull);
+    expect(t.widget<OnboardingButton>(cta).onPressed, isNull);
   });
 
   testWidgets('busy disables Continue', (t) async {

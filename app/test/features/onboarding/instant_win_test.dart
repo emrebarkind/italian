@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
 import 'package:viaggio/features/onboarding/instant_win.dart';
+import 'package:viaggio/features/onboarding/onboarding_kit.dart';
 
 void main() {
   const phrases = [
@@ -13,7 +14,11 @@ void main() {
   Future<void> pump(WidgetTester t, Widget w) async {
     await t.binding.setSurfaceSize(const Size(430, 1000));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: w)));
+    await t.pumpWidget(
+      MaterialApp(
+        home: OnboardingShad(child: Scaffold(body: w)),
+      ),
+    );
     await t.pumpAndSettle();
   }
 

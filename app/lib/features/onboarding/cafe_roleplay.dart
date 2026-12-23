@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../app/region_palette.dart';
 import 'onboarding_kit.dart';
 
 /// One exchange at the bar: the barista speaks, the learner answers with
@@ -168,99 +168,72 @@ class _CafeRoleplayState extends State<CafeRoleplay>
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final theme = ShadTheme.of(context);
+    final cs = theme.colorScheme;
     final finished = _said.length >= widget.turns.length;
     final low = _limit - _elapsed <= 10;
+    final clock = Text(
+      _clock,
+      key: const ValueKey('cafe-timer'),
+      style: const TextStyle(
+        fontSize: 15,
+        fontFeatures: [FontFeature.tabularFigures()],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The scene header: where we are, the clock, the time left.
-        Container(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-          color: AppColors.ink,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        // The scene header: where we are, the turn, the clock.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: AppColors.gattoYellow,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.local_cafe_outlined,
-                      size: 22,
-                      color: AppColors.onGattoYellow,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Bar in Rome',
-                          style: text.titleLarge?.copyWith(
-                            color: AppColors.paper,
-                          ),
-                        ),
-                        Text(
-                          '${(_said.length + 1).clamp(1, widget.turns.length)} / '
-                          '${widget.turns.length}',
-                          style: text.labelMedium?.copyWith(
-                            color: AppColors.paper.withValues(alpha: 0.7),
-                            letterSpacing: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: low ? AppColors.terracotta : AppColors.paper,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      _clock,
-                      key: const ValueKey('cafe-timer'),
-                      style: text.titleMedium?.copyWith(
-                        color: low ? Colors.white : AppColors.ink,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: cs.muted,
+                  borderRadius: theme.radius,
+                  border: Border.all(color: cs.border),
+                ),
+                child: Icon(LucideIcons.coffee, size: 20, color: cs.foreground),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bar in Rome', style: theme.textTheme.h4),
+                    Text(
+                      '${(_said.length + 1).clamp(1, widget.turns.length)} / '
+                      '${widget.turns.length}',
+                      style: theme.textTheme.muted.copyWith(
+                        color: cs.mutedForeground,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: 1 - _elapsed / _limit,
-                  minHeight: 4,
-                  color: AppColors.gattoYellow,
-                  backgroundColor: AppColors.paper.withValues(alpha: 0.2),
+                  ],
                 ),
               ),
+              if (low)
+                ShadBadge.destructive(
+                  shape: const StadiumBorder(),
+                  child: clock,
+                )
+              else
+                ShadBadge.outline(shape: const StadiumBorder(), child: clock),
             ],
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: ShadProgress(value: 1 - _elapsed / _limit, minHeight: 4),
         ),
         if (widget.intro != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Text(
               widget.intro!,
-              style: text.bodyMedium?.copyWith(
-                color: AppColors.inkMuted,
-                fontStyle: FontStyle.italic,
-              ),
+              style: theme.textTheme.muted.copyWith(color: cs.mutedForeground),
             ),
           ),
         Expanded(
@@ -296,25 +269,17 @@ class _CafeRoleplayState extends State<CafeRoleplay>
   }
 
   List<Widget> _controls(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final hint = Container(
+    final theme = ShadTheme.of(context);
+    final cs = theme.colorScheme;
+    final hint = ShadAlert(
       key: const ValueKey('cafe-hint'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.gattoYellowSoft,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.lightbulb_outline, size: 18, color: AppColors.ink),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              widget.voice ? _turn.phrase : _turn.phraseEn,
-              style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
+      icon: const Icon(LucideIcons.lightbulb),
+      description: Text(
+        widget.voice ? _turn.phrase : _turn.phraseEn,
+        style: theme.textTheme.p.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
     if (widget.voice) {
@@ -329,17 +294,17 @@ class _CafeRoleplayState extends State<CafeRoleplay>
           child: ScaleTransition(
             scale: Tween(
               begin: 1.0,
-              end: 1.04,
+              end: 1.03,
             ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              height: 72,
+              height: 64,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: _holding ? AppColors.gattoYellow : AppColors.ink,
-                borderRadius: BorderRadius.circular(36),
+                color: _holding ? cs.secondary : cs.primary,
+                borderRadius: theme.radius,
                 border: Border.all(
-                  color: _holding ? AppColors.ink : Colors.transparent,
+                  color: _holding ? cs.ring : cs.primary,
                   width: 2,
                 ),
               ),
@@ -347,8 +312,11 @@ class _CafeRoleplayState extends State<CafeRoleplay>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    _holding ? Icons.graphic_eq : Icons.mic_none,
-                    color: _holding ? AppColors.onGattoYellow : AppColors.paper,
+                    _holding ? LucideIcons.audioLines : LucideIcons.mic,
+                    size: 20,
+                    color: _holding
+                        ? cs.secondaryForeground
+                        : cs.primaryForeground,
                   ),
                   const SizedBox(width: 10),
                   Flexible(
@@ -358,11 +326,12 @@ class _CafeRoleplayState extends State<CafeRoleplay>
                           : 'Hold to say it',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 17,
+                        fontFamily: onboardingBodyFont,
+                        fontSize: 16,
                         fontWeight: FontWeight.w600,
                         color: _holding
-                            ? AppColors.onGattoYellow
-                            : AppColors.paper,
+                            ? cs.secondaryForeground
+                            : cs.primaryForeground,
                       ),
                     ),
                   ),
@@ -375,7 +344,10 @@ class _CafeRoleplayState extends State<CafeRoleplay>
         Text(
           'Say it out loud. Nothing is recorded.',
           textAlign: TextAlign.center,
-          style: text.bodySmall?.copyWith(color: AppColors.inkMuted),
+          style: theme.textTheme.muted.copyWith(
+            fontSize: 13,
+            color: cs.mutedForeground,
+          ),
         ),
       ];
     }
@@ -387,32 +359,25 @@ class _CafeRoleplayState extends State<CafeRoleplay>
           child: Text(
             'Not quite. Try another one.',
             key: const ValueKey('cafe-wrong'),
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+            style: theme.textTheme.small.copyWith(color: cs.destructive),
           ),
         ),
       const SizedBox(height: 4),
       for (final o in _turn.options)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: OutlinedButton(
+          child: ShadButton.outline(
+            width: double.infinity,
+            // Height 0 lets a long phrase wrap onto a second line.
+            height: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            mainAxisAlignment: MainAxisAlignment.start,
             onPressed: () => _pick(o),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              foregroundColor: AppColors.ink,
-              backgroundColor: AppColors.paperRaised,
-              side: const BorderSide(color: AppColors.stone),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              textStyle: const TextStyle(
-                fontFamily: onboardingBodyFont,
-                fontSize: 17,
-                fontWeight: FontWeight.w500,
-              ),
+            textStyle: const TextStyle(
+              fontFamily: onboardingBodyFont,
+              fontSize: 16,
             ),
-            child: Text(o),
+            child: Flexible(child: Text(o, maxLines: 2)),
           ),
         ),
     ];
@@ -428,22 +393,18 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = fromLearner ? AppColors.paper : AppColors.ink;
+    final theme = ShadTheme.of(context);
+    final cs = theme.colorScheme;
+    final fg = fromLearner ? cs.primaryForeground : cs.foreground;
     return Align(
       alignment: fromLearner ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         constraints: const BoxConstraints(maxWidth: 320),
         decoration: BoxDecoration(
-          color: fromLearner ? AppColors.ink : AppColors.paperRaised,
-          border: fromLearner ? null : Border.all(color: AppColors.stone),
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(fromLearner ? 18 : 4),
-            bottomRight: Radius.circular(fromLearner ? 4 : 18),
-          ),
+          color: fromLearner ? cs.primary : cs.muted,
+          borderRadius: theme.radius,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,27 +413,28 @@ class _Line extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  'BARISTA',
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 1.2,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.terracotta,
+                  'Barista',
+                  style: theme.textTheme.small.copyWith(
+                    fontSize: 12,
+                    color: cs.mutedForeground,
                   ),
                 ),
               ),
             Text(
               italian,
-              style: TextStyle(
+              style: theme.textTheme.p.copyWith(
                 color: fg,
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               english,
-              style: TextStyle(color: fg.withValues(alpha: 0.72), fontSize: 14),
+              style: theme.textTheme.p.copyWith(
+                color: fg.withValues(alpha: 0.7),
+                fontSize: 14,
+              ),
             ),
           ],
         ),

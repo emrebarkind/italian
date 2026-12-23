@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../app/providers.dart';
-import '../../app/region_palette.dart';
 import '../../data/analytics.dart';
 import '../../data/purchases.dart';
 import '../../data/review_prompt.dart';
@@ -463,23 +463,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = onboardingTheme(Theme.of(context));
     final fullScreen = _fullScreenSteps.contains(_step);
-    return Theme(
-      data: theme,
-      child: Scaffold(
-        key: const ValueKey('screen-onboarding'),
-        backgroundColor: AppColors.paper,
-        body: SafeArea(
-          child: AnimatedSwitcher(
-            duration: onboardingTransitionDuration,
-            transitionBuilder: onboardingTransition,
-            layoutBuilder: onboardingLayout,
-            child: KeyedSubtree(
-              key: ValueKey(fullScreen ? _step.name : 'questions'),
-              child: fullScreen
-                  ? _buildFullScreen(context)
-                  : _buildQuestions(context),
+    // The Builder gives the steps a context under the shadcn theme.
+    return OnboardingShad(
+      child: Theme(
+        data: onboardingMaterialTheme(Theme.of(context)),
+        child: Builder(
+          builder: (context) => Scaffold(
+            key: const ValueKey('screen-onboarding'),
+            body: SafeArea(
+              child: AnimatedSwitcher(
+                duration: onboardingTransitionDuration,
+                transitionBuilder: onboardingTransition,
+                layoutBuilder: onboardingLayout,
+                child: KeyedSubtree(
+                  key: ValueKey(fullScreen ? _step.name : 'questions'),
+                  child: fullScreen
+                      ? _buildFullScreen(context)
+                      : _buildQuestions(context),
+                ),
+              ),
             ),
           ),
         ),
@@ -580,24 +583,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _saveErrorText(context),
+              ShadAlert.destructive(
+                key: const ValueKey('onboarding-save-error'),
+                icon: const Icon(LucideIcons.wifiOff),
+                description: const Text(
+                  "Sorry, we couldn't save your answers. Check your "
+                  'connection and try again.',
+                ),
+              ),
               const SizedBox(height: 8),
-              FilledButton(
+              OnboardingButton(
+                label: 'Try again',
                 onPressed: _saving ? null : _save,
-                child: const Text('Try again'),
               ),
             ],
           ),
         ),
     ],
-  );
-
-  Widget _saveErrorText(BuildContext context) => Text(
-    "Sorry, we couldn't save your answers. Check your "
-    'connection and try again.',
-    key: const ValueKey('onboarding-save-error'),
-    textAlign: TextAlign.center,
-    style: TextStyle(color: Theme.of(context).colorScheme.error),
   );
 
   /// The guided question canvas: a slim progress bar that stays put, and
@@ -663,7 +665,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  /// Option cards with an 8 pt gap.
+  /// Option cards with a 12 pt gap.
   List<Widget> _cards(Iterable<Widget> cards) => [
     for (final c in cards)
       Padding(
@@ -673,15 +675,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   ];
 
   Widget _selectedCount(int n, {int? max}) => Padding(
-    padding: const EdgeInsets.only(bottom: OnboardingSpace.xs),
-    child: Text(
-      n == 0
-          ? (max == null ? 'Pick at least one' : 'Pick up to $max')
-          : (max == null ? '$n selected' : '$n of $max selected'),
-      key: const ValueKey('onboarding-selected-count'),
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(color: AppColors.inkMuted),
+    padding: const EdgeInsets.only(bottom: OnboardingSpace.sm),
+    child: Center(
+      child: ShadBadge.outline(
+        key: const ValueKey('onboarding-selected-count'),
+        child: Text(
+          n == 0
+              ? (max == null ? 'Pick at least one' : 'Pick up to $max')
+              : (max == null ? '$n selected' : '$n of $max selected'),
+        ),
+      ),
     ),
   );
 
@@ -690,21 +693,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       case _Step.name:
         return _question(
           body: [
-            TextField(
+            ShadInput(
               controller: _nameCtrl,
               autofocus: true,
+              placeholder: const Text('Your name'),
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submitName(),
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(fontSize: 20, color: AppColors.ink),
-              decoration: const InputDecoration(hintText: 'Your name'),
+              style: const TextStyle(fontSize: 18),
+              inputPadding: const EdgeInsets.symmetric(vertical: 10),
             ),
           ],
           actions: [
-            FilledButton(
+            OnboardingButton(
+              label: 'Continue',
               onPressed: _nameCtrl.text.trim().isEmpty ? null : _submitName,
-              child: const Text('Continue'),
             ),
           ],
         );
@@ -715,8 +719,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ChoiceCard.label(
                 c.label,
                 icon: c.id == 'trip'
-                    ? Icons.flight_takeoff_outlined
-                    : Icons.favorite_border,
+                    ? LucideIcons.planeTakeoff
+                    : LucideIcons.heart,
                 onTap: () => _pickPath(c),
               ),
           ]),
@@ -734,6 +738,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             for (final c in cityChoices)
               ChoiceCard.label(
                 c.label,
+                icon: LucideIcons.mapPin,
                 multiSelect: true,
                 selected: _cities.contains(c.id),
                 onTap: () => _toggleCity(c.id),
@@ -741,9 +746,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ]),
           actions: [
             _selectedCount(_cities.length),
-            FilledButton(
+            OnboardingButton(
+              label: 'Done',
               onPressed: _cities.isEmpty ? null : _citiesDone,
-              child: const Text('Done'),
             ),
           ],
         );
@@ -752,12 +757,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           body: _cards([
             ChoiceCard(
               title: 'Pick a date',
-              icon: Icons.calendar_today_outlined,
+              icon: LucideIcons.calendarDays,
               onTap: _pickTripDate,
             ),
             ChoiceCard(
               title: 'Not booked yet',
-              icon: Icons.schedule_outlined,
+              icon: LucideIcons.calendarClock,
               onTap: () => _setTripDate(null, 'Not booked yet'),
             ),
           ]),
@@ -782,9 +787,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ]),
           actions: [
             _selectedCount(_interests.length, max: maxInterests),
-            FilledButton(
+            OnboardingButton(
+              label: 'Done',
               onPressed: _interests.isEmpty ? null : _interestsDone,
-              child: const Text('Done'),
             ),
           ],
         );
@@ -803,7 +808,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             for (final m in minuteChoices)
               ChoiceCard.label(
                 minuteLabel(m),
-                icon: Icons.timer_outlined,
+                icon: LucideIcons.timer,
                 onTap: () => _pickMinutes(m),
               ),
           ]),
@@ -820,7 +825,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ChoiceCard(
               title: 'Pick a time',
-              icon: Icons.schedule_outlined,
+              icon: LucideIcons.clock,
               onTap: _pickTime,
             ),
           ]),
@@ -829,25 +834,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         return _question(
           body: [_TripRecap(rows: _tripRecapRows())],
           actions: [
-            FilledButton(
-              onPressed: _planDone,
-              child: const Text("Let's practise"),
-            ),
+            OnboardingButton(label: "Let's practise", onPressed: _planDone),
           ],
         );
       case _Step.micPriming:
         return _question(
           body: [const Center(child: _MicBadge())],
           actions: [
-            FilledButton.icon(
+            OnboardingButton(
+              label: 'Turn on microphone',
+              icon: LucideIcons.mic,
               onPressed: _askingMic ? null : _allowMic,
-              icon: const Icon(Icons.mic_none),
-              label: const Text('Turn on microphone'),
             ),
             const SizedBox(height: OnboardingSpace.xs),
-            TextButton(
+            OnboardingButton(
+              label: "Can't talk right now",
+              primary: false,
               onPressed: _askingMic ? null : () => _startCafe(voice: false),
-              child: const Text("Can't talk right now"),
             ),
           ],
         );
@@ -868,39 +871,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   };
 
   static const _reminderIcon = {
-    '08:00': Icons.wb_twilight_outlined,
-    '12:30': Icons.wb_sunny_outlined,
-    '19:00': Icons.restaurant_outlined,
-    '21:00': Icons.nightlight_outlined,
+    '08:00': LucideIcons.sunrise,
+    '12:30': LucideIcons.sun,
+    '19:00': LucideIcons.utensils,
+    '21:00': LucideIcons.moon,
   };
 
   List<({IconData icon, String label, String value})> _tripRecapRows() => [
     (
-      icon: Icons.place_outlined,
+      icon: LucideIcons.mapPin,
       label: 'Where',
       value: cityChoices
           .where((c) => _cities.contains(c.id))
           .map((c) => c.label)
           .join(', '),
     ),
-    (icon: Icons.calendar_today_outlined, label: 'When', value: _tripDateLabel),
+    (icon: LucideIcons.calendarDays, label: 'When', value: _tripDateLabel),
     if (_fear != null)
       (
-        icon: Icons.flag_outlined,
+        icon: LucideIcons.target,
         label: 'Focus',
         value: fearChoices.firstWhere((c) => c.id == _fear).label,
       ),
-    (icon: Icons.timer_outlined, label: 'Daily', value: minuteLabel(_minutes)),
-    (
-      icon: Icons.notifications_none_outlined,
-      label: 'Reminder',
-      value: _reminder,
-    ),
+    (icon: LucideIcons.timer, label: 'Daily', value: minuteLabel(_minutes)),
+    (icon: LucideIcons.bell, label: 'Reminder', value: _reminder),
   ];
 
   /// One word at a time, like a flashcard, with two unmistakable answers.
   Widget _buildLevelWord(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final theme = ShadTheme.of(context);
     final w = levelTestWords[_answers.length];
     void answer(bool known) {
       HapticFeedback.selectionClick();
@@ -910,37 +909,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return _question(
       showGatto: _answers.isEmpty,
       body: [
-        Text(
-          '${_answers.length + 1} / ${levelTestWords.length}',
-          textAlign: TextAlign.center,
-          style: text.labelLarge?.copyWith(
-            color: AppColors.inkMuted,
-            letterSpacing: 1.2,
+        Center(
+          child: ShadBadge.outline(
+            child: Text('${_answers.length + 1} / ${levelTestWords.length}'),
           ),
         ),
         const SizedBox(height: OnboardingSpace.sm),
-        Container(
+        ShadCard(
           padding: const EdgeInsets.symmetric(
             vertical: OnboardingSpace.xl,
             horizontal: OnboardingSpace.md,
           ),
-          decoration: BoxDecoration(
-            color: AppColors.paperRaised,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.stone),
-          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 w.word,
                 key: const ValueKey('level-word'),
                 textAlign: TextAlign.center,
-                style: text.displaySmall?.copyWith(fontWeight: FontWeight.w500),
+                style: theme.textTheme.h1.copyWith(fontSize: 40),
               ),
               const SizedBox(height: OnboardingSpace.xs),
               Text(
                 'Do you know this word?',
-                style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.muted.copyWith(
+                  color: theme.colorScheme.mutedForeground,
+                ),
               ),
             ],
           ),
@@ -950,18 +945,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
+              child: ShadButton.outline(
+                height: 52,
+                size: ShadButtonSize.lg,
                 onPressed: () => answer(false),
-                icon: const Icon(Icons.close),
-                label: const Text('Not sure'),
+                leading: const Icon(LucideIcons.x, size: 18),
+                textStyle: const TextStyle(
+                  fontFamily: onboardingBodyFont,
+                  fontSize: 16,
+                ),
+                child: const Flexible(
+                  child: Text('Not sure', overflow: TextOverflow.ellipsis),
+                ),
               ),
             ),
             const SizedBox(width: OnboardingSpace.sm - 4),
             Expanded(
-              child: FilledButton.icon(
+              child: ShadButton(
+                height: 52,
+                size: ShadButtonSize.lg,
                 onPressed: () => answer(true),
-                icon: const Icon(Icons.check),
-                label: const Text('I know it'),
+                leading: const Icon(LucideIcons.check, size: 18),
+                textStyle: const TextStyle(
+                  fontFamily: onboardingBodyFont,
+                  fontSize: 16,
+                ),
+                child: const Flexible(
+                  child: Text('I know it', overflow: TextOverflow.ellipsis),
+                ),
               ),
             ),
           ],
@@ -971,7 +982,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 }
 
-/// The trip plan at a glance: one quiet panel, hairline rows.
+/// The trip plan at a glance: one card, hairline rows.
 class _TripRecap extends StatelessWidget {
   const _TripRecap({required this.rows});
 
@@ -979,34 +990,30 @@ class _TripRecap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Container(
+    final theme = ShadTheme.of(context);
+    return ShadCard(
       key: const ValueKey('onboarding-trip-recap'),
-      decoration: BoxDecoration(
-        color: AppColors.paperRaised,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.stone),
-      ),
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0)
-              const Divider(height: 1, thickness: 1, color: AppColors.stone),
+            if (i > 0) const ShadSeparator.horizontal(margin: EdgeInsets.zero),
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: OnboardingSpace.md - 4,
-                vertical: OnboardingSpace.sm,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
                 children: [
-                  Icon(rows[i].icon, size: 20, color: AppColors.inkMuted),
-                  const SizedBox(width: OnboardingSpace.sm - 4),
+                  Icon(
+                    rows[i].icon,
+                    size: 18,
+                    color: theme.colorScheme.mutedForeground,
+                  ),
+                  const SizedBox(width: 12),
                   SizedBox(
                     width: 76,
                     child: Text(
                       rows[i].label,
-                      style: text.bodyMedium?.copyWith(
-                        color: AppColors.inkMuted,
+                      style: theme.textTheme.muted.copyWith(
+                        color: theme.colorScheme.mutedForeground,
                       ),
                     ),
                   ),
@@ -1014,9 +1021,7 @@ class _TripRecap extends StatelessWidget {
                     child: Text(
                       rows[i].value,
                       textAlign: TextAlign.end,
-                      style: text.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: theme.textTheme.small.copyWith(fontSize: 15),
                     ),
                   ),
                 ],
@@ -1034,13 +1039,17 @@ class _MicBadge extends StatelessWidget {
   const _MicBadge();
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 112,
-    height: 112,
-    decoration: const BoxDecoration(
-      color: AppColors.gattoYellowSoft,
-      shape: BoxShape.circle,
-    ),
-    child: const Icon(Icons.mic_none, size: 48, color: AppColors.ink),
-  );
+  Widget build(BuildContext context) {
+    final cs = ShadTheme.of(context).colorScheme;
+    return Container(
+      width: 104,
+      height: 104,
+      decoration: BoxDecoration(
+        color: cs.muted,
+        shape: BoxShape.circle,
+        border: Border.all(color: cs.border),
+      ),
+      child: Icon(LucideIcons.mic, size: 40, color: cs.foreground),
+    );
+  }
 }

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../app/region_palette.dart';
 import '../../domain/user/readiness_plan.dart';
 import 'onboarding_kit.dart';
 
@@ -42,7 +42,7 @@ class _ReadinessPlanCardState extends State<ReadinessPlanCard> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final theme = ShadTheme.of(context);
     final disabled = widget.busy || _continued;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,51 +56,22 @@ class _ReadinessPlanCardState extends State<ReadinessPlanCard> {
               OnboardingSpace.md,
             ),
             children: [
-              const Eyebrow('Your plan'),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: StepBadge('Your plan'),
+              ),
               const SizedBox(height: OnboardingSpace.sm),
               Text(
                 widget.plan.headline,
-                style: text.headlineMedium?.copyWith(
-                  height: 1.2,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: theme.textTheme.h2.copyWith(fontSize: 28, height: 1.2),
               ),
               const SizedBox(height: OnboardingSpace.lg),
-              Container(
+              ShadAlert(
                 key: const ValueKey('readiness-focus'),
-                padding: const EdgeInsets.all(OnboardingSpace.md - 4),
-                decoration: BoxDecoration(
-                  color: AppColors.paperRaised,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.stone),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(
-                        color: AppColors.gattoYellowSoft,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.flag_outlined,
-                        size: 20,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    const SizedBox(width: OnboardingSpace.sm),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          widget.plan.focus,
-                          style: text.bodyLarge?.copyWith(height: 1.4),
-                        ),
-                      ),
-                    ),
-                  ],
+                icon: const Icon(LucideIcons.target),
+                description: Text(
+                  widget.plan.focus,
+                  style: theme.textTheme.p.copyWith(fontSize: 16),
                 ),
               ),
             ],
@@ -108,10 +79,10 @@ class _ReadinessPlanCardState extends State<ReadinessPlanCard> {
         ),
         PinnedActions(
           children: [
-            FilledButton(
+            OnboardingButton(
               key: const ValueKey('readiness-continue'),
+              label: 'Continue',
               onPressed: disabled ? null : _continue,
-              child: const Text('Continue'),
             ),
           ],
         ),

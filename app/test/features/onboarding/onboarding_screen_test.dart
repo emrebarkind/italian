@@ -21,7 +21,7 @@ import '../chat/chat_fakes.dart';
 
 /// Types the learner's name and taps the Continue it enables.
 Future<void> enterName(WidgetTester t, String name) async {
-  await t.enterText(find.byType(TextField), name);
+  await t.enterText(find.byType(EditableText), name);
   await t.pump();
   await tapText(t, 'Continue');
 }
@@ -500,8 +500,8 @@ void main() {
     await pumpApp(t);
     await enterName(t, 'Ada');
     await tapText(t, "I'm going to Italy");
-    final done = t.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Done'),
+    final done = t.widget<OnboardingButton>(
+      find.widgetWithText(OnboardingButton, 'Done'),
     );
     expect(done.onPressed, isNull);
   });
@@ -608,10 +608,11 @@ void main() {
 
   testWidgets('name Continue waits for a name', (t) async {
     await pumpApp(t);
-    FilledButton cta() =>
-        t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'));
+    OnboardingButton cta() => t.widget<OnboardingButton>(
+      find.widgetWithText(OnboardingButton, 'Continue'),
+    );
     expect(cta().onPressed, isNull);
-    await t.enterText(find.byType(TextField), 'Emre');
+    await t.enterText(find.byType(EditableText), 'Emre');
     await t.pump();
     expect(cta().onPressed, isNotNull);
   });
