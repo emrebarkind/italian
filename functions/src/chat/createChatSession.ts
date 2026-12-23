@@ -1,6 +1,7 @@
 import { HttpsError } from 'firebase-functions/v2/https'
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { costDate } from '../cost/constants.js'
+import { freeChatLimitFor } from '../billing/entitlement.js'
 import type { ContentSource } from './content.js'
 import {
   PROMPT_VERSION,
@@ -16,6 +17,7 @@ export interface CreateChatSessionDeps {
   /** ElevenLabs WebRTC conversation token for the Giulia agent. */
   conversationToken(): Promise<{ token: string; conversationId?: string }>
   freeChatMinutesPerDay(): Promise<number>
+  entitled(uid: string): Promise<boolean>
   now(): Date
 }
 
@@ -80,7 +82,7 @@ export async function createChatSession(
   // "Today" in the learner's timezone (UTC if unknown), for both limits.
   const localDate = costDate(p.timezone as string | undefined, deps.now())
   if (mode === 'free') {
-    const limit = await deps.freeChatMinutesPerDay()
+    const limit = freeChatLimitFor(await deps.entitled(uid), await deps.freeChatMinutesPerDay())
     const usage = await db.doc(`costs/${localDate}/users/${uid}`).get()
     const used = Number(usage.get('freeChatMinutes') ?? 0)
     if (isFreeChatCapped(used, limit)) throw new HttpsError('resource-exhausted', FREE_LIMIT_MESSAGE)

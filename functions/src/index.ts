@@ -1,5 +1,7 @@
 // Cloud Functions entry point: thin wiring of the chat modules to Firebase.
 import { initializeApp } from 'firebase-admin/app'
+import { isEntitled } from './billing/entitlement.js'
+import { handleRevenueCatEvent } from './billing/revenuecatWebhook.js'
 import { getFirestore } from 'firebase-admin/firestore'
 import { defineInt, defineSecret, defineString } from 'firebase-functions/params'
 import { onCall, onRequest } from 'firebase-functions/v2/https'
@@ -35,6 +37,15 @@ const llmClient = () =>
     secret: (name) => LLM_SECRETS.get(name)?.value() ?? '',
   })
 const ELEVENLABS_API_KEY = defineSecret('ELEVENLABS_API_KEY')
+const REVENUECAT_WEBHOOK_AUTH = defineSecret('REVENUECAT_WEBHOOK_AUTH')
+
+export const revenueCatWebhook = onRequest({ secrets: [REVENUECAT_WEBHOOK_AUTH] }, async (req, res) => {
+  const status = await handleRevenueCatEvent(
+    { db: getFirestore(), secret: REVENUECAT_WEBHOOK_AUTH.value() },
+    { authorization: req.get('Authorization'), event: req.body?.event },
+  )
+  res.sendStatus(status)
+})
 const ELEVENLABS_WEBHOOK_SECRET = defineSecret('ELEVENLABS_WEBHOOK_SECRET')
 const ELEVENLABS_AGENT_ID = defineString('ELEVENLABS_AGENT_ID')
 const SANITY_PROJECT_ID = defineString('SANITY_PROJECT_ID')
@@ -55,6 +66,7 @@ export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (requ
       content: new SanityContentSource(SANITY_PROJECT_ID.value(), SANITY_DATASET.value()),
       conversationToken: () => fetchConversationToken(ELEVENLABS_AGENT_ID.value(), ELEVENLABS_API_KEY.value()),
       freeChatMinutesPerDay,
+      entitled: async (uid) => isEntitled((await getFirestore().doc(`entitlements/${uid}`).get()).data(), new Date()),
       now: () => new Date(),
     },
     request.auth?.uid,

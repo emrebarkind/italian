@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/app.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/data/analytics.dart';
+import 'package:viaggio/data/review_prompt.dart';
+import 'package:viaggio/features/paywall/paywall_service.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
@@ -38,7 +40,28 @@ class _FailingSaveRepo extends UserRepository {
   }
 }
 
+class _Offers implements PaywallService, ReviewPrompt {
+  final calls = <String>[];
+  PaywallOutcome outcome = PaywallOutcome.skipped;
+  Map<String, Object>? attributes;
+  @override
+  Future<void> request() async {
+    calls.add('review');
+  }
+
+  @override
+  Future<PaywallOutcome> present(
+    String placement,
+    Map<String, Object> params,
+  ) async {
+    calls.add(placement);
+    attributes = params;
+    return outcome;
+  }
+}
+
 void main() {
+  late _Offers offers;
   late FakeFirebaseFirestore db;
   late FakeReminderScheduler scheduler;
   late RecordingAnalytics analytics;
@@ -48,6 +71,7 @@ void main() {
   DateTime? pickedTripDate;
   setUp(() {
     db = FakeFirebaseFirestore();
+    offers = _Offers();
     scheduler = FakeReminderScheduler();
     analytics = RecordingAnalytics();
     chatApi = FakeChatApi();
@@ -74,6 +98,8 @@ void main() {
           ),
           reminderSchedulerProvider.overrideWithValue(scheduler),
           analyticsProvider.overrideWithValue(analytics),
+          reviewPromptProvider.overrideWithValue(offers),
+          paywallServiceProvider.overrideWithValue(offers),
           chatApiProvider.overrideWithValue(chatApi),
           chatTransportFactoryProvider.overrideWithValue(
             () => throw StateError('onboarding must not open a chat'),
@@ -281,6 +307,7 @@ void main() {
     ]);
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['path'], 'general');
+    expect(offers.calls, isEmpty);
     expect(d['reason'], 'travel');
     expect(d['tripCities'], isEmpty);
     expect(d['tripDate'], isNull);
@@ -290,6 +317,27 @@ void main() {
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 
+  for (final outcome in PaywallOutcome.values) {
+    testWidgets('win continues to Today after $outcome', (tester) async {
+      await pumpApp(tester);
+      offers.outcome = outcome;
+      await tripToReminder(tester);
+      await tapText(tester, "Let's practise");
+      await tapText(tester, "Can't talk right now");
+      await playCafeByTapping(tester);
+      await tapText(tester, 'Continue');
+      expect(offers.calls, ['review', 'onboarding_win']);
+      expect(offers.attributes, {
+        'learning_path': 'trip',
+        'trip_cities': 'rome,amalfi',
+        'days_until_trip': 24,
+        'biggest_fear': 'being_rude',
+        'level': 'A0',
+        'daily_minutes': 5,
+      });
+      expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    });
+  }
   testWidgets('trip path: plan, mic, café, win, then Today', (t) async {
     await pumpApp(t);
     await tripToReminder(t);
@@ -418,6 +466,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('win-continue')), findsOneWidget);
     await tapText(t, 'Continue');
+    expect(offers.calls, ['onboarding_win']);
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['onboardingRoleplayDone'], isTrue);
   });
@@ -441,5 +490,6 @@ void main() {
     expect((await db.doc('users/u1').get()).exists, isTrue);
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
     expect(mic.requests, 1);
+    expect(offers.calls, ['review', 'onboarding_win']);
   });
 }

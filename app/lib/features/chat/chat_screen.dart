@@ -12,6 +12,8 @@ import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../gatto/gatto_avatar.dart';
 import '../journey/journey_progress.dart';
+import '../paywall/paywall_service.dart';
+import '../paywall/paywall_attributes.dart';
 import 'chat_api.dart';
 import 'chat_transport.dart';
 
@@ -221,6 +223,19 @@ class _ChatViewState extends ConsumerState<_ChatView> {
             focusWordId: widget.focusWordId,
           );
     } on ChatLimitReached catch (e) {
+      if (mounted && widget.mode == ChatMode.free) {
+        final profile = ref.read(profileProvider).value;
+        try {
+          await ref
+              .read(paywallServiceProvider)
+              .present(
+                'free_chat_limit',
+                profile == null
+                    ? {}
+                    : paywallAttributes(profile, ref.read(nowProvider)()),
+              );
+        } catch (_) {}
+      }
       if (mounted) {
         setState(() {
           _limitMessage = e.message;

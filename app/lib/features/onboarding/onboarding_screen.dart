@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/analytics.dart';
+import '../../data/purchases.dart';
+import '../../data/review_prompt.dart';
+import '../paywall/paywall_attributes.dart';
+import '../paywall/paywall_service.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/time/local_date.dart';
 import '../../domain/user/trip_countdown.dart';
@@ -286,7 +290,51 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Future<void> _save() async {
+  bool _paywallShown = false;
+
+  UserProfile _draftProfile() => UserProfile(
+    name: _name,
+    reason: _reason,
+    interests: List.of(_interests),
+    measuredLevel: _level.name,
+    dailyMinutes: _minutes,
+    reminderTime: _reminder,
+    timezone: DateTime.now().timeZoneName,
+    streak: const StreakState.initial(),
+    path: _path,
+    tripCities: List.of(_cities),
+    tripDate: _tripDate,
+    biggestFear: _fear,
+    onboardingRoleplayDone: _cafe != null,
+  );
+
+  Future<void> _winContinue() async {
+    if (_saving) return;
+    if (_paywallShown) return _save();
+    _paywallShown = true;
+    setState(() => _saving = true);
+    final draft = _draftProfile();
+    final wall = ref.read(paywallServiceProvider);
+    final attributes = paywallAttributes(draft, ref.read(nowProvider)());
+    ref.read(purchasesProvider).setTripDate(draft.tripDate);
+    if (!_cafe!.timedOut) {
+      try {
+        await ref
+            .read(reviewPromptProvider)
+            .request()
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    try {
+      await wall.present('onboarding_win', attributes);
+    } catch (_) {}
+    if (!mounted) return;
+    _saving = false;
+    await _save(draft);
+  }
+
+  Future<void> _save([UserProfile? draft]) async {
     if (_saving) return;
     setState(() {
       _saving = true;
@@ -304,21 +352,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       await ref
           .read(userRepositoryProvider)
           .saveOnboarding(
-            UserProfile(
-              name: _name,
-              reason: _reason,
-              interests: List.of(_interests),
-              measuredLevel: _level.name,
-              dailyMinutes: _minutes,
-              reminderTime: _reminder,
-              timezone: reminder.timezone ?? DateTime.now().timeZoneName,
-              streak: const StreakState.initial(),
-              path: _path,
-              tripCities: List.of(_cities),
-              tripDate: _tripDate,
-              biggestFear: _fear,
-              onboardingRoleplayDone: _cafe != null,
-            ),
+            (draft ?? _draftProfile()).copyWith(timezone: reminder.timezone),
           );
     } catch (_) {
       if (mounted) {
@@ -357,7 +391,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 phrases: cafe.phrases,
                 completed: !cafe.timedOut,
                 busy: _saving,
-                onContinue: _save,
+                onContinue: _winContinue,
               ),
             ),
             if (_saveError)

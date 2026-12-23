@@ -7,6 +7,12 @@ import 'package:viaggio/domain/progress/daily_flow.dart';
 import '../support/recording_analytics.dart';
 
 void main() {
+  test('fan out isolates a broken destination', () async {
+    final sink = RecordingAnalytics();
+    await FanOutAnalytics([_Broken(), sink])
+        .log('purchase', {'product_id': 'gatto_annual'});
+    expect(sink.named('purchase'), hasLength(1));
+  });
   test('typed helpers emit the exact event names and params', () {
     final a = RecordingAnalytics();
     a.onboardingStep('name');

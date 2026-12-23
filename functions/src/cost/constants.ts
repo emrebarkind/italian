@@ -5,6 +5,8 @@
 // estimate at these rates.
 import { logicalModel } from '../llm/models.js'
 
+export const PAID_CHAT_MINUTES_PER_DAY = 30
+
 /** USD per million tokens. Add a row before switching a role to a new model. */
 export const CLAUDE_USD_PER_MTOK: Record<string, { input: number; output: number }> = {
   // Current model for every role.

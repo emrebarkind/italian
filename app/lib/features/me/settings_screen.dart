@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../data/purchases.dart';
 import '../reminders/reminder_scheduler.dart';
 
 /// Settings: the daily reminder time.
@@ -50,6 +51,25 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
+          ListTile(
+            title: const Text('Restore purchases'),
+            leading: const Icon(Icons.restore),
+            onTap: () async {
+              String message;
+              try {
+                final restored = await ref.read(purchasesProvider).restore();
+                message = restored
+                    ? 'Purchases restored.'
+                    : 'No active purchases found.';
+              } catch (_) {
+                message = 'Could not restore purchases. Try again.';
+              }
+              if (context.mounted) {
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(message)));
+              }
+            },
+          ),
           ListTile(
             key: const ValueKey('reminder-time'),
             leading: const Icon(Icons.notifications_outlined),
