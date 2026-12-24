@@ -52,6 +52,9 @@ export async function speakTurn(deps: SpeakTurnDeps, req: SpeakRequest, res: Spe
   if (!snap.exists || line?.role !== 'gatto' || typeof line.text !== 'string' || !line.text.trim()) return fail(res, 404)
   const text = line.text.trim()
 
+  // The cache check and the TTS request start together; a hit just drops the stream.
+  const streaming = deps.stream(text)
+  streaming.catch(() => {})
   const cached = await readCachedSpeech(deps.db, text)
   if (cached) {
     res.setHeader('content-type', 'audio/mpeg')
@@ -63,7 +66,7 @@ export async function speakTurn(deps: SpeakTurnDeps, req: SpeakRequest, res: Spe
 
   let audio: AsyncIterable<Uint8Array>
   try {
-    audio = await deps.stream(text)
+    audio = await streaming
   } catch (e) {
     console.error('speakTurn TTS failed', sessionId, e)
     return fail(res, 502)

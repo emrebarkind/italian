@@ -284,7 +284,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
   try {
     res = await deps.anthropic.messages.create({
       model: CHAT_MODEL,
-      max_tokens: 300,
+      max_tokens: 160,
       system: typeof s.systemPrompt === 'string' ? s.systemPrompt : '',
       messages: claudeMessages(history, instruction),
     })
