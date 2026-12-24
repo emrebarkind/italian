@@ -793,19 +793,31 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                         ),
                         if (_phrases.isNotEmpty) ...[
                           const SizedBox(height: GattoSpace.sm),
-                          Wrap(
-                            spacing: GattoSpace.md,
-                            runSpacing: GattoSpace.xs,
-                            children: [
-                              for (var i = 0; i < _phrases.length; i++)
-                                _TargetPhrase(
-                                  key: ValueKey('chat-target-$i'),
-                                  index: i,
-                                  phrase: _phrases[i],
-                                  said: _said.contains(i),
-                                ),
-                            ],
+                          // Only a counter up front; a phrase appears, ticked,
+                          // once the learner has said it (the fading hint
+                          // keeps the rest hidden).
+                          Text(
+                            '${_said.length}/${_phrases.length} phrases used',
+                            key: const ValueKey('chat-target-count'),
+                            style: text.bodySmall,
                           ),
+                          if (_said.isNotEmpty) ...[
+                            const SizedBox(height: GattoSpace.xs),
+                            Wrap(
+                              spacing: GattoSpace.md,
+                              runSpacing: GattoSpace.xs,
+                              children: [
+                                for (var i = 0; i < _phrases.length; i++)
+                                  if (_said.contains(i))
+                                    _TargetPhrase(
+                                      key: ValueKey('chat-target-$i'),
+                                      index: i,
+                                      phrase: _phrases[i],
+                                      said: true,
+                                    ),
+                              ],
+                            ),
+                          ],
                         ],
                       ],
                     ),
@@ -1138,10 +1150,8 @@ class _TargetPhrase extends StatelessWidget {
           const SizedBox(width: GattoSpace.xs),
           Text(
             phrase,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: said ? c.textMuted : c.text,
-              decoration: said ? TextDecoration.lineThrough : null,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: c.text),
           ),
         ],
       ),

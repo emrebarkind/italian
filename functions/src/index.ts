@@ -20,10 +20,12 @@ import { DEFAULT_MAX_CALL_SECONDS } from './chat/agentConfig.js'
 import { handlePostCall } from './chat/postCallWebhook.js'
 import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
-import { ALT_STT_MODEL, speak, transcribe } from './voice/openrouter.js'
+import { ALT_STT_MODEL, speak, speakStream, TTS_USD_PER_CHAR, transcribe } from './voice/openrouter.js'
 import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
 import { cachedSpeak } from './voice/ttsCache.js'
 import { voicePattern as voicePatternCore } from './lesson/voicePattern.js'
+import { speakTurn as speakTurnCore } from './voice/speakTurn.js'
+import { getAuth } from 'firebase-admin/auth'
 import { assessPronunciation, warmUp } from './voice/pronunciation.js'
 import { writingFeedback as writingFeedbackCore } from './writing/writingFeedback.js'
 import {
@@ -205,3 +207,18 @@ export const voicePattern = onCall({ secrets: [OPENROUTER_API_KEY], timeoutSecon
     request.data,
   ),
 )
+
+/** Streams Gatto's line as mp3; the app plays it as the first bytes arrive. */
+export const speakTurn = onRequest({ secrets: [OPENROUTER_API_KEY], timeoutSeconds: 60, invoker: 'public' }, async (req, res) => {
+  await speakTurnCore(
+    {
+      db: getFirestore(),
+      verifyIdToken: async (t) => (await getAuth().verifyIdToken(t)).uid,
+      stream: (text) => speakStream({ text, apiKey: OPENROUTER_API_KEY.value() }),
+      usdPerChar: TTS_USD_PER_CHAR,
+      now: () => new Date(),
+    },
+    { method: req.method, authorization: req.get('Authorization'), query: req.query as Record<string, unknown> },
+    res,
+  )
+})

@@ -6,8 +6,8 @@ import type { AudioFormat } from './openrouter.js'
 
 /** Short answers only (about 20 s of m4a). */
 export const MAX_SHORT_AUDIO_BASE64 = 700_000
-/** Guards the key against abuse; onboarding needs a handful. */
-export const DAILY_TRANSCRIBE_LIMIT = 40
+/** Guards the key against abuse; a day's speaking ladder and review need many (owner: 150). */
+export const DAILY_TRANSCRIBE_LIMIT = 150
 const FORMATS: readonly AudioFormat[] = ['m4a', 'wav', 'mp3', 'aac', 'webm', 'ogg', 'flac']
 
 export interface TranscribeSpeechDeps {

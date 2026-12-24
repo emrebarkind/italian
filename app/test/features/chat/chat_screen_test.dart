@@ -525,25 +525,30 @@ void main() {
     expect(hintText('Starts with: B…'), findsOneWidget);
   });
 
-  testWidgets("the task card lists today's phrases and ticks the ones said", (
-    t,
-  ) async {
-    await pump(t);
-    for (var i = 0; i < 4; i++) {
-      expect(find.byKey(ValueKey('chat-target-$i')), findsOneWidget);
-      expect(find.byKey(ValueKey('chat-target-tick-$i')), findsNothing);
-    }
-    transport.emit(const UserTranscript('Ciao, mi chiamo Emre.'));
-    await t.pump();
-    expect(find.byKey(const ValueKey('chat-target-tick-1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('chat-target-tick-0')), findsNothing);
-    transport.emit(const UserTranscript('grazie mille'));
-    await t.pump();
-    expect(find.byKey(const ValueKey('chat-target-tick-3')), findsOneWidget);
-    // The hint skips what was said.
-    await tapHint(t);
-    expect(hintText('Starts with: B…'), findsOneWidget);
-  });
+  testWidgets(
+    "the task card counts today's phrases and reveals each once said",
+    (t) async {
+      await pump(t);
+      // Owner: the card shows only a counter, never the phrases up front
+      // (that would give away what the fading hint holds back).
+      expect(find.text('0/4 phrases used'), findsOneWidget);
+      for (var i = 0; i < 4; i++) {
+        expect(find.byKey(ValueKey('chat-target-$i')), findsNothing);
+      }
+      transport.emit(const UserTranscript('Ciao, mi chiamo Emre.'));
+      await t.pump();
+      expect(find.text('1/4 phrases used'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-target-tick-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-target-0')), findsNothing);
+      transport.emit(const UserTranscript('grazie mille'));
+      await t.pump();
+      expect(find.text('2/4 phrases used'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-target-tick-3')), findsOneWidget);
+      // The hint skips what was said.
+      await tapHint(t);
+      expect(hintText('Starts with: B…'), findsOneWidget);
+    },
+  );
 
   testWidgets('every phrase said: the hint says bravo', (t) async {
     await pump(t);

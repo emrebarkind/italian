@@ -32,6 +32,10 @@ describe('turnInstruction', () => {
     expect(t).toContain('Did you mean "Io sono stanco?"')
   })
 
+  it('always asks for a short reply', () => {
+    expect(turnInstruction({ decision: { action: 'none', showRuleCard: false }, wrapUp: false })).toMatch(/at most two short sentences/)
+  })
+
   it('wrap-up overrides: goodbye with the end marker; otherwise never end', () => {
     expect(turnInstruction({ decision: { action: 'none', showRuleCard: false }, wrapUp: true })).toContain('<end/>')
     expect(turnInstruction({ decision: { action: 'none', showRuleCard: false }, wrapUp: false })).toMatch(/do not say goodbye/i)

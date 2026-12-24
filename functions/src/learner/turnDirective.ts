@@ -44,5 +44,6 @@ export function turnInstruction(i: {
   const ending = i.wrapUp
     ? 'Then wrap up warmly in one sentence, say goodbye ("Ciao, a presto!") and write <end/> after your last word.'
     : 'Do not say goodbye or end the chat.'
-  return `${correction} ${ending}`
+  // Short replies keep turns fast (owner rule: under 4 s) and leave room for the learner.
+  return `${correction} ${ending} Keep your whole reply to at most two short sentences.`
 }
