@@ -19,7 +19,14 @@ import { ALT_STT_MODEL, speak, transcribe } from './voice/openrouter.js'
 import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
 import { cachedSpeak } from './voice/ttsCache.js'
 import { writingFeedback as writingFeedbackCore } from './writing/writingFeedback.js'
-import { createLlmClient, DEFAULT_AWS_REGION, llmProviderFromEnv, llmSecretNames } from './llm/client.js'
+import {
+  createLlmClient,
+  createOpenRouterClaude,
+  DEFAULT_AWS_REGION,
+  llmProviderFromEnv,
+  llmSecretNames,
+  withFallback,
+} from './llm/client.js'
 
 initializeApp()
 
@@ -34,13 +41,18 @@ initializeApp()
 const LLM_PROVIDER = llmProviderFromEnv()
 const AWS_REGION = defineString('AWS_REGION', { default: DEFAULT_AWS_REGION })
 const LLM_SECRETS = new Map(llmSecretNames(LLM_PROVIDER).map((n) => [n, defineSecret(n)]))
-const llmSecrets = [...LLM_SECRETS.values()]
+/** OpenRouter key: push-to-talk speech, and Claude when Bedrock is out of capacity. Server-side only. */
+const OPENROUTER_API_KEY = defineSecret('OPENROUTER_API_KEY')
+const llmSecrets = [...LLM_SECRETS.values(), OPENROUTER_API_KEY]
 const llmClient = () =>
-  createLlmClient({
-    provider: LLM_PROVIDER,
-    awsRegion: AWS_REGION.value(),
-    secret: (name) => LLM_SECRETS.get(name)?.value() ?? '',
-  })
+  withFallback(
+    createLlmClient({
+      provider: LLM_PROVIDER,
+      awsRegion: AWS_REGION.value(),
+      secret: (name) => LLM_SECRETS.get(name)?.value() ?? '',
+    }),
+    OPENROUTER_API_KEY.value() ? createOpenRouterClaude(OPENROUTER_API_KEY.value()) : null,
+  )
 const ELEVENLABS_API_KEY = defineSecret('ELEVENLABS_API_KEY')
 const REVENUECAT_WEBHOOK_AUTH = defineSecret('REVENUECAT_WEBHOOK_AUTH')
 
@@ -125,8 +137,6 @@ export const postCallWebhook = onRequest(
   },
 )
 
-/** OpenRouter key for push-to-talk speech (Whisper STT, MAI-Voice TTS). Server-side only. */
-const OPENROUTER_API_KEY = defineSecret('OPENROUTER_API_KEY')
 
 const chatTurnDeps = (): ChatTurnDeps => ({
   db: getFirestore(),
@@ -140,11 +150,11 @@ const chatTurnDeps = (): ChatTurnDeps => ({
   now: () => new Date(),
 })
 
-export const chatTurn = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 60, invoker: 'public' }, (request) =>
+export const chatTurn = onCall({ secrets: llmSecrets, timeoutSeconds: 60, invoker: 'public' }, (request) =>
   chatTurnCore(chatTurnDeps(), request.auth?.uid, request.data),
 )
 
-export const endChat = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 120, invoker: 'public' }, (request) =>
+export const endChat = onCall({ secrets: llmSecrets, timeoutSeconds: 120, invoker: 'public' }, (request) =>
   endChatCore(chatTurnDeps(), request.auth?.uid, request.data),
 )
 
