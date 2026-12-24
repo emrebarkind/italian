@@ -31,12 +31,13 @@ void main() {
     WidgetTester t, {
     bool withNotice = true,
     bool withBridge = true,
+    String dayId = 'rome-1',
   }) async {
     await repo.markStepDone('rome-1', FlowStep.listen);
     await t.binding.setSurfaceSize(const Size(430, 1400));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
-      initialLocation: '/day/rome-1/notice',
+      initialLocation: '/day/$dayId/notice',
       routes: [
         GoRoute(
           path: '/day/:dayId/notice',
@@ -65,6 +66,18 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+  }
+
+  for (final (name, dayId, withNotice) in [
+    ('a lesson that does not exist', 'nope', true),
+    ('a day with nothing to notice', 'rome-1', false),
+  ]) {
+    testWidgets('$name leads back to Course', (t) async {
+      await pump(t, dayId: dayId, withNotice: withNotice);
+      await t.tap(find.text('Back to Course'));
+      await t.pumpAndSettle();
+      expect(router.state.uri.path, '/course');
+    });
   }
 
   testWidgets('shows the question and story examples; the rule is hidden', (

@@ -39,7 +39,7 @@ class StoryScreen extends ConsumerWidget {
     if (key == null) {
       body = GattoStateView(
         title: 'This day does not exist.',
-        actionLabel: 'Back to today',
+        actionLabel: 'Back to Course',
         onAction: toCourse,
       );
     } else {
@@ -57,7 +57,7 @@ class StoryScreen extends ConsumerWidget {
               if (day.story == null) {
                 return GattoStateView(
                   title: 'This story is not ready yet.',
-                  actionLabel: 'Back to today',
+                  actionLabel: 'Back to Course',
                   onAction: toCourse,
                 );
               }

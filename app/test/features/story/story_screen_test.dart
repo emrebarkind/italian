@@ -40,12 +40,13 @@ void main() {
     bool gameDone = true,
     UserRepository? userRepo,
     List<LessonPattern>? patterns,
+    String dayId = 'rome-1',
   }) async {
     if (gameDone) await repo.markStepDone('rome-1', FlowStep.say);
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
-      initialLocation: '/day/rome-1/story',
+      initialLocation: '/day/$dayId/story',
       routes: [
         GoRoute(
           path: '/day/:dayId/story',
@@ -276,6 +277,18 @@ void main() {
     await t.pumpAndSettle();
     expect((await db.collection('users/u1/skills').get()).docs, isEmpty);
   });
+
+  for (final (name, dayId, story) in [
+    ('a day that does not exist', 'nope', null),
+    ('a story that is not ready', 'rome-1', (Story _) => null),
+  ]) {
+    testWidgets('$name leads back to Course', (t) async {
+      await pump(t, dayId: dayId, story: story);
+      await t.tap(find.text('Back to Course'));
+      await t.pumpAndSettle();
+      expect(router.state.uri.path, '/course');
+    });
+  }
 
   testWidgets('opened without history, the back arrow goes to Course', (
     t,

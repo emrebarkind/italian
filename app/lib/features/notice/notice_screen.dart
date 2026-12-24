@@ -33,7 +33,7 @@ class NoticeScreen extends ConsumerWidget {
       body: key == null
           ? GattoStateView(
               title: 'This lesson does not exist.',
-              actionLabel: 'Back to today',
+              actionLabel: 'Back to Course',
               onAction: toCourse,
             )
           : ref
@@ -52,7 +52,7 @@ class NoticeScreen extends ConsumerWidget {
                     if (notice == null) {
                       return GattoStateView(
                         title: 'Nothing to notice today.',
-                        actionLabel: 'Back to today',
+                        actionLabel: 'Back to Course',
                         onAction: toCourse,
                       );
                     }
