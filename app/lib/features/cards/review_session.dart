@@ -492,7 +492,8 @@ Widget _grades(void Function(ReviewGrade) onGrade) => Row(
 );
 
 /// A pattern card: the learner's mistake on the front, the better
-/// sentence on the back.
+/// sentence on the back. A chunk saved from a lesson has no mistake: its
+/// English is on the front and the Italian on the back.
 class _PatternCardView extends StatelessWidget {
   const _PatternCardView({
     required this.card,
@@ -533,13 +534,13 @@ class _PatternCardView extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      'You said: ${card.back}',
+                      card.lessonChunk ? card.back! : 'You said: ${card.back}',
                       style: text.titleMedium,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Say it better',
+                      card.lessonChunk ? 'Say it in Italian' : 'Say it better',
                       style: text.headlineSmall,
                       textAlign: TextAlign.center,
                     ),

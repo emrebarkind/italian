@@ -1,9 +1,12 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/region_palette.dart';
+import '../../app/gatto_colors.dart';
 import '../../domain/content/models.dart';
+import '../../ui/gatto_button.dart';
+import 'gloss_sheet.dart';
 
-/// Bottom sheet for a tapped story word.
+/// Bottom sheet for a tapped vocabulary word of the day.
 class WordSheet extends StatelessWidget {
   const WordSheet({
     super.key,
@@ -11,6 +14,8 @@ class WordSheet extends StatelessWidget {
     required this.onAddToCards,
     required this.onAskGatto,
     this.onPlayAudio,
+    this.chunk,
+    this.onSaveChunk,
   });
 
   final Word word;
@@ -20,15 +25,25 @@ class WordSheet extends StatelessWidget {
   /// Null when the word has no recording.
   final VoidCallback? onPlayAudio;
 
+  /// The lesson chunk the word sits in, in the story; null when none.
+  final LessonPattern? chunk;
+  final VoidCallback? onSaveChunk;
+
   @override
   Widget build(BuildContext context) {
+    final c = GattoColors.of(context);
     final text = Theme.of(context).textTheme;
     final shown = word.article == null
         ? word.italian
         : '${word.article} ${word.italian}';
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          GattoSpace.xl,
+          GattoSpace.sm,
+          GattoSpace.xl,
+          GattoSpace.page,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,47 +55,49 @@ class WordSheet extends StatelessWidget {
                   IconButton(
                     tooltip: 'Play pronunciation',
                     onPressed: onPlayAudio,
-                    icon: const Icon(Icons.volume_up_outlined),
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    icon: Icon(CupertinoIcons.speaker_2, color: c.text),
                   ),
               ],
             ),
             Text(
               word.ipa,
-              style: text.bodyMedium?.copyWith(
-                color: AppColors.ink.withValues(alpha: .7),
-              ),
+              style: text.bodyMedium?.copyWith(color: c.textMuted),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: GattoSpace.md),
             Text(word.english, style: text.titleLarge),
             Text(
               word.partOfSpeech,
-              style: text.labelMedium?.copyWith(
-                fontStyle: FontStyle.italic,
-                letterSpacing: .6,
-              ),
+              style: text.bodySmall?.copyWith(fontStyle: FontStyle.italic),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: GattoSpace.md),
             Text(word.exampleIt, style: text.bodyLarge),
             Text(
               word.exampleEn,
-              style: text.bodyMedium?.copyWith(
-                color: AppColors.ink.withValues(alpha: .7),
-              ),
+              style: text.bodyMedium?.copyWith(color: c.textMuted),
             ),
-            const SizedBox(height: 20),
+            if (chunk != null) ...[
+              const SizedBox(height: GattoSpace.lg),
+              LessonChunkBlock(chunk: chunk!, onSave: onSaveChunk),
+            ],
+            const SizedBox(height: GattoSpace.page),
             Row(
               children: [
                 Expanded(
-                  child: FilledButton(
+                  child: GattoButton(
+                    label: 'Add to cards',
                     onPressed: onAddToCards,
-                    child: const Text('Add to cards'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: GattoSpace.md),
                 Expanded(
-                  child: OutlinedButton(
+                  child: GattoButton(
+                    label: 'Ask Gatto',
+                    kind: GattoButtonKind.quiet,
                     onPressed: onAskGatto,
-                    child: const Text('Ask Gatto'),
                   ),
                 ),
               ],

@@ -23,6 +23,8 @@ class FakeContentRepository implements ContentRepository {
     this.failDay = false,
     this.wordsWithoutMedia = false,
     this.withNotice = false,
+    this.withBridge = true,
+    this.patterns,
     this.exam,
     Set<int>? failDays,
     Set<int>? notApprovedDays,
@@ -40,6 +42,12 @@ class FakeContentRepository implements ContentRepository {
   /// Keeps the fixture's notice and patterns (five-step day). Off by
   /// default: most tests use a day without a Notice step.
   final bool withNotice;
+
+  /// With [withNotice], keeps the fixture's Notice bridge too.
+  final bool withBridge;
+
+  /// The day's patterns, whatever [withNotice] says.
+  final List<LessonPattern>? patterns;
 
   /// The approved unit exam; null means none is approved.
   final UnitExam? exam;
@@ -114,7 +122,8 @@ class FakeContentRepository implements ContentRepository {
       chat: base.chat,
       grammarFocus: withNotice ? base.grammarFocus : null,
       notice: withNotice ? base.notice : null,
-      patterns: withNotice ? base.patterns : const [],
+      bridge: withNotice && withBridge ? base.bridge : null,
+      patterns: patterns ?? (withNotice ? base.patterns : const []),
     );
   }
 }
@@ -171,6 +180,10 @@ class FakeNarrationPlayer implements NarrationPlayer {
 
   @override
   Future<void> pause() async => calls.add('pause');
+
+  @override
+  Future<void> seek(Duration position) async =>
+      calls.add('seek:${position.inMilliseconds}');
 
   @override
   Future<void> setSpeed(double s) async {

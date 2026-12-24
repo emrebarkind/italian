@@ -10,6 +10,7 @@ import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/notice/notice_screen.dart';
+import 'package:viaggio/ui/gatto_stage.dart';
 
 import '../../support/fakes.dart';
 import '../../support/recording_analytics.dart';
@@ -26,7 +27,11 @@ void main() {
     analytics = RecordingAnalytics();
   });
 
-  Future<void> pump(WidgetTester t, {bool withNotice = true}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    bool withNotice = true,
+    bool withBridge = true,
+  }) async {
     await repo.markStepDone('rome-1', FlowStep.listen);
     await t.binding.setSurfaceSize(const Size(430, 1400));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -46,7 +51,10 @@ void main() {
           userRepositoryProvider.overrideWithValue(repo),
           analyticsProvider.overrideWithValue(analytics),
           contentRepositoryProvider.overrideWithValue(
-            FakeContentRepository(withNotice: withNotice),
+            FakeContentRepository(
+              withNotice: withNotice,
+              withBridge: withBridge,
+            ),
           ),
           nowProvider.overrideWithValue(() => DateTime(2026, 12, 22, 9)),
         ],
@@ -91,6 +99,50 @@ void main() {
     expect(day['doneSteps'], ['listen', 'notice']);
     expect(analytics.named('flow_step_complete').single['step'], 'notice');
     expect(find.text('at /today'), findsOneWidget);
+  });
+
+  testWidgets('Gatto says the bridge at the top when the day has one', (
+    t,
+  ) async {
+    await pump(t);
+    final bridge = find.byKey(const ValueKey('notice-bridge'));
+    expect(bridge, findsOneWidget);
+    expect(
+      find.descendant(
+        of: bridge,
+        matching: find.textContaining('In English you say'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: bridge, matching: find.byType(GattoPortrait)),
+      findsOneWidget,
+    );
+    final top = t.getTopLeft(bridge).dy;
+    expect(
+      top,
+      lessThan(
+        t
+            .getTopLeft(
+              find.text(
+                'How do people in the story say who they are? Find two ways.',
+              ),
+            )
+            .dy,
+      ),
+    );
+  });
+
+  testWidgets('without a bridge the screen shows no bridge or placeholder', (
+    t,
+  ) async {
+    await pump(t, withBridge: false);
+    expect(find.byKey(const ValueKey('notice-bridge')), findsNothing);
+    expect(find.byType(GattoPortrait), findsNothing);
+    expect(
+      find.text('How do people in the story say who they are? Find two ways.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a day without notice content says so', (t) async {

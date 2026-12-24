@@ -30,7 +30,7 @@ Small Gatto moments (rows, snack bars, state views) use `GattoPortrait`, a circl
 
 | Unit | Character | Who |
 |---|---|---|
-| Rome (onboarding and the start) | Signor Marco | A warm barista at his morning bar |
+| Rome (onboarding and the start) | Signor Paolo | A warm barista at his morning bar |
 | Florence (`tuscany`) | Giulia | A bookshop and gallery owner |
 | Naples | Enzo | A big-hearted trattoria chef |
 | Milan | Matteo | A modern designer |

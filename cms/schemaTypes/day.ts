@@ -49,6 +49,15 @@ export const day = defineType({
       rows: 3,
     }),
     defineField({
+      name: 'bridge',
+      title: 'Notice: bridge',
+      description:
+        "Optional. One or two sentences Gatto says at the top of Notice, linking today's grammar to something the learner already knows in English.",
+      type: 'text',
+      rows: 2,
+      validation: (r) => r.max(240),
+    }),
+    defineField({
       name: 'patterns',
       title: 'Patterns',
       description: 'Useful sentences the day teaches.',

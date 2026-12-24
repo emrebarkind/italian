@@ -158,6 +158,32 @@ void main() {
     expect(doc['kind'], 'pattern');
   });
 
+  testWidgets('a saved lesson chunk asks for the Italian, never "You said"', (
+    t,
+  ) async {
+    await saveProfile();
+    await db.doc('users/u1/cards/p_2d7e4a90bf47').set({
+      'cardId': 'p_2d7e4a90bf47',
+      'kind': 'pattern',
+      'lessonChunk': true,
+      'front': 'Un caffè, per favore.',
+      'back': 'A coffee, please.',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'story',
+    });
+    await pump(t);
+    expect(find.textContaining('You said'), findsNothing);
+    expect(find.text('A coffee, please.'), findsOneWidget);
+    expect(find.text('Say it in Italian'), findsOneWidget);
+    expect(find.text('Un caffè, per favore.'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('card-front')));
+    await settle(t);
+    expect(find.text('Un caffè, per favore.'), findsOneWidget);
+  });
+
   testWidgets('a frequent mistake is reviewed first', (t) async {
     await saveProfile();
     Future<void> pattern(

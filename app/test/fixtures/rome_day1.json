@@ -8,6 +8,7 @@
     "conceptIds": ["it.essere.presente", null],
     "noticeQuestion": "How do people in the story say who they are? Find two ways.",
     "noticeRule": "\"Mi chiamo\" and \"sono\" both tell your name. \"Sono\" comes from essere, to be.",
+    "bridge": "In English you say \"I am Sam\". Italian has its own \"I am\": sono.",
     "patterns": [
       { "italian": "Ciao, mi chiamo Sam.", "english": "Hi, my name is Sam." },
       { "italian": "Piacere!", "english": "Nice to meet you!" },

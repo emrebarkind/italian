@@ -153,6 +153,7 @@ String approvedDayQuery(String regionId, int number) =>
   grammarFocus,
   noticeQuestion,
   noticeRule,
+  bridge,
   "patterns": patterns[]{italian, english},
   "conceptIds": concepts[@->$_approved]->conceptId,
   "words": words[@->$_approved]->$_wordProjection,
