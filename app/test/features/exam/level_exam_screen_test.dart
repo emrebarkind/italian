@@ -9,6 +9,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/assessment/unit_exam.dart';
+import 'package:viaggio/domain/curriculum/cefr.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/exam/level_exam_screen.dart';
 import 'package:viaggio/features/writing/writing_api.dart';
@@ -16,18 +17,23 @@ import 'package:viaggio/features/writing/writing_api.dart';
 import '../../support/exam_fixture.dart';
 import '../../support/fakes.dart';
 
-/// Counts profile saves; [saving] replaces the write itself.
-class _ProfileSaves extends UserRepository {
-  _ProfileSaves({required super.firestore, required super.uid, this.saving});
+/// Counts level raises; [saving] replaces the write itself. The whole
+/// profile must never be saved here.
+class _LevelRaises extends UserRepository {
+  _LevelRaises({required super.firestore, required super.uid, this.saving});
 
   final Future<void> Function()? saving;
   int count = 0;
 
   @override
-  Future<void> saveProfile(UserProfile p) {
+  Future<void> raiseLevel(Cefr passed) {
     count++;
-    return saving?.call() ?? super.saveProfile(p);
+    return saving?.call() ?? super.raiseLevel(passed);
   }
+
+  @override
+  Future<void> saveProfile(UserProfile p) =>
+      throw StateError('the exam saved the whole profile');
 }
 
 class _GoodWriting implements WritingApi {
@@ -45,11 +51,11 @@ class _GoodWriting implements WritingApi {
 
 void main() {
   late FakeFirebaseFirestore db;
-  late _ProfileSaves repo;
+  late _LevelRaises repo;
 
   setUp(() async {
     db = FakeFirebaseFirestore();
-    repo = _ProfileSaves(firestore: db, uid: 'u1');
+    repo = _LevelRaises(firestore: db, uid: 'u1');
     await db.doc('users/u1').set({
       'name': 'Emre',
       'interests': <String>[],
@@ -163,13 +169,16 @@ void main() {
     t,
   ) async {
     await db.doc('users/u1').update({'measuredLevel': 'a1'});
+    var writes = -1; // The first snapshot is the current document.
+    final sub = db.doc('users/u1').snapshots().listen((_) => writes++);
+    addTearDown(sub.cancel);
     await takeExam(t);
     expect(await savedLevel(), 'a1');
-    expect(repo.count, 0);
+    expect(writes, 0);
   });
 
   testWidgets('a failing level save does not break the result', (t) async {
-    repo = _ProfileSaves(
+    repo = _LevelRaises(
       firestore: db,
       uid: 'u1',
       saving: () => Future.error(StateError('offline')),
@@ -190,7 +199,7 @@ void main() {
   });
 
   testWidgets('the result does not wait for the level to be saved', (t) async {
-    repo = _ProfileSaves(
+    repo = _LevelRaises(
       firestore: db,
       uid: 'u1',
       saving: () => Completer<void>().future,

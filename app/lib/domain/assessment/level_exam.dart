@@ -5,6 +5,11 @@ import 'unit_exam.dart';
 /// The id a level exam's result is stored under (`users/{uid}/exams`).
 String levelExamId(Cefr level) => 'level-${level.name}';
 
+/// The highest level whose exam is passed in [results], or null.
+Cefr? highestPassedLevel(Map<String, ExamResult> results) => Cefr.values
+    .where((l) => results[levelExamId(l)]?.passed ?? false)
+    .lastOrNull;
+
 /// The level exam opens once every unit of [level] has a passed exam. A
 /// level without units never opens.
 bool levelExamUnlocked(

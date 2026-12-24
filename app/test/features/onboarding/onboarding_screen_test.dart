@@ -305,6 +305,7 @@ void main() {
     expect(d.containsKey('reason'), isFalse);
     expect(d['interests'], ['food', 'history']);
     expect(d['measuredLevel'], 'b1');
+    expect(d['placementLevel'], 'b1');
     expect(d['selfLevel'], 'few_words');
     expect(d['reviewPromptAnswer'], 'not_yet');
     expect(d['highlightedPlan'], 'annual');

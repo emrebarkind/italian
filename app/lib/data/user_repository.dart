@@ -5,6 +5,7 @@ import '../domain/assessment/skill.dart';
 import '../domain/assessment/unit_exam.dart';
 import '../domain/cards/card_schedule.dart';
 import '../domain/cards/fsrs.dart';
+import '../domain/curriculum/cefr.dart';
 import '../domain/progress/daily_flow.dart';
 import '../domain/progress/streak.dart';
 import '../domain/speech/phrase_match.dart';
@@ -111,8 +112,38 @@ class UserRepository {
 
   /// Saves onboarding answers without touching the streak: a returning user
   /// who onboards again keeps it, and a new user reads back the initial one.
-  Future<void> saveOnboarding(UserProfile p) =>
-      _user.set(_profileFields(p), SetOptions(merge: true));
+  /// The first onboarding also stores the level the learner starts at, as
+  /// `placementLevel`; the success report reads it. It is never changed, and
+  /// [saveProfile] does not know it.
+  Future<void> saveOnboarding(UserProfile p) async {
+    var firstLevel = false;
+    try {
+      firstLevel = (await _user.get()).data()?['placementLevel'] == null;
+    } on Object {
+      // Unknown: [raiseLevel] fills it in when it is missing.
+    }
+    await _user.set({
+      ..._profileFields(p),
+      if (firstLevel) 'placementLevel': p.measuredLevel.toLowerCase(),
+    }, SetOptions(merge: true));
+  }
+
+  /// Raises the stored level after the [passed] level exam. Writes only the
+  /// level, and only when it changes; the old one becomes `placementLevel` if
+  /// none is stored (see [saveOnboarding]). A transaction, so a stale cache can
+  /// never lower a level another device has raised; it fails offline.
+  Future<void> raiseLevel(Cefr passed) => _db.runTransaction((tx) async {
+    final stored = (await tx.get(_user)).data();
+    final current = stored?['measuredLevel'];
+    if (current is! String) return;
+    final level = levelAfterPassing(passed, current);
+    if (level == current.toLowerCase()) return;
+    tx.update(_user, {
+      'measuredLevel': level,
+      if (stored?['placementLevel'] == null)
+        'placementLevel': current.toLowerCase(),
+    });
+  });
 
   static Map<String, Object?> _profileFields(UserProfile p) => {
     'name': p.name,

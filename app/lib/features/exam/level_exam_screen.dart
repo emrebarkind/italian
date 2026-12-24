@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/progress_retry.dart';
 import '../../app/providers.dart';
 import '../../data/content_repository.dart';
-import '../../data/user_repository.dart';
 import '../../domain/assessment/level_exam.dart';
 import '../../domain/curriculum/cefr.dart';
 import '../../domain/curriculum/units.dart';
@@ -57,7 +56,9 @@ class LevelExamScreen extends ConsumerWidget {
               title: '$label level exam',
               name: label,
               exam: exam,
-              onPassed: (_) => _raiseLevel(repo, cefr),
+              // The repository, not a ref: it still finishes if the screen
+              // has been left. DailyUpkeep repairs a raise that fails.
+              onPassed: (_) => repo.raiseLevel(cefr),
               passedBadge: (result) => LevelCertificate(
                 name: ref.read(profileProvider).value?.name ?? '',
                 level: cefr,
@@ -73,16 +74,6 @@ class LevelExamScreen extends ConsumerWidget {
       body: body,
     );
   }
-}
-
-/// Passing a level exam moves the learner up. Takes the repository rather
-/// than a ref, so it still finishes if the screen has been left.
-Future<void> _raiseLevel(UserRepository repo, Cefr passed) async {
-  final profile = await repo.watchProfile().first;
-  if (profile == null) return;
-  final level = levelAfterPassing(passed, profile.measuredLevel);
-  if (level == profile.measuredLevel.toLowerCase()) return;
-  await repo.saveProfile(profile.copyWith(measuredLevel: level));
 }
 
 class _Note extends StatelessWidget {
