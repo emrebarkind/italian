@@ -56,6 +56,40 @@ int sentenceAt(List<int> starts, int offset) {
   return index;
 }
 
+/// Accent folds, kept identical to `ACCENT_FOLD` in cms storyBody.ts.
+const Map<String, String> _accentFold = {
+  'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a', //
+  'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e', //
+  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i', //
+  'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', //
+  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', //
+  'ç': 'c', 'ñ': 'n', 'ý': 'y', 'ÿ': 'y', '’': "'",
+};
+
+/// What a story sentence and its editor entry are compared by: lower case,
+/// accents and curly apostrophes folded, punctuation dropped, words joined
+/// by one space. Same as `sentenceKey` in cms storyBody.ts (shared fixture
+/// cms/schemaTypes/storySentences.fixture.json).
+String sentenceKey(String text) {
+  final folded = text
+      .toLowerCase()
+      .split('')
+      .map((c) => _accentFold[c] ?? c)
+      .join();
+  return [for (final m in _word.allMatches(folded)) m[0]!].join(' ');
+}
+
+/// The editor's English for [sentence], from the story's sentence list.
+/// Null when no entry matches: the app never guesses a translation.
+String? storySentenceEnglish(String sentence, List<StorySentence> sentences) {
+  final key = sentenceKey(sentence);
+  if (key.isEmpty) return null;
+  for (final s in sentences) {
+    if (sentenceKey(s.italian) == key) return s.english;
+  }
+  return null;
+}
+
 String _fold(String word) => word.toLowerCase().replaceAll('’', "'");
 
 List<String> _words(String text) => [

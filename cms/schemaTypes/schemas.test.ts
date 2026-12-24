@@ -1,7 +1,15 @@
 import {describe, expect, it} from 'vitest'
 import {schemaTypes} from './index'
-import {STORY_MARKER, countStoryWords, markupToText, validateStoryBody} from './storyBody'
+import {
+  STORY_MARKER,
+  countStoryWords,
+  markupToText,
+  sentenceKey,
+  storySentences,
+  validateStoryBody,
+} from './storyBody'
 import markerFixture from './storyMarkers.fixture.json'
+import sentenceFixture from './storySentences.fixture.json'
 
 const documents = schemaTypes.filter((t) => t.type === 'document')
 const fieldNames = (t: any): string[] => (t.fields ?? []).map((f: any) => f.name)
@@ -173,6 +181,26 @@ describe('game images', () => {
 
   it('painting game still requires its image', () => {
     expect(requires(field(doc('paintingWordGame').fields, 'image'))).toBe(true)
+  })
+})
+
+describe('story sentences (shared fixture with the app)', () => {
+  it.each(sentenceFixture.cases)('splits $body', ({body, sentences}) => {
+    expect(storySentences(body)).toEqual(sentences)
+  })
+
+  it.each(sentenceFixture.keys)('keys $text', ({text, key}) => {
+    expect(sentenceKey(text)).toBe(key)
+  })
+
+  it('story has optional per-sentence translations', () => {
+    const story = documents.find((d) => d.name === 'story') as any
+    const sentences = story.fields.find((f: any) => f.name === 'sentences')
+    expect(sentences.type).toBe('array')
+    const item = sentences.of[0]
+    expect(item.type).toBe('object')
+    expect(item.fields.map((f: any) => f.name)).toEqual(['italian', 'english'])
+    expect(sentences.validation).toBeUndefined()
   })
 })
 

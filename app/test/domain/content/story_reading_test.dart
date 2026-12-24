@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/domain/content/models.dart';
+import 'package:viaggio/domain/content/story_markup.dart';
 import 'package:viaggio/domain/content/story_reading.dart';
 
 const _caffe = LessonPattern(
@@ -42,6 +46,61 @@ void main() {
     ]);
     expect(sentenceAt(sentenceStarts(text), 7), 1);
     expect(sentenceAt(sentenceStarts(text), 0), 0);
+  });
+
+  group('sentence translations', () {
+    final fixture = jsonDecode(
+      File('../cms/schemaTypes/storySentences.fixture.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+
+    test('sentences split like the shared cms fixture', () {
+      for (final c in (fixture['cases'] as List).cast<Map<String, dynamic>>()) {
+        final text = parseStoryMarkup(c['body'] as String)
+            .map(
+              (s) => switch (s) {
+                TextSegment(:final text) => text,
+                WordSegment(:final surface) => surface,
+              },
+            )
+            .join();
+        expect(
+          [
+            for (final r in sentenceRanges(text))
+              text.substring(r.start, r.end).trim(),
+          ],
+          c['sentences'],
+          reason: c['body'] as String,
+        );
+      }
+    });
+
+    test('sentence keys match the shared cms fixture', () {
+      for (final c in (fixture['keys'] as List).cast<Map<String, dynamic>>()) {
+        expect(sentenceKey(c['text'] as String), c['key'], reason: c['text']);
+      }
+    });
+
+    const entries = <StorySentence>[
+      (italian: 'Un caffè, per favore.', english: 'A coffee, please.'),
+      (italian: "C'è il sole!", english: 'The sun is out!'),
+    ];
+
+    test('a sentence finds its English by key', () {
+      expect(
+        storySentenceEnglish('UN CAFFE per favore', entries),
+        'A coffee, please.',
+      );
+      expect(
+        storySentenceEnglish('" C’è  il sole.', entries),
+        'The sun is out!',
+      );
+    });
+
+    test('no entry, no translation: nothing is guessed', () {
+      expect(storySentenceEnglish('Un caffè.', entries), isNull);
+      expect(storySentenceEnglish('"', entries), isNull);
+      expect(storySentenceEnglish('Un caffè, per favore.', const []), isNull);
+    });
   });
 
   group('chunks', () {

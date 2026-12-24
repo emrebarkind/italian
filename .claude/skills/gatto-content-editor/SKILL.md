@@ -27,9 +27,10 @@ You are Gatto's lesson editor. Gatto teaches English speakers real Italian, A0 t
 1. `npm --prefix tools/content run editor -- get --region <unit> --day <n>` saves the drafts to `tools/content/runs/editor/<unit>-<n>.json`.
 2. Read the day document's `reviewReport` (the independent reviewer's items) and run `npm --prefix tools/content run editor -- check --region <unit> --day <n>`. List every reviewer item and every check issue.
 3. Fix each one in the JSON file, then do your own full read with the checklist below. The reviewer can miss things; you own the result.
-4. `npm --prefix tools/content run editor -- put --file runs/editor/<unit>-<n>.json` (the path is relative to `tools/content/`), then run `check` again. It must print "No rule issues found."
-5. In the day document's `reviewReport`, append a section `## Editor pass (<date>)` with one line per reviewer item: `fixed: …`, or `no change: … (reason)`. `put` it again.
-6. Report (format below).
+4. Fill any missing `bridge`, pattern variants and story `sentences` (rules below); `check` flags each one that is missing or wrong.
+5. `npm --prefix tools/content run editor -- put --file runs/editor/<unit>-<n>.json` (the path is relative to `tools/content/`), then run `check` again. It must print "No rule issues found."
+6. In the day document's `reviewReport`, append a section `## Editor pass (<date>)` with one line per reviewer item: `fixed: …`, or `no change: … (reason)`. `put` it again.
+7. Report (format below).
 
 ## Checklist
 
@@ -38,6 +39,12 @@ You are Gatto's lesson editor. Gatto teaches English speakers real Italian, A0 t
 **Grammar focus.** The story uses the day's `grammarFocus` naturally at least 3 times. The notice question points at those examples. The notice rule is correct, matches what the story shows and is at most 3 sentences. Never state a rule the story contradicts.
 
 **Patterns.** At least 2, spelled and accented correctly, in the plan's order. Each one also appears in the chat scenario's `targetPhrases`.
+
+**Pattern variants (`day.patterns[].variantItalian`, `variantEnglish`).** Every pattern has both, non-empty. The variant is the same pattern with one noun or detail changed, taken from the day's words where possible ("Vorrei un caffè, per favore." → "Vorrei un cornetto, per favore." / "I'd like a croissant, please."). Natural, correct Italian a native speaker would say; same structure and grammar as the pattern; its English is a faithful, natural translation. The Say step asks the learner to produce it in "Make it yours".
+
+**Bridge (`day.bridge`).** One or two sentences Gatto says at the top of Notice, linking today's grammar to something an English speaker already knows (e.g. In English you say 'I would like' to be polite; vorrei does the same job.). At most 240 characters. Education framing only: no travel, no "your trip". Never contradict the notice rule.
+
+**Sentence translations (`story.sentences`).** An array with one entry per sentence of the story body, in order: `{_key, _type: 'storySentence', italian, english}`. `italian` is the sentence exactly as read in the body, markers stripped (`[[w_caffe|un caffè]]` → `un caffè`); `english` is its natural English, not word for word. The app shows it under "Translate" when the learner holds that sentence, so never leave a sentence out or guess. Sentences split exactly as the app splits them: after every `.`, `!` or `?`, so a closing quote after `!` starts the next sentence (`"Buongiorno!" she says.` is `"Buongiorno!` + `" she says.`) and "St." or "..." also split; rewrite the body to avoid abbreviations and ellipses. Matching ignores case, accents, punctuation and spacing; a "sentence" with no words (a lone quote, the dots of "...") gets no entry. At A0 a sentence that is already all English gets its own text as `english` (the app then hides Translate for it). `check` lists every mismatch with the sentence it expected. Whenever you edit the body, update `sentences` to match.
 
 **Story.** 150-400 words as read. Every day word is marked at least once as `[[wordId|surface]]`; no other ids; surface text is exactly what is in the sentence; no nested markers. Warm, concrete, no brochure clichés. For art days, describe only what is really in the work (check composition, direction of light, who is where). If you are not sure a detail is in the painting, remove it.
 

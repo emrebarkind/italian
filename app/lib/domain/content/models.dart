@@ -93,6 +93,9 @@ class Word {
 
 typedef AlignmentPoint = ({int charStart, double startSec});
 
+/// One story sentence as read and its English, written by the editor.
+typedef StorySentence = ({String italian, String english});
+
 @immutable
 class Story {
   const Story({
@@ -105,6 +108,7 @@ class Story {
     this.audioUrl,
     this.alignment,
     this.explanationLang = 'en',
+    this.sentences = const [],
   });
 
   factory Story.fromJson(Map<String, dynamic> json) => Story(
@@ -125,6 +129,12 @@ class Story {
           ),
         )
         .toList(growable: false),
+    sentences: [
+      for (final s in (json['sentences'] as List?) ?? const [])
+        if (s case {'italian': final String it, 'english': final String en}
+            when it.trim().isNotEmpty && en.trim().isNotEmpty)
+          (italian: it, english: en),
+    ],
   );
 
   final String id;
@@ -133,6 +143,10 @@ class Story {
   final String? coverUrl;
   final String body;
   final String? translationEn;
+
+  /// Per-sentence English for the sentence help's Translate. Empty when the
+  /// editor wrote none.
+  final List<StorySentence> sentences;
   final String? audioUrl;
   final String explanationLang;
 

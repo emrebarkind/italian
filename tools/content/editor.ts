@@ -9,7 +9,14 @@ import './loadEnv'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MAX_STORY_WORDS, MIN_STORY_WORDS, STORY_MARKER, countStoryWords } from '../../cms/schemaTypes/storyBody'
+import {
+  MAX_STORY_WORDS,
+  MIN_STORY_WORDS,
+  STORY_MARKER,
+  countStoryWords,
+  sentenceKey,
+  storySentences,
+} from '../../cms/schemaTypes/storyBody'
 import { RUNS_DIR, arg, createStore, isMain, optArg } from './cli'
 import { loadPlan, patternPhrases, planDay, wordIdsOf, type Plan, type PlanDay } from './plan'
 import { docIds, draftId, targetIds, writeDrafts, type ContentStore, type SanityDoc } from './sanity'
@@ -27,6 +34,29 @@ function sentences(text: string): number {
 }
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[.!?…]+$/, '')
+
+/** The longest bridge the Notice step shows (cms day.bridge allows 240). */
+export const MAX_BRIDGE_CHARS = 240
+
+const filled = (v: unknown) => typeof v === 'string' && v.trim() !== ''
+
+/** Problems with a story's per-sentence translations against its body. */
+function sentenceIssues(id: string, body: string, entries: { italian?: string; english?: string }[]): string[] {
+  // A "sentence" with no words (a stray quote, the dots of "...") gets no entry.
+  const read = storySentences(body).filter((s) => sentenceKey(s) !== '')
+  if (entries.length === 0) return [`${id}: sentences is empty; add one entry per story sentence (${read.length}).`]
+  if (entries.length !== read.length) {
+    return [`${id}: sentences has ${entries.length} entries; the story has ${read.length} sentences.`]
+  }
+  const issues: string[] = []
+  entries.forEach((e, i) => {
+    if (sentenceKey(String(e.italian ?? '')) !== sentenceKey(read[i])) {
+      issues.push(`${id}: sentences[${i + 1}].italian "${e.italian ?? ''}" does not match story sentence ${i + 1} "${read[i]}".`)
+    }
+    if (!filled(e.english)) issues.push(`${id}: sentences[${i + 1}].english is empty.`)
+  })
+  return issues
+}
 
 /** Rule breaks in a day's drafts; empty when the day is ready for the owner. */
 export function checkDayDrafts(docs: Record<string, any>[], plan: Plan, day: PlanDay): string[] {
@@ -46,9 +76,20 @@ export function checkDayDrafts(docs: Record<string, any>[], plan: Plan, day: Pla
     const rule = String(dayDoc.noticeRule ?? '')
     if (!rule.trim()) issues.push(`${dayDoc._id}: noticeRule is empty.`)
     else if (sentences(rule) > 3) issues.push(`${dayDoc._id}: noticeRule must be at most 3 sentences.`)
-    const patterns = (dayDoc.patterns ?? []) as { italian?: string; english?: string }[]
+    const bridge = String(dayDoc.bridge ?? '').trim()
+    if (!bridge) issues.push(`${dayDoc._id}: bridge is empty.`)
+    else if (bridge.length > MAX_BRIDGE_CHARS) {
+      issues.push(`${dayDoc._id}: bridge is ${bridge.length} characters; it must be at most ${MAX_BRIDGE_CHARS}.`)
+    }
+    type Pattern = { italian?: string; english?: string; variantItalian?: string; variantEnglish?: string }
+    const patterns = (dayDoc.patterns ?? []) as Pattern[]
     if (patterns.filter((p) => p.italian?.trim() && p.english?.trim()).length < 2) {
       issues.push(`${dayDoc._id}: patterns needs at least 2 complete items.`)
+    }
+    for (const p of patterns) {
+      for (const f of ['variantItalian', 'variantEnglish'] as const) {
+        if (!filled(p[f])) issues.push(`${dayDoc._id}: pattern "${p.italian ?? ''}" has no ${f}.`)
+      }
     }
     const chat = byId.get(draftId(ids.chat))
     if (chat) {
@@ -74,6 +115,7 @@ export function checkDayDrafts(docs: Record<string, any>[], plan: Plan, day: Pla
     if (n < MIN_STORY_WORDS || n > MAX_STORY_WORDS) {
       issues.push(`${story._id}: ${n} words; the story must have ${MIN_STORY_WORDS}-${MAX_STORY_WORDS}.`)
     }
+    issues.push(...sentenceIssues(story._id, body, (story.sentences ?? []) as { italian?: string; english?: string }[]))
   }
 
   for (const d of docs.filter((x) => x._type === 'word')) {

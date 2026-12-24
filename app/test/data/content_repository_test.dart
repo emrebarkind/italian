@@ -286,6 +286,33 @@ void main() {
     expect(bare.explanationLang, 'en');
   });
 
+  test('story sentence translations are read; half entries are dropped', () {
+    final story = Story.fromJson({
+      'id': 's',
+      'title': 't',
+      'category': 'c',
+      'body': 'b',
+      'sentences': [
+        {'italian': 'Un caffè.', 'english': 'A coffee.'},
+        {'italian': 'Grazie!'},
+        {'italian': ' ', 'english': 'Nothing.'},
+        null,
+      ],
+    });
+    expect(story.sentences, [(italian: 'Un caffè.', english: 'A coffee.')]);
+    final bare = Story.fromJson({
+      'id': 's',
+      'title': 't',
+      'category': 'c',
+      'body': 'b',
+    });
+    expect(bare.sentences, isEmpty);
+    expect(
+      approvedDayQuery('rome', 1),
+      contains('sentences[]{italian, english}'),
+    );
+  });
+
   test('painting game and alignment parse', () {
     final game = Game.fromJson({
       '_type': 'paintingWordGame',
