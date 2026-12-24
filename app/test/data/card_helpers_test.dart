@@ -28,10 +28,17 @@ void main() {
     final doc = await db.doc('users/u1/cards/p_2d7e4a90bf47').get();
     expect(doc.data(), {
       'cardId': 'p_2d7e4a90bf47',
+      'due': Timestamp.fromDate(now),
+      'stability': 0.0,
+      'difficulty': 0.0,
+      'reps': 0,
+      'lapses': 0,
+      'fsrsState': 'new',
+      'scheduledDays': 0,
+      'lastReview': null,
       'ease': 2.5,
       'intervalDays': 0,
       'repetitions': 0,
-      'due': Timestamp.fromDate(now),
       'source': 'story',
       'kind': 'pattern',
       'front': 'Un caffè, per favore.',

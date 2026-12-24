@@ -8,7 +8,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
-import 'package:viaggio/domain/cards/sm2.dart';
+import 'package:viaggio/domain/cards/card_schedule.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
@@ -128,7 +128,7 @@ void main() {
     'finishing adds every word as a game card, marks step, continues',
     (t) async {
       // An existing schedule must not be reset.
-      final existing = CardSchedule(
+      final existing = CardSchedule.fromSm2(
         cardId: 'w_ciao',
         ease: 2.9,
         intervalDays: 12,
@@ -160,8 +160,8 @@ void main() {
       final cards = await repo.watchCards().first;
       expect(cards.map((c) => c.schedule.cardId).toSet(), ids.toSet());
       expect(
-        cards.firstWhere((c) => c.schedule.cardId == 'w_ciao').schedule.ease,
-        2.9,
+        cards.firstWhere((c) => c.schedule.cardId == 'w_ciao').schedule,
+        existing,
       );
       expect(
         cards.firstWhere((c) => c.schedule.cardId == 'w_grazie').source,

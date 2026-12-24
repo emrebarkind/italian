@@ -11,7 +11,7 @@ import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
 import '../../domain/assessment/skill.dart';
 import '../../domain/cards/prioritize.dart';
-import '../../domain/cards/sm2.dart';
+import '../../domain/cards/card_schedule.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/content/pattern_audio.dart';

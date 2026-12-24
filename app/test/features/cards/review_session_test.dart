@@ -12,7 +12,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
-import 'package:viaggio/domain/cards/sm2.dart';
+import 'package:viaggio/domain/cards/card_schedule.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/domain/speech/speaking_ladder.dart';
@@ -166,6 +166,51 @@ void main() {
     final doc = (await db.doc('users/u1/cards/p_abc').get()).data()!;
     expect(doc['repetitions'], 1);
     expect(doc['kind'], 'pattern');
+  });
+
+  Future<void> addSm2Card() => db.doc('users/u1/cards/w_ciao').set({
+    'cardId': 'w_ciao',
+    'ease': 2.5,
+    'intervalDays': 6,
+    'repetitions': 2,
+    'due': Timestamp.fromDate(DateTime.utc(2026, 12, 22)),
+    'source': 'story',
+    'errors': 2,
+  });
+
+  testWidgets('a learned SM-2 card migrates to FSRS on its first review', (
+    t,
+  ) async {
+    await saveProfile();
+    await addSm2Card();
+    await pump(t);
+    await gradeGood(t);
+    final d = (await db.doc('users/u1/cards/w_ciao').get()).data()!;
+    // Not reset to new: 6 days of stability, reviewed on time, grow.
+    expect(d['fsrsState'], 'review');
+    expect(d['reps'], 3);
+    expect(d['lapses'], 0);
+    expect(d['stability'], greaterThan(6));
+    expect(d['scheduledDays'], greaterThan(6));
+    expect(d['errors'], 2);
+    expect(d['source'], 'story');
+  });
+
+  testWidgets('Again on a learned card is a lapse with a shorter interval', (
+    t,
+  ) async {
+    await saveProfile();
+    await addSm2Card();
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('card-front')));
+    await settle(t);
+    await t.tap(find.byKey(const ValueKey('grade-again')));
+    await settle(t);
+    final d = (await db.doc('users/u1/cards/w_ciao').get()).data()!;
+    expect(d['fsrsState'], 'relearning');
+    expect(d['lapses'], 1);
+    expect(d['stability'], lessThan(6));
+    expect(d['scheduledDays'], lessThan(6));
   });
 
   testWidgets('a saved lesson chunk asks for the Italian, never "You said"', (
@@ -498,8 +543,13 @@ void main() {
       await t.tap(find.byKey(const ValueKey('grade-good')));
       await settle(t);
       final d = (await db.doc('users/u1/cards/w_ciao').get()).data()!;
+      // FSRS: a new card answered Good is due in round(S0(Good)) = 3 days.
+      expect(d['fsrsState'], 'review');
+      expect(d['reps'], 1);
+      expect(d['stability'], closeTo(3.173, 1e-9));
+      expect(d['scheduledDays'], 3);
       expect(d['repetitions'], 1);
-      expect(d['intervalDays'], 1);
+      expect(d['intervalDays'], 3);
       expect(d['source'], 'chat');
       expect((d['due'] as Timestamp).toDate().isAfter(now), isTrue);
       expect(find.text('Session complete'), findsOneWidget);

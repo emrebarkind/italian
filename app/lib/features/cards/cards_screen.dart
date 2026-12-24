@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
-import '../../domain/cards/sm2.dart';
+import '../../domain/cards/card_schedule.dart';
 
 final _cardsProvider = StreamProvider<List<StoredCard>>(
   (ref) => ref.watch(userRepositoryProvider).watchCards(),

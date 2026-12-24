@@ -7,7 +7,7 @@ import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/user_repository.dart';
-import 'package:viaggio/domain/cards/sm2.dart';
+import 'package:viaggio/domain/cards/card_schedule.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/cards/cards_screen.dart';
 
