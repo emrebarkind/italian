@@ -13,6 +13,7 @@ import '../features/cards/cards_screen.dart';
 import '../features/cards/review_session.dart';
 import '../features/me/me_screen.dart';
 import '../features/me/settings_screen.dart';
+import '../features/notice/notice_screen.dart';
 import '../features/story/story_screen.dart';
 import '../features/today/today_screen.dart';
 import '../features/shell/app_shell.dart';
@@ -66,6 +67,10 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
       GoRoute(
         path: '/day/:dayId/story',
         builder: (_, s) => StoryScreen(dayId: s.pathParameters['dayId']!),
+      ),
+      GoRoute(
+        path: '/day/:dayId/notice',
+        builder: (_, s) => NoticeScreen(dayId: s.pathParameters['dayId']!),
       ),
       GoRoute(
         path: '/day/:dayId/game',
