@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:viaggio/features/onboarding/cafe_roleplay.dart';
+import 'package:viaggio/features/onboarding/first_words_scene.dart';
 
 void main() {
-  late List<CafeResult> results;
+  late List<SceneResult> results;
   setUp(() => results = []);
+  final turns = firstWordsTurns('Sam');
 
   Future<void> pump(WidgetTester t, {required bool voice}) async {
     await t.binding.setSurfaceSize(const Size(430, 1000));
@@ -12,52 +13,57 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: CafeRoleplay(voice: voice, onFinished: results.add),
+          body: FirstWordsScene(
+            voice: voice,
+            turns: turns,
+            onFinished: results.add,
+          ),
         ),
       ),
     );
   }
 
-  test('three turns from Rome day 2 "Al bar"', () {
-    expect(cafeTurns, hasLength(3));
-    expect(cafeTurns.first.phrase, 'Vorrei un caffè, per favore.');
-    expect(cafeTurns.last.phrase, 'Il conto, per favore.');
-    for (final turn in cafeTurns) {
+  test('three turns: meet Gatto, using the learner name', () {
+    expect(turns, hasLength(3));
+    expect(turns.first.phrase, 'Mi chiamo Sam.');
+    expect(turns.first.gatto, 'Ciao! Come ti chiami?');
+    for (final turn in turns) {
       expect(turn.options, hasLength(3));
-      expect(turn.options, contains(turn.phrase));
+      expect(turn.options.where((o) => o == turn.phrase), hasLength(1));
+      expect(turn.phrase, isNot(matches(RegExp('caffè|cornetto|conto'))));
     }
   });
 
   testWidgets('tap mode completes on the correct phrases', (t) async {
     await pump(t, voice: false);
-    expect(find.text(cafeTurns.first.barista), findsOneWidget);
+    expect(find.text(turns.first.gatto), findsOneWidget);
     expect(find.text('1 / 3'), findsOneWidget);
-    for (final turn in cafeTurns) {
+    for (final turn in turns) {
       await t.tap(find.widgetWithText(OutlinedButton, turn.phrase));
       await t.pump();
     }
     expect(results, hasLength(1));
     expect(results.single.timedOut, isFalse);
-    expect(results.single.phrases, [for (final c in cafeTurns) c.phrase]);
+    expect(results.single.phrases, [for (final c in turns) c.phrase]);
   });
 
   testWidgets('a wrong phrase does not advance and offers a nudge', (t) async {
     await pump(t, voice: false);
-    final wrong = cafeTurns.first.options.firstWhere(
-      (o) => o != cafeTurns.first.phrase,
+    final wrong = turns.first.options.firstWhere(
+      (o) => o != turns.first.phrase,
     );
     await t.tap(find.widgetWithText(OutlinedButton, wrong));
     await t.pump();
-    expect(find.byKey(const ValueKey('cafe-wrong')), findsOneWidget);
+    expect(find.byKey(const ValueKey('scene-wrong')), findsOneWidget);
     expect(find.text('1 / 3'), findsOneWidget);
     expect(results, isEmpty);
   });
 
   testWidgets('tap mode hint gives the English, not the answer', (t) async {
     await pump(t, voice: false);
-    final hint = find.byKey(const ValueKey('cafe-hint'));
+    final hint = find.byKey(const ValueKey('scene-hint'));
     expect(
-      find.descendant(of: hint, matching: find.text(cafeTurns.first.phraseEn)),
+      find.descendant(of: hint, matching: find.text(turns.first.phraseEn)),
       findsOneWidget,
     );
   });
@@ -66,12 +72,12 @@ void main() {
     t,
   ) async {
     await pump(t, voice: true);
-    final hint = find.byKey(const ValueKey('cafe-hint'));
+    final hint = find.byKey(const ValueKey('scene-hint'));
     expect(
-      find.descendant(of: hint, matching: find.text(cafeTurns.first.phrase)),
+      find.descendant(of: hint, matching: find.text(turns.first.phrase)),
       findsOneWidget,
     );
-    final say = find.byKey(const ValueKey('cafe-say'));
+    final say = find.byKey(const ValueKey('scene-say'));
     final gesture = await t.startGesture(t.getCenter(say));
     await t.pump();
     expect(find.text('Listening… let go when you are done'), findsOneWidget);
@@ -92,11 +98,11 @@ void main() {
     expect(find.text('1:00'), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
     expect(find.text('0:59'), findsOneWidget);
-    await t.tap(find.widgetWithText(OutlinedButton, cafeTurns.first.phrase));
+    await t.tap(find.widgetWithText(OutlinedButton, turns.first.phrase));
     await t.pump(const Duration(seconds: 59));
     expect(results, hasLength(1));
     expect(results.single.timedOut, isTrue);
-    expect(results.single.phrases, [cafeTurns.first.phrase]);
+    expect(results.single.phrases, [turns.first.phrase]);
     await t.pump(const Duration(seconds: 10));
     expect(results, hasLength(1));
   });

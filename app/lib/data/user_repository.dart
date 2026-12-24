@@ -5,6 +5,7 @@ import '../domain/cards/sm2.dart';
 import '../domain/progress/daily_flow.dart';
 import '../domain/progress/streak.dart';
 import '../domain/time/local_date.dart';
+import '../domain/user/learning_goal.dart';
 import '../domain/user/memory.dart';
 import '../domain/user/user_profile.dart';
 
@@ -68,7 +69,7 @@ class UserRepository {
 
   static Map<String, Object?> _profileFields(UserProfile p) => {
     'name': p.name,
-    'reason': p.reason,
+    'goal': p.goal.id,
     'interests': p.interests,
     'measuredLevel': p.measuredLevel,
     'dailyMinutes': p.dailyMinutes,
@@ -185,7 +186,10 @@ class UserRepository {
     final last = s['lastActiveDate'] as String?;
     return UserProfile(
       name: m['name'] as String,
-      reason: m['reason'] as String,
+      goal: goalFromStored(
+        goal: m['goal'] as String?,
+        legacyReason: m['reason'] as String?,
+      ),
       interests: List<String>.from(m['interests'] as List),
       measuredLevel: m['measuredLevel'] as String,
       dailyMinutes: (m['dailyMinutes'] as num).toInt(),

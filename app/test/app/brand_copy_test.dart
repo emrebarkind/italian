@@ -11,7 +11,7 @@ void main() {
   test('onboarding and reminder lines speak as Gatto', () {
     final lines = [
       greeting,
-      askReason,
+      askGoal,
       askInterests,
       askLevel,
       askMinutes,

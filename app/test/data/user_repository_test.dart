@@ -6,6 +6,7 @@ import 'package:viaggio/domain/cards/sm2.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/progress/streak.dart';
 import 'package:viaggio/domain/user/memory.dart';
+import 'package:viaggio/domain/user/learning_goal.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 
 void main() {
@@ -19,7 +20,6 @@ void main() {
 
   final profile = UserProfile(
     name: 'Emre',
-    reason: 'travel',
     interests: const ['food', 'art'],
     measuredLevel: 'A1',
     dailyMinutes: 10,
@@ -86,6 +86,15 @@ void main() {
     });
     final p = (await repo.watchProfile().first)!;
     expect(p.name, 'Ada');
+    expect(p.goal, LearningGoal.personalGrowth);
+  });
+
+  test('goal is saved as its id; reason is no longer written', () async {
+    await repo.saveOnboarding(profile.copyWith(goal: LearningGoal.familyRoots));
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['goal'], 'family_roots');
+    expect(d.containsKey('reason'), isFalse);
+    expect((await repo.watchProfile().first)!.goal, LearningGoal.familyRoots);
   });
 
   test('conversion fields round-trip and default to null', () async {

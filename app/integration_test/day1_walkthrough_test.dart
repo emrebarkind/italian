@@ -166,9 +166,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Emre');
     await step('onboarding-name-typed');
     await tap(find.widgetWithText(FilledButton, 'Send'));
-    await must(find.widgetWithText(ActionChip, 'Art'));
+    await must(find.widgetWithText(ActionChip, 'Culture and art'));
     await step('onboarding-reason');
-    await tap(find.widgetWithText(ActionChip, 'Art'));
+    await tap(find.widgetWithText(ActionChip, 'Culture and art'));
 
     await must(find.widgetWithText(FilterChip, 'Food'));
     await tap(find.widgetWithText(FilterChip, 'Food'));

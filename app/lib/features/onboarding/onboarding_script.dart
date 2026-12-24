@@ -1,3 +1,4 @@
+import '../../domain/user/learning_goal.dart';
 import 'level_test.dart';
 
 /// One thing Gatto says. [audioAssetKey] is reserved for pre-recorded audio.
@@ -17,12 +18,8 @@ class Choice {
 
 const maxInterests = 4;
 
-const reasonChoices = <Choice>[
-  Choice('food', 'Food'),
-  Choice('art', 'Art'),
-  Choice('work', 'Work'),
-  Choice('someone_special', 'Someone special'),
-  Choice('other', 'Other'),
+final goalChoices = <Choice>[
+  for (final g in LearningGoal.values) Choice(g.id, g.label),
 ];
 
 const interestChoices = <Choice>[
@@ -58,16 +55,16 @@ const greeting = ScriptLine(
   'greeting',
   "Ciao! I'm Gatto. I'll teach you real Italian, step by step, through Italy's art, food and everyday life. What's your name?",
 );
-const askReason = ScriptLine('reason', 'What brings you to Italian?');
+const askGoal = ScriptLine('goal', 'Why are you learning Italian?');
 const micPriming = ScriptLine(
   'mic_priming',
-  "Let's practise right now: a 60-second order at a bar in Rome. Speaking "
-      'out loud is what makes Italian stick, so I will ask for your '
-      'microphone. You will use it to talk with me in your lessons too.',
+  "Let's say your first Italian sentences right now: a 60-second hello with "
+      'me. Speaking out loud is what makes Italian stick, so I will ask for '
+      'your microphone. You will use it in your lessons too.',
 );
-const cafeIntro = ScriptLine(
-  'cafe_intro',
-  "You're at a busy bar in Rome and the barista looks up. Andiamo!",
+const sceneIntro = ScriptLine(
+  'scene_intro',
+  "Gatto waves a paw. Let's meet in Italian!",
 );
 const askInterests = ScriptLine(
   'interests',
@@ -106,4 +103,4 @@ const skipAhead = ScriptLine(
 ScriptLine nicePlan(String name) =>
     ScriptLine('hello', 'Piacere, $name! Lovely to meet you.');
 
-const winLine = ScriptLine('win', 'You just ordered in Italian!');
+const winLine = ScriptLine('win', 'You just introduced yourself in Italian!');

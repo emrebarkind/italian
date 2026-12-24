@@ -10,7 +10,7 @@ import 'package:viaggio/features/paywall/paywall_service.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
-import 'package:viaggio/features/onboarding/cafe_roleplay.dart';
+import 'package:viaggio/features/onboarding/first_words_scene.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
 import 'package:viaggio/features/onboarding/onboarding_script.dart';
 
@@ -159,7 +159,7 @@ void main() {
   }) async {
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
-    await tapText(t, 'Art');
+    await tapText(t, 'Culture and art');
     await tapText(t, 'Food');
     await tapText(t, 'History');
     await tapText(t, 'Done');
@@ -173,39 +173,87 @@ void main() {
     await tapText(t, '08:00');
   }
 
-  Future<void> playCafeByTapping(WidgetTester t) async {
-    for (final turn in cafeTurns) {
+  Future<void> playSceneByTapping(WidgetTester t) async {
+    for (final turn in firstWordsTurns('Emre')) {
       await tapText(t, turn.phrase);
     }
   }
 
-  /// From the mic priming screen to the readiness plan.
-  Future<void> cafeToReadiness(WidgetTester t) async {
+  /// From the mic priming screen to the Your plan screen.
+  Future<void> sceneToPlan(WidgetTester t) async {
     await tapText(t, "Can't talk right now");
-    await playCafeByTapping(t);
+    await playSceneByTapping(t);
     await tapText(t, 'Continue'); // win
   }
+
+  testWidgets('onboarding asks exactly the spec questions in order', (t) async {
+    await pumpApp(t);
+    final travel = RegExp(r'trip|travel|\bcity\b|cities', caseSensitive: false);
+    void noTravel() {
+      for (final w in t.widgetList<Text>(find.byType(Text))) {
+        expect(w.data ?? '', isNot(matches(travel)));
+      }
+    }
+
+    Future<void> expectAsked(ScriptLine line) async {
+      expect(find.text(line.text), findsOneWidget, reason: line.id);
+      noTravel();
+    }
+
+    await t.enterText(find.byType(TextField), 'Emre');
+    await tapText(t, 'Send');
+    await expectAsked(askGoal);
+    await tapText(t, 'Culture and art');
+    await expectAsked(askInterests);
+    await tapText(t, 'Art');
+    await tapText(t, 'Done');
+    await expectAsked(askSelfLevel);
+    await tapText(t, 'I know a few words');
+    await expectAsked(askLevel);
+    for (final w in levelTestWords) {
+      await tapText(t, w.isPseudo ? 'Not sure' : 'I know it');
+    }
+    await expectAsked(askMinutes);
+    await tapText(t, '10 min · Regular');
+    await expectAsked(askReminder);
+    await tapText(t, '19:00');
+    await expectAsked(micPriming);
+    expect(find.text(startRome.text), findsNothing);
+    expect(find.text(skipAhead.text), findsNothing);
+
+    await sceneToPlan(t);
+    await tapText(t, 'Continue');
+    await tapText(t, 'Not yet');
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['goal'], 'culture_art');
+    expect(d['interests'], ['art']);
+    expect(d['measuredLevel'], 'b1');
+    expect(d['dailyMinutes'], 10);
+    expect(d['reminderTime'], '19:00');
+  });
 
   testWidgets('one path: no trip question after the name', (t) async {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
     expect(find.text("I'm going to Italy"), findsNothing);
-    expect(find.text(askReason.text), findsOneWidget);
+    expect(find.text(askGoal.text), findsOneWidget);
   });
 
-  testWidgets('full flow: café, win, plan, review, paywall, Today', (t) async {
+  testWidgets('full flow: scene, win, plan, review, paywall, Today', (t) async {
     await pumpApp(t);
     await toReminder(t, self: 'I know a few words', knowAll: true);
     expect(find.text(levelResult(Cefr.b1).text), findsOneWidget);
-    await cafeToReadiness(t);
-    expect(find.text('Your Italian plan · 5 min/day'), findsOneWidget);
-    await tapText(t, 'Continue'); // readiness
+    await sceneToPlan(t);
+    expect(find.text('Your plan'), findsOneWidget);
+    expect(find.text('Starting level: B1'), findsOneWidget);
+    await tapText(t, 'Continue'); // Your plan
     expect(find.text('Enjoying Gatto so far?'), findsOneWidget);
     await tapText(t, 'Not yet');
     expect(offers.calls, ['attributes', 'onboarding_win']);
     expect(offers.attributes, {
       'level': 'B1',
+      'goal': 'culture_art',
       'daily_minutes': 5,
       'self_level': 'few_words',
       'highlighted_plan': 'annual',
@@ -213,20 +261,21 @@ void main() {
     expect(offers.userAttributes, offers.attributes);
     expect(steps(), [
       'name',
-      'reason',
+      'goal',
       'interests',
       'selfLevel',
       'level',
       'minutes',
       'reminder',
       'micPriming',
-      'cafe',
+      'scene',
       'win',
-      'readiness',
+      'plan',
       'reviewAsk',
     ]);
     final d = (await db.doc('users/u1').get()).data()!;
-    expect(d['reason'], 'art');
+    expect(d['goal'], 'culture_art');
+    expect(d.containsKey('reason'), isFalse);
     expect(d['interests'], ['food', 'history']);
     expect(d['measuredLevel'], 'b1');
     expect(d['selfLevel'], 'few_words');
@@ -248,7 +297,7 @@ void main() {
     expect(find.byKey(const ValueKey('level-word')), findsNothing);
     expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
     expect(steps(), isNot(contains('level')));
-    await cafeToReadiness(t);
+    await sceneToPlan(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
@@ -260,7 +309,7 @@ void main() {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
-    await tapText(t, 'Art');
+    await tapText(t, 'Culture and art');
     await tapText(t, 'Food');
     await tapText(t, 'Done');
     await tapText(t, 'Rusty — studied before');
@@ -280,7 +329,7 @@ void main() {
       await pumpApp(t);
       offers.outcome = outcome;
       await toReminder(t);
-      await cafeToReadiness(t);
+      await sceneToPlan(t);
       await tapText(t, 'Continue');
       await tapText(t, 'Yes, love it');
       expect(offers.calls, ['review', 'attributes', 'onboarding_win']);
@@ -290,20 +339,17 @@ void main() {
     });
   }
 
-  testWidgets('voice café, then funnel analytics', (t) async {
+  testWidgets('voice scene, then funnel analytics', (t) async {
     await pumpApp(t);
     await toReminder(t);
     expect(mic.requests, 0, reason: 'never ask before the priming screen');
     await tapText(t, 'Turn on microphone');
     expect(mic.requests, 1);
-    for (var i = 0; i < cafeTurns.length; i++) {
-      await t.tap(find.byKey(const ValueKey('cafe-say')));
+    for (var i = 0; i < firstWordsTurns('Emre').length; i++) {
+      await t.tap(find.byKey(const ValueKey('scene-say')));
       await t.pumpAndSettle();
     }
-    expect(
-      find.text('You said "Il conto, per favore" — in Italian!'),
-      findsOneWidget,
-    );
+    expect(find.text('You said "Sì, andiamo" — in Italian!'), findsOneWidget);
     await tapText(t, 'Continue');
     await tapText(t, 'Continue');
     await tapText(t, 'Yes, love it');
@@ -333,30 +379,31 @@ void main() {
     final done = analytics.named('onboarding_completed').single;
     expect(done.keys, ['duration_sec']);
     expect(analytics.userProperties.single, {
+      'goal': 'culture_art',
       'self_level': 'beginner',
       'daily_minutes': 5,
       'highlighted_plan': 'annual',
     });
   });
 
-  testWidgets('mic denied: the café falls back to tapping', (t) async {
+  testWidgets('mic denied: the scene falls back to tapping', (t) async {
     await pumpApp(t, micGranted: false);
     await toReminder(t);
     await tapText(t, 'Turn on microphone');
     expect(mic.requests, 1);
-    expect(find.byKey(const ValueKey('cafe-say')), findsNothing);
-    await playCafeByTapping(t);
+    expect(find.byKey(const ValueKey('scene-say')), findsNothing);
+    await playSceneByTapping(t);
     expect(find.byKey(const ValueKey('win-continue')), findsOneWidget);
   });
 
   testWidgets("Can't talk right now: mic never asked", (t) async {
     await pumpApp(t);
     await toReminder(t);
-    await cafeToReadiness(t);
+    await sceneToPlan(t);
     expect(mic.requests, 0);
   });
 
-  testWidgets('café timeout: no review question, straight to paywall', (
+  testWidgets('scene timeout: no review question, straight to paywall', (
     t,
   ) async {
     await pumpApp(t);
@@ -365,7 +412,7 @@ void main() {
     await t.pump(const Duration(seconds: 61));
     await t.pumpAndSettle();
     await tapText(t, 'Continue'); // win
-    await tapText(t, 'Continue'); // readiness
+    await tapText(t, 'Continue'); // Your plan
     expect(find.text('Enjoying Gatto so far?'), findsNothing);
     expect(offers.calls, ['attributes', 'onboarding_win']);
     expect(analytics.named('review_prompt_shown'), isEmpty);
@@ -380,8 +427,8 @@ void main() {
     await pumpApp(t, repo: _FailingSaveRepo(db));
     await toReminder(t);
     await tapText(t, 'Turn on microphone');
-    for (var i = 0; i < cafeTurns.length; i++) {
-      await t.tap(find.byKey(const ValueKey('cafe-say')));
+    for (var i = 0; i < firstWordsTurns('Emre').length; i++) {
+      await t.tap(find.byKey(const ValueKey('scene-say')));
       await t.pumpAndSettle();
     }
     await tapText(t, 'Continue');
@@ -402,7 +449,7 @@ void main() {
   testWidgets('permission denied: no crash, time still saved', (t) async {
     await pumpApp(t, sched: FakeReminderScheduler(grant: false));
     await toReminder(t);
-    await cafeToReadiness(t);
+    await sceneToPlan(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
@@ -413,7 +460,7 @@ void main() {
   testWidgets('scheduler failure: no crash, profile still saved', (t) async {
     await pumpApp(t, sched: FakeReminderScheduler(throws: true));
     await toReminder(t);
-    await cafeToReadiness(t);
+    await sceneToPlan(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
@@ -423,7 +470,7 @@ void main() {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
-    await tapText(t, 'Other');
+    await tapText(t, 'Work');
     for (final i in ['Food', 'Art', 'History', 'Music', 'Nature']) {
       await tapText(t, i);
     }

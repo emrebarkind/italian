@@ -6,7 +6,6 @@ import 'package:viaggio/features/paywall/paywall_attributes.dart';
 void main() {
   const base = UserProfile(
     name: 'Ada',
-    reason: 'culture',
     interests: [],
     measuredLevel: 'a1',
     dailyMinutes: 10,
@@ -18,6 +17,7 @@ void main() {
   test('only learning attributes, annual highlighted', () {
     expect(paywallAttributes(base), {
       'level': 'A1',
+      'goal': 'personal_growth',
       'daily_minutes': 10,
       'self_level': 'unknown',
       'highlighted_plan': 'annual',

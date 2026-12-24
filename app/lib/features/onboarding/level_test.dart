@@ -1,5 +1,6 @@
-/// CEFR levels the onboarding word test can measure.
-enum Cefr { a0, a1, a2, b1, b2 }
+import '../../domain/curriculum/cefr.dart';
+
+export '../../domain/curriculum/cefr.dart';
 
 class LevelTestWord {
   const LevelTestWord(this.id, this.word, this.group, {this.isPseudo = false});
