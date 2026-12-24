@@ -16,6 +16,18 @@ const items = readdirSync(dir)
   .flatMap((f) => parseGold(readFileSync(join(dir, f), 'utf8')))
   .filter((i) => !only || only.includes(i.category))
 
+/** Bedrock quotas are small: retry 429s with exponential backoff. */
+async function withBackoff<T>(f: () => Promise<T>, tries = 7): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await f()
+    } catch (e) {
+      if (i >= tries - 1 || !/429|Too many requests|throttl/i.test(String(e))) throw e
+      await new Promise((r) => setTimeout(r, 2000 * 2 ** i))
+    }
+  }
+}
+
 it(`Evaluator on ${items.length} gold items`, async () => {
   const client = createLlmClient({
     provider: llmProviderFromEnv(),
@@ -29,7 +41,9 @@ it(`Evaluator on ${items.length} gold items`, async () => {
     while (next < items.length) {
       const item = items[next++]
       try {
-        const r = await summarize(client, { transcript: item.transcript, targetWords: [], userTask: item.userTask })
+        const r = await withBackoff(() =>
+          summarize(client, { transcript: item.transcript, targetWords: [], userTask: item.userTask }),
+        )
         const s = r.summary
         const out = s
           ? { errors: s.errors, corrections: s.corrections, primaryError: s.primaryError ?? null, scoreReason: s.scoreReason }
@@ -44,7 +58,7 @@ it(`Evaluator on ${items.length} gold items`, async () => {
       }
     }
   }
-  await Promise.all(Array.from({ length: 4 }, worker))
+  await Promise.all(Array.from({ length: Number(process.env.EVAL_CONCURRENCY ?? 1) }, worker))
   const overall = aggregate(scores)
   const byCategory = Object.fromEntries(
     GOLD_CATEGORIES.map((c) => [c, aggregate(scores.filter((s) => s.category === c))]).filter(([, a]) => (a as { items: number }).items > 0),

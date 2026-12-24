@@ -109,6 +109,26 @@ void main() {
     );
   });
 
+  testWidgets('a live correction shows under the line and lifts the rule', (
+    t,
+  ) async {
+    await pump(t, withNotice: true);
+    transport.emit(const UserTranscript('Io volere un caffè'));
+    transport.emit(
+      const LiveCorrection(
+        action: 'confirm',
+        corrected: 'Vorrei',
+        showRuleCard: true,
+      ),
+    );
+    await t.pump();
+    expect(find.text('Did you mean "Vorrei"?'), findsOneWidget);
+    final box = t.widget<Container>(
+      find.byKey(const ValueKey('chat-rule-card')),
+    );
+    expect((box.decoration! as BoxDecoration).border!.top.width, 2);
+  });
+
   testWidgets('no rule card on a day without a rule', (t) async {
     await pump(t);
     expect(find.byKey(const ValueKey('chat-rule-card')), findsNothing);

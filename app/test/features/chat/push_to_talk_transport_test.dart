@@ -150,6 +150,28 @@ void main() {
     },
   );
 
+  test(
+    'a live correction comes between the learner line and the reply',
+    () async {
+      await begin();
+      api.replies.add(
+        const TurnReply(
+          userText: 'Io volere',
+          replyText: 'Certo!',
+          correction: LiveCorrection(action: 'recast', corrected: 'Vorrei'),
+        ),
+      );
+      await transport.sendText('Io volere');
+      await pumpEventQueue();
+      expect(events.sublist(1).map((e) => e.runtimeType), [
+        UserTranscript,
+        LiveCorrection,
+        GattoSpeaking,
+      ]);
+      expect((events[2] as LiveCorrection).label, 'Better: "Vorrei"');
+    },
+  );
+
   test('typed text goes through the same turn', () async {
     await begin();
     api.replies.add(const TurnReply(userText: 'Ciao', replyText: 'Ciao!'));

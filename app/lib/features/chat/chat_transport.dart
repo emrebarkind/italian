@@ -62,6 +62,25 @@ final class UserTranscript extends ChatEvent {
   final String text;
 }
 
+/// A live correction of the learner's last line, chosen by the server's
+/// decision matrix: `confirm` (meaning unclear), `recast` or `explain`.
+final class LiveCorrection extends ChatEvent {
+  const LiveCorrection({
+    required this.action,
+    required this.corrected,
+    this.showRuleCard = false,
+  });
+  final String action;
+  final String corrected;
+
+  /// Highlight today's rule card.
+  final bool showRuleCard;
+
+  String get label => action == 'confirm'
+      ? 'Did you mean "$corrected"?'
+      : 'Better: "$corrected"';
+}
+
 /// The conversation is over (learner, Gatto or the server ended it).
 final class Ended extends ChatEvent {
   const Ended(this.sessionId);

@@ -1,5 +1,9 @@
 import { HttpsError } from 'firebase-functions/v2/https'
-import { Timestamp, type Firestore } from 'firebase-admin/firestore'
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
+import { decideCorrection, type CorrectionAction } from '../learner/correctionPolicy.js'
+import type { CorrectionStyle } from '../learner/director.js'
+import { evaluateTurn, TURN_MODEL } from './turnEvaluator.js'
+import type { SessionConcept } from './prompt.js'
 import { anthropicUsd, costDate } from '../cost/constants.js'
 import { logCost, type CostEntry } from '../cost/logCost.js'
 import { claudeModel } from '../llm/models.js'
@@ -44,6 +48,16 @@ export interface ChatTurnResult {
   replyAudioBase64: string | null
   /** Gatto said goodbye: the app should end the chat. */
   ended: boolean
+  /** The live correction the decision matrix chose for this turn, if any. */
+  correction?: LiveCorrection | null
+}
+
+export interface LiveCorrection {
+  action: Exclude<CorrectionAction, 'none'>
+  span: string
+  corrected: string
+  /** Highlight today's rule card. */
+  showRuleCard: boolean
 }
 
 type Session = FirebaseFirestore.DocumentData
@@ -161,18 +175,44 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
   }
 
   const history = [...turns, { role: 'user' as const, text: userText }]
-  let res
-  try {
-    res = await deps.anthropic.messages.create({
-      model: CHAT_MODEL,
-      max_tokens: 300,
-      system: typeof s.systemPrompt === 'string' ? s.systemPrompt : '',
-      messages: claudeMessages(history),
+  const concepts = (Array.isArray(s.concepts) ? s.concepts : []) as SessionConcept[]
+  const lastGatto = [...turns].reverse().find((t) => t.role === 'gatto')?.text
+  // The turn Evaluator runs alongside the reply, so it adds no latency.
+  const [replyResult, turnEval] = await Promise.all([
+    deps.anthropic.messages
+      .create({
+        model: CHAT_MODEL,
+        max_tokens: 300,
+        system: typeof s.systemPrompt === 'string' ? s.systemPrompt : '',
+        messages: claudeMessages(history),
+      })
+      .then((r) => ({ ok: true as const, r }))
+      .catch((e: unknown) => ({ ok: false as const, e })),
+    evaluateTurn(deps.anthropic, { learnerText: userText, gattoBefore: lastGatto, concepts }),
+  ])
+  if (turnEval.usage) {
+    await log({
+      kind: 'llm_tokens',
+      amount: turnEval.usage.input_tokens + turnEval.usage.output_tokens,
+      usd: anthropicUsd(turnEval.usage, TURN_MODEL),
     })
-  } catch (e) {
-    console.error('chat reply failed', sessionId, e)
+  }
+  if (!replyResult.ok) {
+    console.error('chat reply failed', sessionId, replyResult.e)
     throw new HttpsError('unavailable', UNAVAILABLE)
   }
+  const res = replyResult.r
+  const decision = decideCorrection({
+    style: ((s.director as { correctionStyle?: CorrectionStyle } | undefined)?.correctionStyle ?? 'balanced'),
+    cefr: typeof s.cefr === 'string' ? s.cefr : 'A0',
+    errors: turnEval.errors,
+    earlierTags: Array.isArray(s.turnErrorTags) ? s.turnErrorTags : [],
+    correctionsSoFar: typeof s.liveCorrections === 'number' ? s.liveCorrections : 0,
+  })
+  const correction: LiveCorrection | null =
+    decision.action === 'none' || !decision.error
+      ? null
+      : { action: decision.action, span: decision.error.span, corrected: decision.error.corrected, showRuleCard: decision.showRuleCard }
   await log({
     kind: 'llm_tokens',
     amount: res.usage.input_tokens + res.usage.output_tokens,
@@ -191,10 +231,15 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
     if (fresh.get('status') !== 'started' || turnsOf(fresh.data() ?? {}).length !== turns.length) {
       throw new HttpsError('aborted', 'This chat moved on. Try again.')
     }
-    tx.update(ref, { turns: [...history, { role: 'gatto', text: replyText }] })
+    tx.update(ref, {
+      turns: [...history, { role: 'gatto', text: replyText }],
+      ...(turnEval.errors.length ? { turnErrorTags: FieldValue.arrayUnion(...turnEval.errors.map((e) => e.tag)) } : {}),
+      ...(correction ? { liveCorrections: FieldValue.increment(1) } : {}),
+      turnEvals: FieldValue.arrayUnion({ turn: history.length - 1, errors: turnEval.errors, correction }),
+    })
   })
 
-  return { userText, replyText, replyAudioBase64: await voice(replyText), ended }
+  return { userText, replyText, replyAudioBase64: await voice(replyText), ended, correction }
 }
 
 /**

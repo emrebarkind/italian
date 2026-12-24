@@ -13,6 +13,7 @@ class TurnReply {
     this.replyText,
     this.replyAudio,
     this.ended = false,
+    this.correction,
   });
 
   /// What the learner said; null for the opener, empty when nothing was heard.
@@ -24,6 +25,9 @@ class TurnReply {
 
   /// Gatto said goodbye.
   final bool ended;
+
+  /// The live correction for this turn, if the server chose one.
+  final LiveCorrection? correction;
 }
 
 /// The chat's time is up on the server (`failed-precondition`).
@@ -178,6 +182,7 @@ class PushToTalkTransport implements ChatTransport {
         return;
       }
       _emit(UserTranscript(said));
+      if (r.correction != null) _emit(r.correction!);
       _emit(GattoSpeaking(r.replyText!, null));
       if (r.ended) {
         // Let the goodbye finish before closing.

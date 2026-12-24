@@ -145,6 +145,9 @@ class _Message {
   final bool fromGatto;
   final String text;
 
+  /// The live correction of this learner line, if any.
+  String? correction;
+
   /// From the transport, or fetched on the first "Translate" tap.
   String? translationEn;
   bool showTranslation = false;
@@ -178,6 +181,9 @@ class _ChatView extends ConsumerStatefulWidget {
 
 class _ChatViewState extends ConsumerState<_ChatView> {
   final _messages = <_Message>[];
+
+  /// The decision matrix asked to bring today's rule forward.
+  bool _ruleHighlighted = false;
   final _text = TextEditingController();
   final _scroll = ScrollController();
   _Phase _phase = _Phase.starting;
@@ -348,6 +354,15 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           _hint = null;
         });
         _scrollToEnd();
+      case LiveCorrection(:final label, :final showRuleCard):
+        setState(() {
+          final last = _messages.lastWhere(
+            (m) => !m.fromGatto,
+            orElse: () => _Message(fromGatto: false, text: ''),
+          );
+          last.correction = label;
+          if (showRuleCard) _ruleHighlighted = true;
+        });
       case Ended(:final sessionId):
         _finish(sessionId);
       case Failed():
@@ -659,7 +674,13 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                border: Border.all(color: widget.palette.accentSoft),
+                color: _ruleHighlighted ? widget.palette.accentSoft : null,
+                border: Border.all(
+                  color: _ruleHighlighted
+                      ? widget.palette.accent
+                      : widget.palette.accentSoft,
+                  width: _ruleHighlighted ? 2 : 1,
+                ),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -871,8 +892,21 @@ class _Bubble extends StatelessWidget {
                         : 'Translate',
                   ),
                 ),
-              ] else
+              ] else ...[
+                if (message.correction case final c?)
+                  Padding(
+                    key: const ValueKey('chat-live-correction'),
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      c,
+                      style: text.bodySmall?.copyWith(
+                        color: palette.onAccent,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 4),
+              ],
             ],
           ),
         ),

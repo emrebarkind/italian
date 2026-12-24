@@ -207,6 +207,7 @@ export async function createChatSession(
     targetWords: sessionTargetWords({ scenario, focusWord }),
     concepts: scenario?.concepts ?? [],
     director: plan,
+    cefr: typeof p.measuredLevel === 'string' ? p.measuredLevel : 'A0',
     promptVersion: PROMPT_VERSION,
   }
 

@@ -68,8 +68,9 @@ describe('chatTurn', () => {
       replyText: 'Perfetto! Un caffè. Altro?',
       replyAudioBase64: 'BwgJ',
       ended: false,
+      correction: null,
     })
-    const req = create.mock.calls[0][0]
+    const req = create.mock.calls.map((c: unknown[]) => c[0] as any).find((p: any) => !p.output_config)
     expect(req.model).toBe(CHAT_MODEL)
     expect(req.system).toBe('You are Gatto.')
     expect(req.messages).toEqual([
@@ -150,6 +151,36 @@ describe('chatTurn', () => {
     await expect(chatTurn(deps, uid, { sessionId: 's1', text: 'Ciao' })).rejects.toMatchObject({
       code: 'failed-precondition',
     })
+  })
+})
+
+describe('live corrections', () => {
+  it('the turn evaluator and the decision matrix add a "did you mean" for a meaning-breaking error', async () => {
+    create.mockImplementation(async (p: any) =>
+      p.output_config
+        ? {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({
+                  errors: [
+                    { span: 'Io volere', corrected: 'Vorrei', severity: 'high', tag: 'infinitive', conceptId: '', confidence: 0.9 },
+                  ],
+                }),
+              },
+            ],
+            stop_reason: 'end_turn',
+            usage: { input_tokens: 100, output_tokens: 20 },
+          }
+        : claudeReply('Un caffè? Certo!'),
+    )
+    const r = await chatTurn(deps, uid, { sessionId: 's1', text: 'Io volere un caffè' })
+    expect(r.replyText).toBe('Un caffè? Certo!')
+    expect(r.correction).toEqual({ action: 'confirm', span: 'Io volere', corrected: 'Vorrei', showRuleCard: false })
+    const s = (await sessionRef().get()).data()!
+    expect(s.liveCorrections).toBe(1)
+    expect(s.turnErrorTags).toEqual(['infinitive'])
+    expect(s.turnEvals).toHaveLength(1)
   })
 })
 
