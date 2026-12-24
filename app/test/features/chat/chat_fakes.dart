@@ -51,6 +51,9 @@ class FakeChatApi implements ChatApi {
   bool failTranslate = false;
   final translated = <String>[];
   final created = <({String mode, String? dayId, String? focusWordId})>[];
+
+  /// The `continuesSessionId` of every created session.
+  final continued = <String?>[];
   final flags = <({String sessionId, int messageIndex, String text})>[];
   final sessions = <String, StreamController<ChatSessionDoc?>>{};
   int _n = 0;
@@ -65,10 +68,12 @@ class FakeChatApi implements ChatApi {
     required ChatMode mode,
     String? dayId,
     String? focusWordId,
+    String? continuesSessionId,
   }) async {
     if (limitReached) throw ChatLimitReached(limitMessage);
     if (failCreate) throw Exception('unavailable');
     created.add((mode: mode.name, dayId: dayId, focusWordId: focusWordId));
+    continued.add(continuesSessionId);
     _n++;
     return ChatSessionInfo(
       sessionId: 's$_n',

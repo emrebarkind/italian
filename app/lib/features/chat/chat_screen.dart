@@ -233,6 +233,9 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   ChatTransport? _transport;
   StreamSubscription<ChatEvent>? _sub;
   ChatSessionInfo? _session;
+
+  /// The last session the server accepted a learner line in.
+  String? _spokenSessionId;
   bool _voice = false;
   bool _keyboard = false;
   bool _failed = false;
@@ -310,6 +313,9 @@ class _ChatViewState extends ConsumerState<_ChatView> {
             mode: widget.mode,
             dayId: widget.dayId,
             focusWordId: widget.focusWordId,
+            // Set after a drop: the server only joins a session the learner
+            // spoke in, so one dropped before that is passed over.
+            continuesSessionId: _spokenSessionId ?? _session?.sessionId,
           );
     } on ChatLimitReached catch (e) {
       if (mounted && widget.mode == ChatMode.free) {
@@ -418,6 +424,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         setState(() {
           _messages.add(_Message(fromGatto: false, text: text));
           _learnerTurns++;
+          _spokenSessionId = _session?.sessionId;
           _mood = GattoMood.thinking;
           _hint = null;
           _said = {

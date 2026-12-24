@@ -588,6 +588,55 @@ void main() {
     expect(days['rome-1']!.doneSteps, contains(FlowStep.use));
   });
 
+  group('continuing after a drop', () {
+    Future<void> drop(WidgetTester t) async {
+      transport.emit(const Failed('network'));
+      await t.pump();
+    }
+
+    Future<void> continueByTyping(WidgetTester t) async {
+      await t.tap(find.text('Continue by typing'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('names the dropped session, each time the newest', (t) async {
+      await pump(t);
+      expect(api.continued, [null]);
+      speak(1);
+      await drop(t);
+      await continueByTyping(t);
+      speak(1);
+      await drop(t);
+      await continueByTyping(t);
+      expect(api.continued, [null, 's1', 's2']);
+    });
+
+    testWidgets('a session dropped before the learner spoke in it: names the '
+        'one they last spoke in', (t) async {
+      await pump(t);
+      speak(1);
+      await drop(t);
+      await continueByTyping(t);
+      await drop(t);
+      await continueByTyping(t);
+      expect(api.continued, [null, 's1', 's1']);
+    });
+
+    testWidgets('still names it when the first try to continue fails', (
+      t,
+    ) async {
+      await pump(t);
+      speak(1);
+      await drop(t);
+      api.failCreate = true;
+      await continueByTyping(t);
+      expect(find.byKey(const ValueKey('chat-error')), findsOneWidget);
+      api.failCreate = false;
+      await tapKey(t, 'chat-type');
+      expect(api.continued, [null, 's1']);
+    });
+  });
+
   Finder hintText(String text) => find.descendant(
     of: find.byKey(const ValueKey('chat-hint-text')),
     matching: find.text(text),

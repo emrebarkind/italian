@@ -50,12 +50,16 @@ export interface CreateChatSessionResult {
 
 const DAY_ID = /^[a-z0-9-]+-\d+$/
 const WORD_ID = /^w_[a-z0-9_]+$/
+/** Auto ids only; a reserved id like `__x__` would make Firestore throw. */
+const SESSION_ID = /^[A-Za-z0-9]{1,128}$/
 const MEMORY_LIMIT = 10
 
 /** Attempts at a scene not yet played, per (user, day, local date). */
 export const UNPLAYED_ATTEMPTS_PER_DAY = 3
 /** Replays of played scenes per local date: per account, or per scene when entitled. */
 export const REPLAYS_PER_DAY = 3
+/** How often one attempt may go on in a new session after a dropped connection. */
+export const CONTINUATIONS_PER_ATTEMPT = 2
 
 export const DAILY_LIMIT_MESSAGE = "You've played this a lot today. Talk with Gatto, or come back tomorrow."
 export const FREE_LIMIT_MESSAGE = "Today's free chat minutes are used up."
@@ -70,6 +74,47 @@ export function isFreeChatCapped(usedMinutes: number, limitMinutes: number): boo
   return usedMinutes >= limitMinutes
 }
 
+/** The attempt a session belongs to: its first session, and what that session replays. */
+interface Attempt {
+  sessionId: string
+  replay: boolean
+}
+
+/**
+ * Takes one of the continuations of the attempt behind [sessionId], the scene
+ * session the app says dropped. Null, and nothing is written, unless it is
+ * the user's own session of the same scene and date, still `started`, the
+ * learner spoke in it, and the attempt has a continuation left. The count is
+ * kept on the attempt's first session, in a transaction, so calls at the same
+ * time cannot share one.
+ */
+async function claimContinuation(
+  db: Firestore,
+  uid: string,
+  { sessionId, dayId, localDate }: { sessionId: unknown; dayId: string; localDate: string },
+): Promise<Attempt | null> {
+  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return null
+  const sessions = db.collection(`users/${uid}/chatSessions`)
+  return db.runTransaction(async (tx) => {
+    const dropped = await tx.get(sessions.doc(sessionId))
+    const s = dropped.data()
+    if (
+      s?.mode !== 'daily' ||
+      s.dayId !== dayId ||
+      s.localDate !== localDate ||
+      s.status !== 'started' ||
+      s.userSpoke !== true
+    ) {
+      return null
+    }
+    const first = typeof s.continuesAttempt === 'string' ? await tx.get(sessions.doc(s.continuesAttempt)) : dropped
+    const used = Number(first.get('continuations') ?? 0)
+    if (!first.exists || used >= CONTINUATIONS_PER_ATTEMPT) return null
+    tx.update(first.ref, { continuations: used + 1 })
+    return { sessionId: first.id, replay: first.get('replay') === true }
+  })
+}
+
 /**
  * Creates `users/{uid}/chatSessions/{id}` (status "started") and returns the
  * token plus the dynamic variables the client must pass at session start.
@@ -78,7 +123,10 @@ export function isFreeChatCapped(usedMinutes: number, limitMinutes: number): boo
  * (`userSpoke`, set by the first chatTurn or the post-call webhook). A scene
  * not yet played allows UNPLAYED_ATTEMPTS_PER_DAY of them. A played scene
  * allows REPLAYS_PER_DAY replays (`replay`), counted across all scenes, or
- * per scene for entitled users. Fails closed without a conversation id.
+ * per scene for entitled users. A scene that goes on after a dropped
+ * connection (`continuesSessionId`, see [claimContinuation]) is the same
+ * attempt: it is not checked against the limit and not counted again.
+ * Fails closed without a conversation id.
  */
 export async function createChatSession(
   deps: CreateChatSessionDeps,
@@ -117,10 +165,20 @@ export async function createChatSession(
     if (isFreeChatCapped(used, limit)) throw new HttpsError('resource-exhausted', FREE_LIMIT_MESSAGE)
   }
 
+  // Before the limits, so a scene that cannot be loaded uses up nothing.
+  const scenario = mode === 'daily' ? await deps.content.dailyScenario(dayId as string) : null
+  if (mode === 'daily' && !scenario) throw new HttpsError('not-found', 'No approved chat for this day.')
+
   // Daily mode never uses free minutes, but scenes are limited so they cannot
   // become unlimited free chat.
   let replay = false
-  if (mode === 'daily') {
+  const continued =
+    mode === 'daily'
+      ? await claimContinuation(db, uid, { sessionId: d.continuesSessionId, dayId: dayId as string, localDate })
+      : null
+  if (continued) {
+    replay = continued.replay
+  } else if (mode === 'daily') {
     const day = await db.doc(`users/${uid}/days/${dayId as string}`).get()
     replay = sceneDone(day.get('doneSteps'))
     // Equality filters only, so no composite index is needed.
@@ -132,13 +190,11 @@ export async function createChatSession(
       .where('replay', '==', replay)
     if (!replay || entitled) spoken = spoken.where('dayId', '==', dayId)
     const limit = replay ? REPLAYS_PER_DAY : UNPLAYED_ATTEMPTS_PER_DAY
-    if ((await spoken.count().get()).data().count >= limit) {
-      throw new HttpsError('resource-exhausted', DAILY_LIMIT_MESSAGE)
-    }
+    // A continuation belongs to an attempt that is already in the list.
+    const attempts = (await spoken.select('continuesAttempt').get()).docs.filter((s) => !s.get('continuesAttempt'))
+    if (attempts.length >= limit) throw new HttpsError('resource-exhausted', DAILY_LIMIT_MESSAGE)
   }
 
-  const scenario = mode === 'daily' ? await deps.content.dailyScenario(dayId as string) : null
-  if (mode === 'daily' && !scenario) throw new HttpsError('not-found', 'No approved chat for this day.')
   let focusWord: TargetWord | null = null
   if (typeof focusWordId === 'string') focusWord = await deps.content.word(focusWordId)
 
@@ -210,6 +266,7 @@ export async function createChatSession(
     // Set on the first learner turn; counts toward the daily scene limits.
     userSpoke: false,
     replay,
+    ...(continued ? { continuesAttempt: continued.sessionId } : {}),
     ...(scenario ? { userTask: scenario.userTask } : {}),
     targetWords: sessionTargetWords({ scenario, focusWord }),
     concepts: scenario?.concepts ?? [],
