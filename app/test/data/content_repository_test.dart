@@ -121,6 +121,19 @@ void main() {
     expect(day.patterns.first.english, 'Hi, my name is Sam.');
   });
 
+  test('Day.fromJson reads the approved concept ids', () {
+    final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
+    final day = Day.fromJson(raw['result'] as Map<String, dynamic>);
+    expect(day.conceptIds, ['it.essere.presente']);
+    expect(
+      Day.fromJson(
+        {...raw['result'] as Map<String, dynamic>}..remove('conceptIds'),
+      ).conceptIds,
+      isEmpty,
+    );
+    expect(approvedDayQuery('rome', 1), contains('"conceptIds"'));
+  });
+
   test('the day query asks for the notice and patterns', () {
     final q = approvedDayQuery('rome', 1);
     for (final field in [

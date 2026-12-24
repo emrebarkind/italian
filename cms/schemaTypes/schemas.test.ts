@@ -11,6 +11,7 @@ describe('schemas', () => {
     expect(documents.map((d) => d.name).sort()).toEqual(
       [
         'chatScenario',
+        'concept',
         'cultureNote',
         'day',
         'paintingWordGame',
@@ -147,5 +148,22 @@ describe('story markers (shared fixture with tools/content and the app)', () => 
   it.each(markerFixture.cases)('$body', ({body, text, ids}) => {
     expect(markupToText(body)).toBe(text)
     expect([...body.matchAll(STORY_MARKER)].map((m) => m[1])).toEqual(ids)
+  })
+
+  it('concept is a knowledge-graph node: id, name, level, prerequisites, L1 errors', () => {
+    const concept = documents.find((d) => d.name === 'concept') as any
+    for (const n of ['conceptId', 'name', 'cefr', 'prerequisites', 'commonErrors', 'ruleEn', 'examples']) {
+      expect(fieldNames(concept)).toContain(n)
+    }
+    const id = concept.fields.find((f: any) => f.name === 'conceptId')
+    const v = (id.validation as any)
+    expect(v).toBeDefined()
+  })
+
+  it('day lists the concepts it teaches', () => {
+    const day = documents.find((d) => d.name === 'day') as any
+    const concepts = day.fields.find((f: any) => f.name === 'concepts')
+    expect(concepts.type).toBe('array')
+    expect(concepts.of[0].to[0].type).toBe('concept')
   })
 })

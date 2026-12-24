@@ -22,6 +22,13 @@ export const day = defineType({
     }),
     defineField({name: 'chatScenario', type: 'reference', to: [{type: 'chatScenario'}]}),
     defineField({
+      name: 'concepts',
+      title: 'Concepts',
+      description: 'The grammar and pattern concepts this day teaches.',
+      type: 'array',
+      of: [{type: 'reference', to: [{type: 'concept'}]}],
+    }),
+    defineField({
       name: 'grammarFocus',
       title: 'Grammar focus',
       description: "The day's one grammar point, e.g. \"c'è / ci sono\".",
