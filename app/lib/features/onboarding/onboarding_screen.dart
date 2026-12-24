@@ -11,9 +11,7 @@ import '../../data/review_prompt.dart';
 import '../paywall/paywall_attributes.dart';
 import '../paywall/paywall_service.dart';
 import '../../domain/progress/streak.dart';
-import '../../domain/time/local_date.dart';
 import '../../domain/user/readiness_plan.dart';
-import '../../domain/user/trip_countdown.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
 import '../reminders/reminder_scheduler.dart';
@@ -24,48 +22,24 @@ import 'onboarding_script.dart';
 import 'readiness_plan_card.dart';
 import 'review_ask.dart';
 
-/// Both paths start with name and path. General: reason, interests,
-/// selfLevel, level, minutes, reminder. Trip: cities, tripDate, fear,
-/// selfLevel, level, minutes, reminder, plan. `level` is skipped for a
-/// complete beginner. Both then share the funnel: micPriming, cafe, win,
+/// One path: name, reason, interests, selfLevel, level (skipped for a
+/// complete beginner), minutes, reminder, then micPriming, cafe, win,
 /// readiness, reviewAsk (not after a timed-out café), the onboarding_win
 /// paywall, save, Today.
 enum _Step {
   name,
-  path,
   reason,
-  cities,
-  tripDate,
-  fear,
   interests,
   selfLevel,
   level,
   minutes,
   reminder,
-  plan,
   micPriming,
   cafe,
   win,
   readiness,
   reviewAsk,
 }
-
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _formatDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
 class _Bubble {
   const _Bubble(this.text, {required this.fromGatto});
@@ -85,21 +59,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _scroll = ScrollController();
   final _nameCtrl = TextEditingController();
   final _interests = <String>[];
-  final _cities = <String>[];
   final _answers = <({String wordId, bool known, bool isPseudo})>[];
 
   _Step _step = _Step.name;
   String _name = '';
   String _reason = '';
-  LearningPath _path = LearningPath.general;
-  DateTime? _tripDate;
-  String? _fear;
   bool _voice = false;
   bool _askingMic = false;
   CafeResult? _cafe;
   String? _selfLevel;
   String? _reviewAnswer;
-  bool _pathChosen = false;
   int _stepIndex = 0;
   bool _completedLogged = false;
   late final DateTime _startedAt;
@@ -116,10 +85,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _startedAt = ref.read(nowProvider)();
     final analytics = ref.read(analyticsProvider);
     analytics.onboardingStep(_Step.name.name);
-    analytics.onboardingStepViewed(_Step.name.name, 0, _pathName);
+    analytics.onboardingStepViewed(_Step.name.name, 0);
   }
-
-  String get _pathName => _pathChosen ? _path.name : 'unknown';
 
   @override
   void dispose() {
@@ -138,9 +105,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final analytics = ref.read(analyticsProvider);
     analytics.onboardingStep(_step.name);
     if (_step != previous) {
-      analytics.onboardingStepCompleted(previous.name, _stepIndex, _pathName);
+      analytics.onboardingStepCompleted(previous.name, _stepIndex);
       _stepIndex++;
-      analytics.onboardingStepViewed(_step.name, _stepIndex, _pathName);
+      analytics.onboardingStepViewed(_step.name, _stepIndex);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -156,65 +123,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _name = name;
       _reply(name);
       _say(nicePlan(name));
-      _say(askPath);
-      _step = _Step.path;
-    });
-  }
-
-  void _pickPath(Choice c) => _advance(() {
-    _reply(c.label);
-    _pathChosen = true;
-    if (c.id == 'trip') {
-      _path = LearningPath.trip;
-      _reason = 'travel';
-      _say(askCities);
-      _step = _Step.cities;
-    } else {
-      _path = LearningPath.general;
       _say(askReason);
       _step = _Step.reason;
-    }
-  });
-
-  void _toggleCity(String id) => setState(() {
-    if (!_cities.remove(id)) _cities.add(id);
-  });
-
-  void _citiesDone() => _advance(() {
-    _reply(
-      cityChoices
-          .where((c) => _cities.contains(c.id))
-          .map((c) => c.label)
-          .join(', '),
-    );
-    _say(askTripDate);
-    _step = _Step.tripDate;
-  });
-
-  Future<void> _pickTripDate() async {
-    final today = dateOnly(ref.read(nowProvider)());
-    final picked = await ref.read(tripDatePickerProvider)(
-      context,
-      today,
-      DateTime(today.year, today.month, today.day + 365),
-    );
-    if (picked == null || !mounted) return;
-    _setTripDate(dateOnly(picked), _formatDate(picked));
+    });
   }
-
-  void _setTripDate(DateTime? date, String label) => _advance(() {
-    _tripDate = date;
-    _reply(label);
-    _say(askFear);
-    _step = _Step.fear;
-  });
-
-  void _pickFear(Choice c) => _advance(() {
-    _fear = c.id;
-    _reply(c.label);
-    _say(askSelfLevel);
-    _step = _Step.selfLevel;
-  });
 
   void _pickReason(Choice c) => _advance(() {
     _reason = c.id;
@@ -281,23 +193,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _finishReminder(String hhmm) => _advance(() {
     _reminder = hhmm;
     _reply(hhmm);
-    if (_path == LearningPath.trip) {
-      _say(
-        planLine(
-          cities: _cities,
-          daysUntil: daysUntilTrip(_tripDate, ref.read(nowProvider)()),
-        ),
-      );
-      _step = _Step.plan;
-      return;
-    }
     _say(startRome);
     if (_level != Cefr.a0) _say(skipAhead);
-    _say(micPriming);
-    _step = _Step.micPriming;
-  });
-
-  void _planDone() => _advance(() {
     _say(micPriming);
     _step = _Step.micPriming;
   });
@@ -384,14 +281,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     reminderTime: _reminder,
     timezone: DateTime.now().timeZoneName,
     streak: const StreakState.initial(),
-    path: _path,
-    tripCities: List.of(_cities),
-    tripDate: _tripDate,
-    biggestFear: _fear,
     onboardingRoleplayDone: _cafe != null,
     selfLevel: _selfLevel,
     reviewPromptAnswer: _reviewAnswer,
-    highlightedPlan: highlightedPlanFor(_path),
+    highlightedPlan: 'annual',
     onboardingCompletedAt: ref.read(nowProvider)().toUtc(),
   );
 
@@ -404,7 +297,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() => _saving = true);
     final draft = _draftProfile();
     final wall = ref.read(paywallServiceProvider);
-    final attributes = paywallAttributes(draft, ref.read(nowProvider)());
+    final attributes = paywallAttributes(draft);
     try {
       await wall.setUserAttributes(attributes);
     } catch (_) {}
@@ -424,17 +317,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _completedLogged = true;
     final analytics = ref.read(analyticsProvider);
     final seconds = ref.read(nowProvider)().difference(_startedAt).inSeconds;
-    analytics.onboardingCompleted(
-      path: p.path.name,
-      durationSec: seconds < 0 ? 0 : seconds,
-    );
+    analytics.onboardingCompleted(durationSec: seconds < 0 ? 0 : seconds);
     analytics.setUserProperties({
-      'learning_path': p.path.name,
-      'primary_fear': p.biggestFear ?? 'none',
       'self_level': p.selfLevel ?? 'unknown',
-      'trip_city_primary': p.tripCities.firstOrNull ?? 'none',
       'daily_minutes': p.dailyMinutes,
-      'highlighted_plan': p.highlightedPlan ?? highlightedPlanFor(p.path),
+      'highlighted_plan': p.highlightedPlan ?? 'annual',
     });
   }
 
@@ -496,13 +383,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       case _Step.readiness:
         return _withSaveError(
           ReadinessPlanCard(
-            plan: buildReadinessPlan(
-              path: _path,
-              cities: _cities,
-              daysUntilTrip: daysUntilTrip(_tripDate, ref.read(nowProvider)()),
-              dailyMinutes: _minutes,
-              biggestFear: _fear,
-            ),
+            plan: buildReadinessPlan(dailyMinutes: _minutes),
             busy: _saving || _paywallShown,
             onContinue: _readinessDone,
           ),
@@ -589,73 +470,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(width: 8),
             FilledButton(onPressed: _submitName, child: const Text('Send')),
           ],
-        );
-      case _Step.path:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in pathChoices)
-              ActionChip(label: Text(c.label), onPressed: () => _pickPath(c)),
-          ],
-        );
-      case _Step.cities:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in cityChoices)
-                  FilterChip(
-                    label: Text(c.label),
-                    selected: _cities.contains(c.id),
-                    onSelected: (_) => _toggleCity(c.id),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _cities.isEmpty ? null : _citiesDone,
-              child: const Text('Done'),
-            ),
-          ],
-        );
-      case _Step.tripDate:
-        return Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _setTripDate(null, 'Not booked yet'),
-                child: const Text('Not booked yet'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton(
-                onPressed: _pickTripDate,
-                child: const Text('Pick a date'),
-              ),
-            ),
-          ],
-        );
-      case _Step.fear:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in fearChoices)
-              ActionChip(label: Text(c.label), onPressed: () => _pickFear(c)),
-          ],
-        );
-      case _Step.plan:
-        return SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: _planDone,
-            child: const Text("Let's practise"),
-          ),
         );
       case _Step.micPriming:
         return Column(

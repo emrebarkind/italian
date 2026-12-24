@@ -237,9 +237,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               .read(paywallServiceProvider)
               .present(
                 'free_chat_limit',
-                profile == null
-                    ? {}
-                    : paywallAttributes(profile, ref.read(nowProvider)()),
+                profile == null ? {} : paywallAttributes(profile),
               );
         } catch (_) {}
       }

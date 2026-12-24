@@ -8,7 +8,6 @@ import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:go_router/go_router.dart';
 
-
 /// Profile stream that errors for the first [failures] subscriptions.
 class _FlakyProfileRepo extends UserRepository {
   _FlakyProfileRepo(FakeFirebaseFirestore db) : super(firestore: db, uid: 'u1');
@@ -116,9 +115,8 @@ void main() {
       const ProviderScope(child: GattoApp(skipOnboarding: true)),
     );
     await t.pumpAndSettle();
-    GoRouter.of(
-      t.element(find.byKey(const ValueKey('screen-today'))),
-    ).go('/italy-now');
+    GoRouter.of(t.element(find.byKey(const ValueKey('screen-today'))))
+        .go('/italy-now');
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('screen-italy-now')), findsNothing);
   });

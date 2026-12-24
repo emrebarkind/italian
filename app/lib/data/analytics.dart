@@ -13,18 +13,14 @@ abstract class Analytics {
 
   void onboardingStep(String step) => _send('onboarding_step', {'step': step});
 
-  void onboardingStepViewed(String stepName, int stepIndex, String path) =>
-      _send('onboarding_step_viewed', {
-        'step': stepName,
-        'step_index': stepIndex,
-        'path': path,
-      });
-  void onboardingStepCompleted(String stepName, int stepIndex, String path) =>
-      _send('onboarding_step_completed', {
-        'step': stepName,
-        'step_index': stepIndex,
-        'path': path,
-      });
+  void onboardingStepViewed(String stepName, int stepIndex) => _send(
+    'onboarding_step_viewed',
+    {'step': stepName, 'step_index': stepIndex},
+  );
+  void onboardingStepCompleted(String stepName, int stepIndex) => _send(
+    'onboarding_step_completed',
+    {'step': stepName, 'step_index': stepIndex},
+  );
   void onboardingAhaCompleted({
     required int phrasesCount,
     required bool timedOut,
@@ -41,11 +37,8 @@ abstract class Analytics {
     'paywall_presented',
     {'placement': placement, 'highlighted_plan': highlightedPlan},
   );
-  void onboardingCompleted({required String path, required int durationSec}) =>
-      _send('onboarding_completed', {
-        'path': path,
-        'duration_sec': durationSec,
-      });
+  void onboardingCompleted({required int durationSec}) =>
+      _send('onboarding_completed', {'duration_sec': durationSec});
 
   /// Person properties (PostHog person, Firebase user properties). Fire and
   /// forget like events.
