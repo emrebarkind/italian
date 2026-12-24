@@ -64,6 +64,21 @@ class UserRepository {
   DocumentReference<Map<String, dynamic>> get _user =>
       _db.collection('users').doc(uid);
 
+  /// Names of concepts due for review at [now] (server-written student
+  /// model), weakest first. Unnamed concepts are skipped.
+  Future<List<String>> dueConceptNames(DateTime now) async {
+    final snap = await _user
+        .collection('concept_mastery')
+        .where('due', isLessThanOrEqualTo: Timestamp.fromDate(now))
+        .get();
+    final rows = [
+      for (final d in snap.docs)
+        if (d.data()['name'] case final String name when name.isNotEmpty)
+          (name: name, p: (d.data()['pKnown'] as num?)?.toDouble() ?? 0),
+    ]..sort((a, b) => a.p.compareTo(b.p));
+    return [for (final r in rows) r.name];
+  }
+
   /// Emits null while no profile has been saved.
   Stream<UserProfile?> watchProfile() =>
       _user.snapshots().map((s) => s.exists ? _profileFrom(s.data()!) : null);

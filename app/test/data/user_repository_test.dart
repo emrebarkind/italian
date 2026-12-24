@@ -524,4 +524,28 @@ void main() {
       expect(days['rome-2']!.completedAtLocal, isNull);
     });
   });
+
+  test('dueConceptNames: due concepts, weakest first, named', () async {
+    final db = FakeFirebaseFirestore();
+    final repo = UserRepository(firestore: db, uid: 'u9');
+    final col = db.collection('users').doc('u9').collection('concept_mastery');
+    final now = DateTime(2026, 12, 24, 10);
+    await col.doc('it.a').set({
+      'name': 'Avere',
+      'pKnown': 0.4,
+      'due': Timestamp.fromDate(now.subtract(const Duration(days: 1))),
+    });
+    await col.doc('it.e').set({
+      'name': 'Essere',
+      'pKnown': 0.1,
+      'due': Timestamp.fromDate(now.subtract(const Duration(hours: 1))),
+    });
+    await col.doc('it.f').set({
+      'name': 'Future',
+      'pKnown': 0.05,
+      'due': Timestamp.fromDate(now.add(const Duration(days: 3))),
+    });
+    await col.doc('it.x').set({'pKnown': 0.2, 'due': Timestamp.fromDate(now)});
+    expect(await repo.dueConceptNames(now), ['Essere', 'Avere']);
+  });
 }

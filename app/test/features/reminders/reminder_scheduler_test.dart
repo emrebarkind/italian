@@ -81,4 +81,18 @@ void main() {
     expect(parseReminderTime('08:05'), const TimeOfDay(hour: 8, minute: 5));
     expect(formatReminderTime(const TimeOfDay(hour: 8, minute: 5)), '08:05');
   });
+
+  group('progressReminderLines', () {
+    test('with nothing due, the usual seven lines', () {
+      expect(progressReminderLines(const []), gattoReminderLines);
+    });
+
+    test('names the concepts due for review on the first days', () {
+      final lines = progressReminderLines(const ['Essere', 'Articles']);
+      expect(lines, hasLength(7));
+      expect(lines[0], contains('Essere'));
+      expect(lines[1], contains('Articles'));
+      expect(lines.sublist(2), gattoReminderLines.sublist(2));
+    });
+  });
 }

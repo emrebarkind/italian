@@ -428,7 +428,8 @@ void main() {
     });
     final done = analytics.named('onboarding_completed').single;
     expect(done.keys, ['duration_sec']);
-    expect(analytics.userProperties.single, {
+    // Onboarding sets the profile properties once; Today then adds progress.
+    expect(analytics.userProperties.first, {
       'goal': 'culture_art',
       'self_level': 'beginner',
       'daily_minutes': 5,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
+import '../../data/analytics.dart';
 import '../../data/user_repository.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
@@ -52,7 +53,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Future<void> _resyncReminder(UserProfile profile) async {
     final repo = ref.read(userRepositoryProvider);
     final scheduler = ref.read(reminderSchedulerProvider);
-    final result = await applyReminder(scheduler, profile.reminderTime);
+    var due = const <String>[];
+    try {
+      due = await repo.dueConceptNames(ref.read(nowProvider)());
+    } catch (_) {}
+    ref.read(analyticsProvider).setUserProperties({'concepts_due': due.length});
+    final result = await applyReminder(
+      scheduler,
+      profile.reminderTime,
+      lines: progressReminderLines(due),
+    );
     final tz = result.timezone;
     if (tz == null || tz == profile.timezone) return;
     final latest = await repo.watchProfile().first;
