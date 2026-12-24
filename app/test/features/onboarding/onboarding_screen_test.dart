@@ -186,6 +186,52 @@ void main() {
     await tapText(t, 'Continue'); // win
   }
 
+  testWidgets('onboarding asks exactly the spec questions in order', (t) async {
+    await pumpApp(t);
+    final travel = RegExp(r'trip|travel|\bcity\b|cities', caseSensitive: false);
+    void noTravel() {
+      for (final w in t.widgetList<Text>(find.byType(Text))) {
+        expect(w.data ?? '', isNot(matches(travel)));
+      }
+    }
+
+    Future<void> expectAsked(ScriptLine line) async {
+      expect(find.text(line.text), findsOneWidget, reason: line.id);
+      noTravel();
+    }
+
+    await t.enterText(find.byType(TextField), 'Emre');
+    await tapText(t, 'Send');
+    await expectAsked(askGoal);
+    await tapText(t, 'Culture and art');
+    await expectAsked(askInterests);
+    await tapText(t, 'Art');
+    await tapText(t, 'Done');
+    await expectAsked(askSelfLevel);
+    await tapText(t, 'I know a few words');
+    await expectAsked(askLevel);
+    for (final w in levelTestWords) {
+      await tapText(t, w.isPseudo ? 'Not sure' : 'I know it');
+    }
+    await expectAsked(askMinutes);
+    await tapText(t, '10 min · Regular');
+    await expectAsked(askReminder);
+    await tapText(t, '19:00');
+    await expectAsked(micPriming);
+    expect(find.text(startRome.text), findsNothing);
+    expect(find.text(skipAhead.text), findsNothing);
+
+    await cafeToReadiness(t);
+    await tapText(t, 'Continue');
+    await tapText(t, 'Not yet');
+    final d = (await db.doc('users/u1').get()).data()!;
+    expect(d['goal'], 'culture_art');
+    expect(d['interests'], ['art']);
+    expect(d['measuredLevel'], 'b1');
+    expect(d['dailyMinutes'], 10);
+    expect(d['reminderTime'], '19:00');
+  });
+
   testWidgets('one path: no trip question after the name', (t) async {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');

@@ -194,8 +194,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _finishReminder(String hhmm) => _advance(() {
     _reminder = hhmm;
     _reply(hhmm);
-    _say(startRome);
-    if (_level != Cefr.a0) _say(skipAhead);
+    // Where the course starts is shown on the Your plan screen.
     _say(micPriming);
     _step = _Step.micPriming;
   });
