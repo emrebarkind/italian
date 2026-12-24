@@ -178,6 +178,10 @@ class FakeNarrationPlayer implements NarrationPlayer {
   Future<void> pause() async => calls.add('pause');
 
   @override
+  Future<void> seek(Duration position) async =>
+      calls.add('seek:${position.inMilliseconds}');
+
+  @override
   Future<void> setSpeed(double s) async {
     if (throwOnSpeed) throw Exception('platform');
     speed = s;
