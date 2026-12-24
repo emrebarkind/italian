@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/region_palette.dart';
+import '../../app/gatto_colors.dart';
 
-/// Terracotta stamp that pops in when the streak is shown.
+/// A giallo pill that springs in when the streak is shown.
 class StreakBadge extends StatelessWidget {
   const StreakBadge({super.key, required this.days});
 
@@ -11,30 +11,26 @@ class StreakBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final c = GattoColors.of(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: .6, end: 1),
       duration: const Duration(milliseconds: 600),
       curve: Curves.elasticOut,
       builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: RegionPalette.rome.accent,
+          color: c.accent,
           borderRadius: BorderRadius.circular(40),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.local_fire_department,
-              color: RegionPalette.rome.onAccent,
-            ),
+            Icon(Icons.local_fire_department, color: c.onAccent),
             const SizedBox(width: 8),
             Text(
               '$days-day streak',
-              style: text.titleLarge?.copyWith(
-                color: RegionPalette.rome.onAccent,
-              ),
+              style: text.titleMedium?.copyWith(color: c.onAccent),
             ),
           ],
         ),

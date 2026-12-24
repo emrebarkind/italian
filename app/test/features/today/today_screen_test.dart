@@ -131,7 +131,8 @@ void main() {
   testWidgets('word match step copy does not promise pictures', (t) async {
     await saveProfile();
     await pump(t);
-    expect(find.text("Meet today's words"), findsOneWidget);
+    final say = t.widget<StepCard>(find.byKey(const ValueKey('step-say')));
+    expect(say.description, "Meet today's words");
     expect(find.text('Match the words to pictures'), findsNothing);
   });
 
@@ -149,7 +150,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Find the words in the painting'), findsOneWidget);
+    final say = t.widget<StepCard>(find.byKey(const ValueKey('step-say')));
+    expect(say.description, 'Find the words in the painting');
   });
 
   testWidgets('with Listen done only Say is tappable', (t) async {

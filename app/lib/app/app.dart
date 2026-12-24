@@ -36,6 +36,9 @@ class _GattoAppState extends ConsumerState<GattoApp> {
       title: 'Gatto',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(RegionPalette.rome),
+      darkTheme: buildTheme(RegionPalette.rome, brightness: Brightness.dark),
+      // Light only until every screen reads GattoColors instead of AppColors.
+      themeMode: ThemeMode.light,
       routerConfig: _router,
     );
   }

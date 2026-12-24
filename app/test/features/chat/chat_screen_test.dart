@@ -12,7 +12,8 @@ import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
 import 'package:viaggio/features/chat/chat_screen.dart';
 import 'package:viaggio/features/chat/chat_transport.dart';
-import 'package:viaggio/features/gatto/gatto_avatar.dart';
+import 'package:viaggio/features/gatto/gatto_mood.dart';
+import 'package:viaggio/ui/gatto_stage.dart';
 
 import '../../support/fakes.dart';
 import 'chat_fakes.dart';
@@ -93,7 +94,7 @@ void main() {
   }
 
   GattoMood mood(WidgetTester t) =>
-      t.widget<GattoAvatar>(find.byType(GattoAvatar)).mood;
+      t.widget<GattoStage>(find.byType(GattoStage)).mood;
 
   testWidgets('falls back to text when mic permission denied', (t) async {
     await pump(t, micGranted: false);

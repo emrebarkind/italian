@@ -32,6 +32,7 @@ dependencies:
   superwallkit_flutter: ^2.10.0
   in_app_review: ^2.0.12
   posthog_flutter: ^6.7.0
+  cupertino_ui: ^1.1.8
 
 dev_dependencies:
   flutter_test:
@@ -47,11 +48,16 @@ flutter:
   assets:
     - assets/rive/
     - assets/gatto/states/
+    - assets/gatto/gatto.png
+    - assets/characters/
 
   fonts:
     - family: Fraunces
       fonts:
         - asset: assets/fonts/Fraunces.ttf
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter.ttf

@@ -1,11 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gatto_colors.dart';
 import '../../app/providers.dart';
-import '../../app/region_palette.dart';
 import '../../data/analytics.dart';
 import '../../data/review_prompt.dart';
 import '../paywall/paywall_attributes.dart';
@@ -14,7 +15,9 @@ import '../../domain/progress/streak.dart';
 import '../../domain/user/learning_goal.dart';
 import '../../domain/user/your_plan.dart';
 import '../../domain/user/user_profile.dart';
-import '../gatto/gatto_avatar.dart';
+import '../../ui/gatto_stage.dart';
+import '../../ui/voice_dots.dart';
+import '../gatto/gatto_mood.dart';
 import '../reminders/reminder_scheduler.dart';
 import 'first_words_scene.dart';
 import 'instant_win.dart';
@@ -360,11 +363,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: const ValueKey('screen-onboarding'),
-      body: SafeArea(child: _buildBody(context)),
+    // No top safe area: Gatto's stage runs under the status bar.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        key: const ValueKey('screen-onboarding'),
+        body: AnimatedSwitcher(
+          duration: GattoMotion.quick,
+          child: KeyedSubtree(
+            key: ValueKey(_fullScreen ? _step : null),
+            child: _buildBody(context),
+          ),
+        ),
+      ),
     );
   }
+
+  bool get _fullScreen =>
+      _step == _Step.scene ||
+      _step == _Step.win ||
+      _step == _Step.plan ||
+      _step == _Step.reviewAsk;
 
   Widget _buildBody(BuildContext context) {
     switch (_step) {
@@ -395,7 +414,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ReviewAsk(busy: _saving || _paywallShown, onAnswer: _answerReview),
         );
       default:
-        return _buildChat(context);
+        return _buildQuestion(context);
     }
   }
 
@@ -430,27 +449,119 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     style: TextStyle(color: Theme.of(context).colorScheme.error),
   );
 
-  Widget _buildChat(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: ListView.builder(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            itemCount: _bubbles.length,
-            itemBuilder: (_, i) =>
-                _BubbleRow(_bubbles[i], latestGatto: i == _lastGattoIndex),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: _buildInput(context),
-        ),
-      ],
-    );
+  /// What Gatto has said since the learner's last answer. The last line
+  /// is the question; the ones before it lead in.
+  List<String> get _currentLines {
+    final from = _bubbles.lastIndexWhere((b) => !b.fromGatto) + 1;
+    return [for (final b in _bubbles.sublist(from)) b.text];
   }
 
-  int get _lastGattoIndex => _bubbles.lastIndexWhere((b) => b.fromGatto);
+  static const _questionSteps = [
+    _Step.name,
+    _Step.goal,
+    _Step.interests,
+    _Step.selfLevel,
+    _Step.level,
+    _Step.minutes,
+    _Step.reminder,
+    _Step.micPriming,
+  ];
+
+  /// One question per screen: Gatto on the stage asks it, and the answer
+  /// sits right under it.
+  Widget _buildQuestion(BuildContext context) {
+    final c = GattoColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final lines = _currentLines;
+    final question = lines.isEmpty ? '' : lines.last;
+    final at = _questionSteps.indexOf(_step);
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: (box.maxHeight * 0.4).clamp(180.0, 380.0),
+            child: GattoStage(
+              mood: GattoMood.talking,
+              scrim: false,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    GattoSpace.page,
+                    GattoSpace.md,
+                    GattoSpace.page,
+                    GattoSpace.page,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Where we are in the questions.
+                      Row(
+                        children: [
+                          for (var i = 0; i < _questionSteps.length; i++)
+                            Expanded(
+                              child: Container(
+                                key: i == 0
+                                    ? const ValueKey('onboarding-progress')
+                                    : null,
+                                height: 4,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: i <= at
+                                      ? c.accent
+                                      : c.onStage.withValues(alpha: 0.22),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const Spacer(),
+                      const VoiceDots(state: VoiceState.speaking, size: 8),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _scroll,
+              padding: EdgeInsets.fromLTRB(
+                GattoSpace.page,
+                GattoSpace.xl,
+                GattoSpace.page,
+                GattoSpace.lg + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final l in lines.take(lines.length - 1)) ...[
+                    Text(
+                      l,
+                      style: text.bodyLarge?.copyWith(color: c.textMuted),
+                    ),
+                    const SizedBox(height: GattoSpace.sm),
+                  ],
+                  Text(
+                    question,
+                    style: question.length > 110
+                        ? text.titleLarge?.copyWith(height: 1.3)
+                        : text.headlineSmall?.copyWith(height: 1.2),
+                  ),
+                  const SizedBox(height: GattoSpace.xl),
+                  _buildInput(context),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildInput(BuildContext context) {
     switch (_step) {
@@ -463,10 +574,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _submitName(),
-                decoration: const InputDecoration(
-                  hintText: 'Your name',
-                  border: OutlineInputBorder(),
-                ),
+                autofocus: true,
+                style: const TextStyle(fontSize: 18),
+                decoration: const InputDecoration(hintText: 'Your name'),
               ),
             ),
             const SizedBox(width: 8),
@@ -523,6 +633,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       case _Step.interests:
         return Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
               spacing: 8,
@@ -536,7 +647,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: GattoSpace.xl),
             FilledButton(
               onPressed: _interests.isEmpty ? null : _interestsDone,
               child: const Text('Done'),
@@ -601,49 +712,5 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ],
         );
     }
-  }
-}
-
-class _BubbleRow extends StatelessWidget {
-  const _BubbleRow(this.bubble, {required this.latestGatto});
-
-  final _Bubble bubble;
-  final bool latestGatto;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final g = bubble.fromGatto;
-    final box = Flexible(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: g ? Colors.white : scheme.primaryContainer,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          bubble.text,
-          style: const TextStyle(color: AppColors.ink, fontSize: 16),
-        ),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: g ? MainAxisAlignment.start : MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: g
-            ? [
-                GattoAvatar(
-                  mood: latestGatto ? GattoMood.talking : GattoMood.idle,
-                  size: 36,
-                  animate: latestGatto,
-                ),
-                const SizedBox(width: 8),
-                box,
-              ]
-            : [box],
-      ),
-    );
   }
 }

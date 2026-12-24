@@ -9,7 +9,7 @@ import 'package:viaggio/data/review_prompt.dart';
 import 'package:viaggio/features/paywall/paywall_service.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
-import 'package:viaggio/features/gatto/gatto_avatar.dart';
+import 'package:viaggio/ui/gatto_stage.dart';
 import 'package:viaggio/features/onboarding/first_words_scene.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
 import 'package:viaggio/features/onboarding/onboarding_script.dart';
@@ -136,16 +136,18 @@ void main() {
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
   });
 
-  testWidgets('only the latest Gatto bubble has an animated avatar', (t) async {
+  testWidgets('one question per screen, asked by Gatto on the stage', (
+    t,
+  ) async {
     await pumpApp(t);
+    expect(find.byType(GattoStage), findsOneWidget);
+    expect(find.text(greeting.text), findsOneWidget);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
-    final avatars = t
-        .widgetList<GattoAvatar>(find.byType(GattoAvatar))
-        .toList();
-    expect(avatars.length, greaterThan(1));
-    expect(avatars.where((a) => a.animate).length, 1);
-    expect(avatars.last.animate, isTrue);
+    // The last question is gone; only what Gatto says now is on screen.
+    expect(find.text(greeting.text), findsNothing);
+    expect(find.text(askGoal.text), findsOneWidget);
+    expect(find.byType(GattoStage), findsOneWidget);
   });
 
   List<Object> steps() => [
@@ -156,6 +158,7 @@ void main() {
     WidgetTester t, {
     String self = 'Complete beginner — starting from zero',
     bool knowAll = false,
+    void Function()? atMinutes,
   }) async {
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
@@ -169,6 +172,7 @@ void main() {
         await tapText(t, knowAll && !w.isPseudo ? 'I know it' : 'Not sure');
       }
     }
+    atMinutes?.call();
     await tapText(t, '5 min · Casual');
     await tapText(t, '08:00');
   }
@@ -242,8 +246,13 @@ void main() {
 
   testWidgets('full flow: scene, win, plan, review, paywall, Today', (t) async {
     await pumpApp(t);
-    await toReminder(t, self: 'I know a few words', knowAll: true);
-    expect(find.text(levelResult(Cefr.b1).text), findsOneWidget);
+    await toReminder(
+      t,
+      self: 'I know a few words',
+      knowAll: true,
+      atMinutes: () =>
+          expect(find.text(levelResult(Cefr.b1).text), findsOneWidget),
+    );
     await sceneToPlan(t);
     expect(find.text('Your plan'), findsOneWidget);
     expect(find.text('Starting level: B1'), findsOneWidget);
@@ -293,9 +302,13 @@ void main() {
 
   testWidgets('beginner skips the 30-word test and is A0', (t) async {
     await pumpApp(t);
-    await toReminder(t);
-    expect(find.byKey(const ValueKey('level-word')), findsNothing);
-    expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
+    await toReminder(
+      t,
+      atMinutes: () {
+        expect(find.byKey(const ValueKey('level-word')), findsNothing);
+        expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
+      },
+    );
     expect(steps(), isNot(contains('level')));
     await sceneToPlan(t);
     await tapText(t, 'Continue');

@@ -2,7 +2,12 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gatto_colors.dart';
 import '../../app/region_palette.dart';
+import '../../ui/gatto_bubble.dart';
+import '../../ui/gatto_stage.dart';
+import '../../ui/voice_dots.dart';
+import '../gatto/gatto_mood.dart';
 
 /// One exchange: Gatto speaks, the learner answers with [phrase].
 /// [options] (tap mode) holds [phrase] and two wrong answers.
@@ -143,65 +148,129 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final c = GattoColors.of(context);
     final finished = _said.length >= widget.turns.length;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.waving_hand_outlined),
-              const SizedBox(width: 8),
-              Text('Meet Gatto', style: text.titleLarge),
-              const Spacer(),
-              Text(
-                _clock,
-                key: const ValueKey('scene-timer'),
-                style: text.titleLarge,
+    final low = _limit - _elapsed <= 10;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Gatto is the other side of this conversation.
+        SizedBox(
+          height: 250,
+          child: GattoStage(
+            mood: _holding ? GattoMood.listening : GattoMood.talking,
+            scrim: false,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Meet Gatto',
+                          style: text.titleMedium?.copyWith(color: c.onStage),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${(_said.length + 1).clamp(1, widget.turns.length)} / '
+                          '${widget.turns.length}',
+                          style: text.bodyMedium?.copyWith(
+                            color: c.onStageMuted,
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: low ? c.danger : c.accent,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _clock,
+                            key: const ValueKey('scene-timer'),
+                            style: TextStyle(
+                              fontFamily: gattoDisplayFont,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: low ? Colors.white : c.onAccent,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: 1 - _elapsed / _limit,
+                        minHeight: 4,
+                        backgroundColor: c.onStage.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    const Spacer(),
+                    VoiceDots(
+                      state: _holding
+                          ? VoiceState.listening
+                          : VoiceState.speaking,
+                      size: 8,
+                    ),
+                  ],
+                ),
               ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            children: [
+              if (widget.intro != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    widget.intro!,
+                    style: text.bodyMedium?.copyWith(color: c.textMuted),
+                  ),
+                ),
+              for (
+                var i = 0;
+                i <= _said.length && i < widget.turns.length;
+                i++
+              ) ...[
+                _Line(
+                  widget.turns[i].gatto,
+                  widget.turns[i].gattoEn,
+                  fromLearner: false,
+                ),
+                if (i < _said.length)
+                  _Line(_said[i], widget.turns[i].phraseEn, fromLearner: true),
+              ],
             ],
           ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: 1 - _elapsed / _limit),
-          const SizedBox(height: 8),
-          if (widget.intro != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(widget.intro!, style: text.bodyMedium),
+        ),
+        if (!finished)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              0,
+              20,
+              16 + MediaQuery.paddingOf(context).bottom,
             ),
-          Text(
-            '${(_said.length + 1).clamp(1, widget.turns.length)} / '
-            '${widget.turns.length}',
-            style: text.labelMedium,
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: ListView(
-              children: [
-                for (
-                  var i = 0;
-                  i <= _said.length && i < widget.turns.length;
-                  i++
-                ) ...[
-                  _Line(
-                    widget.turns[i].gatto,
-                    widget.turns[i].gattoEn,
-                    fromLearner: false,
-                  ),
-                  if (i < _said.length)
-                    _Line(
-                      _said[i],
-                      widget.turns[i].phraseEn,
-                      fromLearner: true,
-                    ),
-                ],
-              ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _controls(context),
             ),
           ),
-          if (!finished) ..._controls(context),
-        ],
-      ),
+      ],
     );
   }
 
@@ -229,15 +298,16 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: _holding ? AppColors.gattoYellow : scheme.primary,
-              borderRadius: BorderRadius.circular(32),
+              borderRadius: BorderRadius.circular(GattoRadius.control),
             ),
             child: Text(
               _holding
                   ? 'Listening… let go when you are done'
                   : 'Hold to say it',
               style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontFamily: gattoDisplayFont,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
                 color: _holding ? AppColors.onGattoYellow : scheme.onPrimary,
               ),
             ),
@@ -281,33 +351,30 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Align(
       alignment: fromLearner ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: const BoxConstraints(maxWidth: 320),
-        decoration: BoxDecoration(
-          color: fromLearner ? scheme.primaryContainer : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              italian,
-              style: const TextStyle(color: AppColors.ink, fontSize: 16),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              english,
-              style: TextStyle(
-                color: AppColors.ink.withValues(alpha: 0.7),
-                fontSize: 13,
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        constraints: const BoxConstraints(maxWidth: 310),
+        child: GattoBubble(
+          kind: fromLearner ? GattoBubbleKind.learner : GattoBubbleKind.gatto,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                italian,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              Opacity(
+                opacity: 0.72,
+                child: Text(english, style: const TextStyle(fontSize: 14)),
+              ),
+            ],
+          ),
         ),
       ),
     );

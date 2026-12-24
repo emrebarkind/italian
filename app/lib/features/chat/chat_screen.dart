@@ -1,16 +1,23 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gatto_colors.dart';
 import '../../app/progress_retry.dart';
 import '../../app/providers.dart';
 import '../../data/analytics.dart';
 import '../../app/region_palette.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
-import '../gatto/gatto_avatar.dart';
+import '../../ui/gatto_bubble.dart';
+import '../../ui/gatto_stage.dart';
+import '../../ui/scene_art.dart';
+import '../../ui/voice_dots.dart';
+import '../gatto/gatto_mood.dart';
 import '../journey/journey_progress.dart';
 import '../paywall/paywall_service.dart';
 import '../paywall/paywall_attributes.dart';
@@ -41,10 +48,19 @@ class ChatScreen extends ConsumerWidget {
     } else {
       body = _daily(context, ref);
     }
-    return Scaffold(
-      key: const ValueKey('screen-chat'),
-      appBar: AppBar(title: const Text('Gatto')),
-      body: body,
+    // No app bar: Gatto and the voice are the screen. A small button over
+    // the stage leads back.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        key: const ValueKey('screen-chat'),
+        body: Stack(
+          children: [
+            Positioned.fill(child: body),
+            const Positioned(top: 0, left: 8, child: _BackButton()),
+          ],
+        ),
+      ),
     );
   }
 
@@ -112,31 +128,41 @@ class _Locked extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final word = focusWordId;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Finish the story first to unlock this chat.',
-              key: ValueKey('chat-locked'),
-              textAlign: TextAlign.center,
+    return _Notice(
+      text: 'Finish the story first to unlock this chat.',
+      textKey: const ValueKey('chat-locked'),
+      actions: [
+        if (word != null)
+          (
+            key: const ValueKey('chat-ask-word'),
+            label: 'Ask Gatto about this word',
+            onPressed: () => context.pushReplacement(
+              '/chat?focusWordId=${Uri.encodeQueryComponent(word)}',
             ),
-            if (word != null) ...[
-              const SizedBox(height: 16),
-              OutlinedButton(
-                onPressed: () => context.pushReplacement(
-                  '/chat?focusWordId=${Uri.encodeQueryComponent(word)}',
-                ),
-                child: const Text('Ask Gatto about this word'),
-              ),
-            ],
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
+}
+
+/// The way back, over the stage: a 44 pt target in the top-left corner.
+class _BackButton extends StatelessWidget {
+  const _BackButton();
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: IconButton(
+      key: const ValueKey('chat-close'),
+      tooltip: 'Back',
+      style: IconButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        backgroundColor: Colors.black.withValues(alpha: 0.28),
+        foregroundColor: Colors.white,
+      ),
+      onPressed: () => Navigator.of(context).maybePop(),
+      icon: const Icon(CupertinoIcons.chevron_down, size: 20),
+    ),
+  );
 }
 
 class _Message {
@@ -297,7 +323,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         const SnackBar(
           content: Row(
             children: [
-              GattoAvatar(mood: GattoMood.idle, size: 36, animate: false),
+              GattoPortrait(size: 36),
               SizedBox(width: 8),
               Expanded(child: Text("Still there? Let's stop here.")),
             ],
@@ -606,43 +632,116 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     onPressed: _finishStepWithoutChat,
   );
 
+  VoiceState get _voiceState => switch (_mood) {
+    GattoMood.talking => VoiceState.speaking,
+    GattoMood.listening => VoiceState.listening,
+    GattoMood.thinking => VoiceState.thinking,
+    _ => VoiceState.idle,
+  };
+
   Widget _live(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final c = GattoColors.of(context);
     final scenario = widget.scenario;
     final starting = _phase == _Phase.starting;
-    return SafeArea(
-      top: false,
-      child: Column(
+    return LayoutBuilder(
+      builder: (context, box) => Column(
         children: [
-          const SizedBox(height: 8),
-          GattoAvatar(mood: _mood, size: 96),
-          if (_countdown case final seconds?)
-            Text(
-              '0:${seconds.toString().padLeft(2, '0')}',
-              key: const ValueKey('chat-countdown'),
-              style: text.titleMedium,
+          // Gatto and the voice are the centre of the call.
+          SizedBox(
+            height: (box.maxHeight * 0.36).clamp(170.0, 340.0),
+            child: GattoStage(
+              mood: _mood,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+                  child: Column(
+                    children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: SizedBox(
+                          height: 32,
+                          child: _countdown == null
+                              ? null
+                              : Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: c.danger,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Text(
+                                    '0:${_countdown.toString().padLeft(2, '0')}',
+                                    key: const ValueKey('chat-countdown'),
+                                    style: const TextStyle(
+                                      fontFamily: gattoDisplayFont,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (starting)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            'Calling Gatto…',
+                            style: text.bodyMedium?.copyWith(
+                              color: c.onStage,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      VoiceDots(state: _voiceState, size: 12),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          if (starting)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('Calling Gatto…', style: text.bodyMedium),
-            ),
+          ),
           if (scenario != null)
             Container(
-              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: widget.palette.accentSoft,
-                borderRadius: BorderRadius.circular(12),
+                color: c.surface,
+                borderRadius: BorderRadius.circular(GattoRadius.control),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.flag_circle_outlined),
-                  const SizedBox(width: 8),
+                  // Who the scene is with, when one of the cast fits.
+                  if (sceneCharacterFor(scenario.giuliaRole, scenario.userTask)
+                      case final who?) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.asset(
+                        who.art,
+                        key: const ValueKey('chat-scene-art'),
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0, -0.5),
+                        semanticLabel: who.label,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ] else ...[
+                    Icon(CupertinoIcons.flag_fill, size: 18, color: c.action),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: Text(
                       'Your task: ${scenario.userTask}',
-                      style: text.bodyMedium,
+                      style: text.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -651,7 +750,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           Expanded(
             child: ListView.builder(
               controller: _scroll,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
               itemCount: _messages.length,
               itemBuilder: (_, i) => _Bubble(
                 message: _messages[i],
@@ -675,14 +774,14 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               onAction: () => setState(() => _hint = null),
             ),
           if (_keyboard && !_failed && !starting) _inputField(),
-          _controls(starting),
+          SafeArea(top: false, child: _controls(starting)),
         ],
       ),
     );
   }
 
   Widget _inputField() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+    padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
     child: Row(
       children: [
         Expanded(
@@ -700,91 +799,128 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           key: const ValueKey('chat-send'),
           tooltip: 'Send',
           onPressed: _send,
-          icon: const Icon(Icons.send),
+          icon: const Icon(CupertinoIcons.arrow_up_circle_fill, size: 34),
         ),
       ],
     ),
   );
 
-  Widget _controls(bool starting) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        IconButton.filled(
-          key: const ValueKey('chat-end'),
-          tooltip: 'End chat',
-          style: IconButton.styleFrom(
-            backgroundColor: const Color(0xFFC8553D),
-            foregroundColor: Colors.white,
+  Widget _controls(bool starting) {
+    final c = GattoColors.of(context);
+    final round = IconButton.styleFrom(
+      minimumSize: const Size(52, 52),
+      backgroundColor: c.surface,
+      foregroundColor: c.text,
+      disabledBackgroundColor: c.surface,
+    );
+    final held = _micPointer != null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            key: const ValueKey('chat-end'),
+            tooltip: 'End chat',
+            style: IconButton.styleFrom(
+              minimumSize: const Size(52, 52),
+              backgroundColor: c.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _end,
+            icon: const Icon(CupertinoIcons.phone_down_fill, size: 22),
           ),
-          onPressed: _end,
-          icon: const Icon(Icons.call_end),
-        ),
-        const SizedBox(width: 16),
-        if (_voice && !_keyboard && !_failed && !starting) ...[
-          Flexible(
-            child: Listener(
-              onPointerDown: (event) {
-                if (_micPointer != null || _endReason != null || _ended) return;
-                setState(() => _micPointer = event.pointer);
-                unawaited(_transport?.setMicMuted(false));
-              },
-              onPointerUp: (event) {
-                if (_micPointer == event.pointer) _releaseMic();
-              },
-              onPointerCancel: (event) {
-                if (_micPointer == event.pointer) _releaseMic();
-              },
-              child: Material(
-                shape: const StadiumBorder(),
-                color: _micPointer == null
-                    ? widget.palette.accentSoft
-                    : widget.palette.accent,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(_micPointer == null ? Icons.mic_off : Icons.mic),
-                      const SizedBox(width: 6),
-                      const Flexible(child: Text('Hold to speak')),
-                    ],
+          const SizedBox(width: 12),
+          if (_voice && !_keyboard && !_failed && !starting) ...[
+            Expanded(
+              child: Listener(
+                onPointerDown: (event) {
+                  if (_micPointer != null || _endReason != null || _ended) {
+                    return;
+                  }
+                  HapticFeedback.lightImpact();
+                  setState(() => _micPointer = event.pointer);
+                  unawaited(_transport?.setMicMuted(false));
+                },
+                onPointerUp: (event) {
+                  if (_micPointer == event.pointer) _releaseMic();
+                },
+                onPointerCancel: (event) {
+                  if (_micPointer == event.pointer) _releaseMic();
+                },
+                child: AnimatedScale(
+                  scale: held ? 0.97 : 1,
+                  duration: GattoMotion.quick,
+                  curve: GattoMotion.spring,
+                  child: AnimatedContainer(
+                    duration: GattoMotion.quick,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: held ? c.accent : c.action,
+                      borderRadius: BorderRadius.circular(GattoRadius.control),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          held
+                              ? CupertinoIcons.waveform
+                              : CupertinoIcons.mic_fill,
+                          size: 20,
+                          color: held ? c.onAccent : c.onAction,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Hold to speak',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: gattoDisplayFont,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: held ? c.onAccent : c.onAction,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
+            const SizedBox(width: 12),
+          ],
+          IconButton(
+            key: const ValueKey('chat-input-toggle'),
+            style: round,
+            tooltip: _keyboard
+                ? (_voice ? 'Speak' : 'Microphone is off')
+                : 'Type instead',
+            onPressed: starting || (!_voice && _keyboard)
+                ? null
+                : () {
+                    _releaseMic();
+                    setState(() => _keyboard = !_keyboard);
+                  },
+            icon: Icon(
+              _keyboard ? CupertinoIcons.mic : CupertinoIcons.keyboard,
+              size: 22,
+            ),
           ),
-          const SizedBox(width: 16),
+          if (_phrases.isNotEmpty) ...[
+            const SizedBox(width: 12),
+            IconButton(
+              key: const ValueKey('chat-hint'),
+              style: round,
+              tooltip: 'Hint',
+              onPressed: starting ? null : _showHint,
+              icon: const Icon(CupertinoIcons.lightbulb, size: 22),
+            ),
+          ],
         ],
-        IconButton.filledTonal(
-          key: const ValueKey('chat-input-toggle'),
-          tooltip: _keyboard
-              ? (_voice ? 'Speak' : 'Microphone is off')
-              : 'Type instead',
-          onPressed: starting || (!_voice && _keyboard)
-              ? null
-              : () {
-                  _releaseMic();
-                  setState(() => _keyboard = !_keyboard);
-                },
-          icon: Icon(_keyboard ? Icons.mic_none : Icons.keyboard),
-        ),
-        if (_phrases.isNotEmpty) ...[
-          const SizedBox(width: 16),
-          IconButton.filledTonal(
-            key: const ValueKey('chat-hint'),
-            tooltip: 'Hint',
-            onPressed: starting ? null : _showHint,
-            icon: const Icon(Icons.lightbulb_outline),
-          ),
-        ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _Bubble extends StatelessWidget {
@@ -803,7 +939,7 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = message.fromGatto;
-    final text = Theme.of(context).textTheme;
+    final c = GattoColors.of(context);
     final translation = message.translationEn;
     return Align(
       alignment: g ? Alignment.centerLeft : Alignment.centerRight,
@@ -811,44 +947,50 @@ class _Bubble extends StatelessWidget {
         onLongPress: onLongPress,
         child: Container(
           constraints: const BoxConstraints(maxWidth: 320),
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-          decoration: BoxDecoration(
-            color: g ? Colors.white : palette.accent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                message.text,
-                style: text.bodyLarge?.copyWith(
-                  color: g ? AppColors.ink : palette.onAccent,
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          child: GattoBubble(
+            kind: g ? GattoBubbleKind.gatto : GattoBubbleKind.learner,
+            padding: EdgeInsets.fromLTRB(16, 12, 16, g ? 0 : 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message.text,
+                  style: const TextStyle(fontSize: 17, height: 1.35),
                 ),
-              ),
-              if (g) ...[
-                if (message.showTranslation && translation != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(translation, style: text.bodySmall),
+                if (g) ...[
+                  if (message.showTranslation && translation != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        translation,
+                        style: TextStyle(fontSize: 15, color: c.textMuted),
+                      ),
+                    ),
+                  // A full 44 pt target, even though the label is small.
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(44, 44),
+                      alignment: Alignment.centerLeft,
+                      textStyle: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: message.translating ? null : onTranslate,
+                    child: Text(
+                      message.translating
+                          ? 'Translating…'
+                          : message.showTranslation
+                          ? 'Hide translation'
+                          : 'Translate',
+                    ),
                   ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
-                  ),
-                  onPressed: message.translating ? null : onTranslate,
-                  child: Text(
-                    message.translating
-                        ? 'Translating…'
-                        : message.showTranslation
-                        ? 'Hide translation'
-                        : 'Translate',
-                  ),
-                ),
-              ] else
-                const SizedBox(height: 4),
-            ],
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -869,60 +1011,93 @@ class _Banner extends StatelessWidget {
   final VoidCallback onAction;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-    padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF3E1BE),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      children: [
-        Expanded(child: Text(text)),
-        TextButton(onPressed: onAction, child: Text(action)),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = GattoColors.of(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+      padding: const EdgeInsets.fromLTRB(16, 2, 6, 2),
+      decoration: BoxDecoration(
+        color: c.accent,
+        borderRadius: BorderRadius.circular(GattoRadius.control),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: c.onAccent, fontWeight: FontWeight.w600),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: c.onAccent),
+            onPressed: onAction,
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 typedef _NoticeAction = ({Key key, String label, VoidCallback onPressed});
 
+/// A moment with no call: Gatto on the stage says what is going on, with
+/// the ways forward under it.
 class _Notice extends StatelessWidget {
-  const _Notice({super.key, required this.text, required this.actions});
+  const _Notice({
+    super.key,
+    required this.text,
+    required this.actions,
+    this.textKey,
+  });
 
   final String text;
+  final Key? textKey;
 
   /// The first is the primary (filled) button.
   final List<_NoticeAction> actions;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const GattoAvatar(mood: GattoMood.idle, size: 96, animate: false),
-          const SizedBox(height: 16),
-          Text(text, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          for (final (i, a) in actions.indexed) ...[
-            if (i > 0) const SizedBox(height: 8),
-            if (i == 0)
-              FilledButton(
-                key: a.key,
-                onPressed: a.onPressed,
-                child: Text(a.label),
-              )
-            else
-              OutlinedButton(
-                key: a.key,
-                onPressed: a.onPressed,
-                child: Text(a.label),
-              ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Expanded(child: GattoStage(mood: GattoMood.thinking)),
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          24,
+          20,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              text,
+              key: textKey,
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(height: 1.3),
+            ),
+            const SizedBox(height: 20),
+            for (final (i, a) in actions.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              if (i == 0)
+                FilledButton(
+                  key: a.key,
+                  onPressed: a.onPressed,
+                  child: Text(a.label),
+                )
+              else
+                OutlinedButton(
+                  key: a.key,
+                  onPressed: a.onPressed,
+                  child: Text(a.label),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
+    ],
   );
 }
