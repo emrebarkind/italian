@@ -13,7 +13,7 @@ const vars = (t: string) => [...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
 
 describe('Gatto prompt', () => {
   it('system prompt and first message match the snapshot', () => {
-    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-24.2"`)
+    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-24.3"`)
     expect(SYSTEM_PROMPT_TEMPLATE).not.toMatch(/journey across Italy/)
     expect(SYSTEM_PROMPT_TEMPLATE).toContain('Gatto, a friendly yellow cat who speaks Italian')
     expect(SYSTEM_PROMPT_TEMPLATE).toMatchSnapshot()
@@ -148,5 +148,19 @@ describe('Gatto prompt', () => {
     const none = buildDynamicVariables(base)
     expect(none.recent_mistakes).toBe('(none yet)')
     expect(none.learning_goal).toBe('Personal growth')
+  })
+
+  it("today's grammar focus reaches Gatto", () => {
+    expect(SYSTEM_PROMPT_TEMPLATE).toContain('{{grammar_focus}}')
+    const base = {
+      uid: 'u1', sessionId: 's1', memories: [],
+      profile: { name: 'Ada', measuredLevel: 'A0', interests: [] },
+    }
+    const scenario = {
+      gattoRole: 'A friend', userTask: 'Describe it.', targetWords: [], targetPhrases: [], cultureNotes: [],
+      grammarFocus: "c'è / ci sono",
+    }
+    expect(buildDynamicVariables({ ...base, scenario }).grammar_focus).toBe("c'è / ci sono")
+    expect(buildDynamicVariables({ ...base, scenario: null }).grammar_focus).toBe('(none today)')
   })
 })

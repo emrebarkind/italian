@@ -5,7 +5,7 @@
 //
 // Bump PROMPT_VERSION on any change to a template: sessions record it.
 
-export const PROMPT_VERSION = 'gatto-2026-12-24.2'
+export const PROMPT_VERSION = 'gatto-2026-12-24.3'
 
 /** Every variable the templates may use, plus the two binding ids. */
 export const DYNAMIC_VARIABLE_NAMES = [
@@ -22,6 +22,7 @@ export const DYNAMIC_VARIABLE_NAMES = [
   'italian_ratio',
   'learning_goal',
   'recent_mistakes',
+  'grammar_focus',
 ] as const
 
 export type DynamicVariableName = (typeof DYNAMIC_VARIABLE_NAMES)[number]
@@ -38,6 +39,7 @@ export const SYSTEM_PROMPT_TEMPLATE = `You are Gatto, a friendly yellow cat who 
 
 Stay in this scene and in your role for the whole call. Gently guide {{user_name}} to complete their task and to use these words: {{target_words}}
 and these phrases: {{target_phrases}}
+Today's grammar: {{grammar_focus}}. Use it naturally in your own lines and ask questions that invite {{user_name}} to use it too.
 
 ## How you speak
 - Language mix: {{italian_ratio}}.
@@ -114,6 +116,8 @@ export interface Scenario {
   targetWords: TargetWord[]
   targetPhrases: string[]
   cultureNotes: CultureNote[]
+  /** The day's grammar focus, e.g. "c'è / ci sono". */
+  grammarFocus?: string
 }
 
 export interface PromptInput {
@@ -199,6 +203,7 @@ export function buildDynamicVariables(input: PromptInput): DynamicVariables {
     italian_ratio: italianRatio(profile.measuredLevel),
     learning_goal: GOAL_LABELS[input.learningGoal ?? ''] ?? GOAL_LABELS.personal_growth,
     recent_mistakes: mistakeLines(input.recentMistakes ?? []),
+    grammar_focus: scenario?.grammarFocus ?? '(none today)',
   }
 }
 

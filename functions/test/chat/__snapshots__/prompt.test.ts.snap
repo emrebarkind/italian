@@ -12,6 +12,7 @@ exports[`Gatto prompt > system prompt and first message match the snapshot 2`] =
 
 Stay in this scene and in your role for the whole call. Gently guide {{user_name}} to complete their task and to use these words: {{target_words}}
 and these phrases: {{target_phrases}}
+Today's grammar: {{grammar_focus}}. Use it naturally in your own lines and ask questions that invite {{user_name}} to use it too.
 
 ## How you speak
 - Language mix: {{italian_ratio}}.

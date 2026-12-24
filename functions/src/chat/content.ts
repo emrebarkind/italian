@@ -12,6 +12,7 @@ export interface ContentSource {
 const APPROVED = 'status == "approved"'
 
 export const DAILY_SCENARIO_QUERY = `*[_type == "day" && ${APPROVED} && region->slug.current == $region && number == $number][0]{
+  grammarFocus,
   "chat": select(chatScenario->${APPROVED} => chatScenario->{
     "gattoRole": giuliaRole, userTask, targetPhrases,
     "targetWords": targetWords[]->[${APPROVED}]{ "id": wordId, italian, english },
@@ -51,7 +52,10 @@ export class SanityContentSource implements ContentSource {
   async dailyScenario(dayId: string): Promise<Scenario | null> {
     const key = parseDayId(dayId)
     if (!key) return null
-    const r = (await this.query(DAILY_SCENARIO_QUERY, key)) as { chat?: Record<string, unknown> | null } | null
+    const r = (await this.query(DAILY_SCENARIO_QUERY, key)) as {
+      grammarFocus?: unknown
+      chat?: Record<string, unknown> | null
+    } | null
     const c = r?.chat
     if (!c || typeof c.gattoRole !== 'string' || typeof c.userTask !== 'string') return null
     return {
@@ -62,6 +66,7 @@ export class SanityContentSource implements ContentSource {
       cultureNotes: ((c.cultureNotes as { title: string; body: string }[]) ?? []).filter(
         (n) => n && typeof n.body === 'string',
       ),
+      ...(typeof r?.grammarFocus === 'string' && r.grammarFocus.trim() ? { grammarFocus: r.grammarFocus.trim() } : {}),
     }
   }
 
