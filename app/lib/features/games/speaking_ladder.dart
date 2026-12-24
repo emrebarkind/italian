@@ -68,6 +68,9 @@ class _SpeakingLadderState extends State<SpeakingLadder> {
   bool _audioFailed = false;
   _Answer _answer = _Answer.counting;
   bool? _matched;
+
+  /// What speech recognition heard, shown next to the right sentence.
+  String? _heard;
   bool _unheard = false;
   bool _typedWrong = false;
   bool _shadowing = false;
@@ -121,6 +124,7 @@ class _SpeakingLadderState extends State<SpeakingLadder> {
     _audioFailed = false;
     _answer = _typed ? _Answer.ready : _Answer.counting;
     _matched = null;
+    _heard = null;
     _unheard = false;
     _typedWrong = false;
     _shadowed = false;
@@ -247,6 +251,7 @@ class _SpeakingLadderState extends State<SpeakingLadder> {
         // Listening failed: the learner says it with the model instead.
         _unheard = true;
       } else {
+        _heard = heard;
         _matched = phraseMatches(heard, target.italian);
         _tally.add(matched: _matched!);
       }
@@ -274,6 +279,7 @@ class _SpeakingLadderState extends State<SpeakingLadder> {
   void _retry() => setState(() {
     _answer = _Answer.ready;
     _matched = null;
+    _heard = null;
     _unheard = false;
     _typedWrong = false;
     _input.clear();
@@ -490,6 +496,15 @@ class _SpeakingLadderState extends State<SpeakingLadder> {
               color: _matched == true ? c.success : c.text,
             ),
           ),
+        if (heardLine(_heard) case final line?) ...[
+          const SizedBox(height: GattoSpace.sm),
+          Text(
+            line,
+            key: const ValueKey('ladder-heard'),
+            textAlign: TextAlign.center,
+            style: text.bodyLarge?.copyWith(color: c.textMuted),
+          ),
+        ],
         const SizedBox(height: GattoSpace.md),
         if (_typedWrong)
           const SizedBox.shrink()

@@ -288,11 +288,12 @@ void main() {
   ) async {
     await saveProfile();
     await addChunk();
-    await pump(t, voice: FakePatternVoice(heard: ['ciao']));
+    await pump(t, voice: FakePatternVoice(heard: ['una caffè per favore']));
     await t.pump(anticipateCountdown);
     await settle(t);
     await t.tap(key('review-hold'));
     await settle(t);
+    expect(find.text('I heard: “una caffè per favore”'), findsOneWidget);
     expect(find.text('Close! Listen once more.'), findsOneWidget);
     expect(find.text('Un caffè, per favore.'), findsOneWidget);
     expect(key('grade-again'), findsOneWidget);
