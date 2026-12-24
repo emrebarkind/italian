@@ -169,6 +169,23 @@ void main() {
     expect(find.text('Got it'), findsOneWidget);
   });
 
+  testWidgets('a grammar mistake is not accepted, and the learner sees the '
+      'words that were heard', (t) async {
+    final voice = FakePatternVoice(heard: ['Io volere un caffè']);
+    await pump(t, voice: voice, patterns: const [_caffe]);
+    await next(t);
+    await next(t);
+    await countdown(t);
+    await say(t);
+    expect(find.text('Got it'), findsNothing);
+    expect(find.text('Close! Listen once more.'), findsOneWidget);
+    expect(find.text('I heard: “Io volere un caffè”'), findsOneWidget);
+    expect(key('ladder-retry'), findsOneWidget);
+    await t.tap(key('ladder-retry'));
+    await t.pump();
+    expect(key('ladder-heard'), findsNothing);
+  });
+
   testWidgets('make it yours asks for the variant when there is one', (
     t,
   ) async {

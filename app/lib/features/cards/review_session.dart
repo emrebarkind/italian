@@ -57,6 +57,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
 
   /// What Gatto said about the spoken answer on the current chunk card.
   String? _chunkFeedback;
+  String? _chunkHeard;
   List<Word> _words = const [];
 
   /// The day's patterns, for "Today you can say:" on the win.
@@ -161,6 +162,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
         _index++;
         _flipped = false;
         _chunkFeedback = null;
+        _chunkHeard = null;
       });
     } else {
       setState(() => _phase = _Phase.done);
@@ -198,13 +200,14 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
 
   /// The learner tried to say the chunk (or chose to see it): reveal it
   /// and play the model. [matched] is null when the answer was not scored.
-  void _chunkAnswered(StoredCard card, bool? matched) {
+  void _chunkAnswered(StoredCard card, bool? matched, String? heard) {
     if (matched != null) _spoken.add(matched: matched);
     setState(() {
       _flipped = true;
       _chunkFeedback = matched == null
           ? null
           : speakingFeedback(matched: matched);
+      _chunkHeard = heardLine(heard);
     });
     unawaited(_playChunk(card.front!));
   }
@@ -369,13 +372,15 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
           position: '${_index + 1} / ${_queue.length}',
           flipped: _flipped,
           feedback: _chunkFeedback,
+          heard: _chunkHeard,
           speak: item.card.lessonChunk && !_flipped
               ? _ChunkSpeak(
                   key: ValueKey('speak-${item.card.schedule.cardId}'),
                   expected: item.card.front!,
                   voice: _voice,
                   askMic: _askMic,
-                  onAnswered: (matched) => _chunkAnswered(item.card, matched),
+                  onAnswered: (matched, heard) =>
+                      _chunkAnswered(item.card, matched, heard),
                 )
               : null,
           onFlip: () => setState(() => _flipped = true),
@@ -449,6 +454,7 @@ class _CardView extends StatelessWidget {
     required this.position,
     required this.flipped,
     this.feedback,
+    this.heard,
     this.speak,
     required this.onFlip,
     required this.onAudio,
@@ -462,6 +468,7 @@ class _CardView extends StatelessWidget {
   /// Lesson chunks: Gatto's word on the spoken answer, and the speak-first
   /// controls before the reveal.
   final String? feedback;
+  final String? heard;
   final Widget? speak;
   final VoidCallback onFlip;
   final VoidCallback onAudio;
@@ -477,6 +484,7 @@ class _CardView extends StatelessWidget {
         position: position,
         flipped: flipped,
         feedback: feedback,
+        heard: heard,
         onFlip: onFlip,
         grades: flipped
             ? _grades(onGrade)
@@ -617,12 +625,14 @@ class _PatternCardView extends StatelessWidget {
     required this.onFlip,
     required this.grades,
     this.feedback,
+    this.heard,
   });
 
   final StoredCard card;
   final String position;
   final bool flipped;
   final String? feedback;
+  final String? heard;
   final VoidCallback onFlip;
   final Widget grades;
 
@@ -676,6 +686,17 @@ class _PatternCardView extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                       ],
+                      if (heard != null) ...[
+                        Text(
+                          heard!,
+                          key: const ValueKey('review-heard'),
+                          style: text.bodyLarge?.copyWith(
+                            color: GattoColors.of(context).textMuted,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       Text(
                         card.front!,
                         style: text.headlineLarge,
@@ -724,7 +745,8 @@ class _ChunkSpeak extends StatefulWidget {
   final Future<bool> Function() askMic;
 
   /// True or false when the answer was heard and checked, null otherwise.
-  final ValueChanged<bool?> onAnswered;
+  /// With the transcript, when there is one.
+  final void Function(bool? matched, String? heard) onAnswered;
 
   @override
   State<_ChunkSpeak> createState() => _ChunkSpeakState();
@@ -762,6 +784,7 @@ class _ChunkSpeakState extends State<_ChunkSpeak> {
     if (!mounted) return;
     widget.onAnswered(
       heard == null ? null : phraseMatches(heard, widget.expected),
+      heard,
     );
   }
 
@@ -780,7 +803,7 @@ class _ChunkSpeakState extends State<_ChunkSpeak> {
         key: const ValueKey('review-show'),
         label: 'Show me',
         icon: CupertinoIcons.eye,
-        onPressed: () => widget.onAnswered(null),
+        onPressed: () => widget.onAnswered(null, null),
       );
     }
     return HoldToSpeakButton(
