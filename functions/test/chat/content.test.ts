@@ -47,6 +47,22 @@ describe('SanityContentSource', () => {
     expect(await src.dailyScenario('../x')).toBeNull()
   })
 
+  it('a pattern is approved only when an approved day teaches it (or its variant)', async () => {
+    const fetchImpl = vi.fn(async (_url: string) => ok({ result: true }))
+    const src = new SanityContentSource('proj', 'production', fetchImpl)
+    expect(await src.isApprovedPattern('Vorrei un caffè.')).toBe(true)
+    const url = new URL(fetchImpl.mock.calls[0][0])
+    expect(url.searchParams.get('$text')).toBe('"Vorrei un caffè."')
+    const q = url.searchParams.get('query')!
+    expect(q).toContain('_type == "day" && status == "approved"')
+    expect(q).toContain('$text in patterns[].italian')
+    expect(q).toContain('$text in patterns[].variantItalian')
+    expect(await new SanityContentSource('p', 'd', async () => ok({ result: false })).isApprovedPattern('x')).toBe(
+      false,
+    )
+    expect(await new SanityContentSource('p', 'd', async () => ok({ result: null })).isApprovedPattern('x')).toBe(false)
+  })
+
   it('parses day ids', () => {
     expect(parseDayId('emilia-romagna-12')).toEqual({ region: 'emilia-romagna', number: 12 })
     expect(parseDayId('rome')).toBeNull()

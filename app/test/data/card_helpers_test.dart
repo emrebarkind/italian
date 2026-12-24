@@ -3,6 +3,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/card_helpers.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 
 void main() {
@@ -69,5 +70,47 @@ void main() {
     final card = (await repo.watchCards().first).single;
     expect(card.back, 'un caffè per piacere');
     expect(card.lessonChunk, isFalse);
+  });
+
+  group("the day's patterns as lesson chunk cards", () {
+    const patterns = [
+      LessonPattern(
+        italian: 'Un caffè, per favore.',
+        english: 'A coffee, please.',
+      ),
+      LessonPattern(italian: 'Piacere!', english: 'Nice to meet you!'),
+      LessonPattern(italian: 'Piacere!', english: 'Nice to meet you!'),
+    ];
+
+    test('are added once, marked as lesson chunks from the Say step', () async {
+      expect(
+        await addLessonChunksIfAbsent(repo, patterns, now, CardSource.game),
+        2,
+      );
+      expect(
+        await addLessonChunksIfAbsent(repo, patterns, now, CardSource.game),
+        0,
+      );
+      final cards = await repo.watchCards().first;
+      expect(cards, hasLength(2));
+      for (final c in cards) {
+        expect(c.kind, CardKind.pattern);
+        expect(c.lessonChunk, isTrue);
+        expect(c.source, CardSource.game);
+      }
+      expect(cards.map((c) => c.schedule.cardId), contains('p_2d7e4a90bf47'));
+    });
+
+    test('a chunk saved before keeps its schedule', () async {
+      await save();
+      await db.doc('users/u1/cards/p_2d7e4a90bf47').update({'repetitions': 3});
+      expect(
+        await addLessonChunksIfAbsent(repo, patterns, now, CardSource.game),
+        1,
+      );
+      final doc = await db.doc('users/u1/cards/p_2d7e4a90bf47').get();
+      expect(doc.data()!['repetitions'], 3);
+      expect(doc.data()!['source'], 'story');
+    });
   });
 }

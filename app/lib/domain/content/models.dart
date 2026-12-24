@@ -274,9 +274,38 @@ List<String> _strings(Object? v) =>
 /// A useful sentence a day teaches, with its English.
 @immutable
 class LessonPattern {
-  const LessonPattern({required this.italian, required this.english});
+  const LessonPattern({
+    required this.italian,
+    required this.english,
+    this.variant,
+  });
+
+  /// Reads one `patterns[]` entry; null when a half is missing.
+  static LessonPattern? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final it = json['italian'];
+    final en = json['english'];
+    if (it is! String || en is! String) return null;
+    final vIt = json['variantItalian'];
+    final vEn = json['variantEnglish'];
+    final hasVariant =
+        vIt is String &&
+        vEn is String &&
+        vIt.trim().isNotEmpty &&
+        vEn.trim().isNotEmpty;
+    return LessonPattern(
+      italian: it,
+      english: en,
+      variant: hasVariant ? LessonPattern(italian: vIt, english: vEn) : null,
+    );
+  }
+
   final String italian;
   final String english;
+
+  /// The same pattern with one part changed ("Vorrei un cornetto."), from
+  /// the editor, for the "Make it yours" rung. Null when there is none.
+  final LessonPattern? variant;
 }
 
 /// The Notice step: a question about the story, then the rule.
@@ -334,13 +363,7 @@ class Day {
     },
     patterns: [
       for (final p in (json['patterns'] as List?) ?? const [])
-        if (p is Map<String, dynamic> &&
-            p['italian'] is String &&
-            p['english'] is String)
-          LessonPattern(
-            italian: p['italian'] as String,
-            english: p['english'] as String,
-          ),
+        ?LessonPattern.fromJson(p),
     ],
   );
 

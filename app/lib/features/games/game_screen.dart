@@ -10,11 +10,13 @@ import '../../data/card_helpers.dart';
 import '../../domain/assessment/skill.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
+import '../../domain/speech/speaking_ladder.dart';
 import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import 'game_result.dart';
 import 'painting_word_game.dart';
 import 'pattern_practice.dart';
+import 'pattern_voice.dart';
 import 'word_match_game.dart';
 
 /// Step 1 of the day (`/day/:dayId/game`): picks the game from `day.game`.
@@ -33,7 +35,42 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   /// The word game is over but the pattern practice is not.
   GameResult? _practising;
 
-  Future<void> _finish(GameResult result) async {
+  /// Model audio and listening for the speaking ladder (null: none).
+  PatternVoice? _voice;
+
+  @override
+  void initState() {
+    super.initState();
+    _voice = ref.read(patternVoiceFactoryProvider)();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_voice?.dispose());
+    super.dispose();
+  }
+
+  /// Scored spoken answers from the ladder are speaking evidence.
+  void _spoken(SpeakingTally tally) {
+    final score = tally.score;
+    if (score == null) return;
+    unawaited(
+      recordSkillEvidence(
+        ref,
+        SkillEvidence(
+          skill: Skill.speaking,
+          score: score,
+          at: ref.read(nowProvider)(),
+          source: 'say:${widget.dayId}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _finish(
+    GameResult result, [
+    List<LessonPattern> patterns = const [],
+  ]) async {
     if (_result != null) return;
     // Show the result first: markStepDone flips progress to "already played".
     setState(() => _result = result);
@@ -62,6 +99,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       } catch (_) {
         // A missing card is recoverable (the word can be added from the
         // story); keep going with the others.
+      }
+    }
+    // The patterns just practised come back in Keep, to say from English.
+    if (patterns.isNotEmpty) {
+      try {
+        await addLessonChunksIfAbsent(repo, patterns, now, CardSource.game);
+      } catch (_) {
+        // Best effort, like the word cards.
       }
     }
   }
@@ -114,9 +159,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                 return PatternPractice(
                   patterns: day.patterns,
                   distractorPool: [for (final w in day.words) w.italian],
+                  voice: _voice,
+                  requestMic: () => ref.read(micPermissionProvider).request(),
+                  words: day.words,
+                  onSpoken: _spoken,
                   onDone: () {
                     setState(() => _practising = null);
-                    _finish(practising);
+                    _finish(practising, day.patterns);
                   },
                 );
               }

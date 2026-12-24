@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/content/models.dart';
+import '../../domain/speech/speaking_ladder.dart';
 import 'build_sentence_game.dart';
 import 'fill_blank_game.dart';
-import 'pattern_drill.dart';
+import 'pattern_voice.dart';
+import 'speaking_ladder.dart';
 
 /// The index of the word to blank: the longest word, ignoring punctuation
 /// (the first one on a tie).
@@ -18,7 +20,7 @@ int blankIndexFor(LessonPattern pattern) {
   return best;
 }
 
-/// After the word game: the pattern drill, then one production game per
+/// After the word game: the speaking ladder, then one production game per
 /// pattern, alternating fill the gap and build the sentence.
 class PatternPractice extends StatefulWidget {
   const PatternPractice({
@@ -26,7 +28,10 @@ class PatternPractice extends StatefulWidget {
     required this.patterns,
     required this.distractorPool,
     required this.onDone,
-    this.voice = false,
+    this.voice,
+    this.requestMic,
+    this.words = const [],
+    this.onSpoken,
   });
 
   final List<LessonPattern> patterns;
@@ -34,7 +39,17 @@ class PatternPractice extends StatefulWidget {
   /// Words to offer as wrong choices in fill the gap (e.g. the day words).
   final List<String> distractorPool;
   final VoidCallback onDone;
-  final bool voice;
+
+  /// Audio and listening for the ladder; null falls back to reading,
+  /// typing and self-report.
+  final PatternVoice? voice;
+  final Future<bool> Function()? requestMic;
+
+  /// The day's words (exact word recordings for the model audio).
+  final List<Word> words;
+
+  /// The ladder's scored spoken answers, when it is over.
+  final ValueChanged<SpeakingTally>? onSpoken;
 
   @override
   State<PatternPractice> createState() => _PatternPracticeState();
@@ -63,10 +78,15 @@ class _PatternPracticeState extends State<PatternPractice> {
   @override
   Widget build(BuildContext context) {
     if (!_drilled) {
-      return PatternDrill(
+      return SpeakingLadder(
         patterns: widget.patterns,
         voice: widget.voice,
-        onDone: () => setState(() => _drilled = true),
+        requestMic: widget.requestMic,
+        words: widget.words,
+        onDone: (tally) {
+          widget.onSpoken?.call(tally);
+          setState(() => _drilled = true);
+        },
       );
     }
     final pattern = widget.patterns[_index];

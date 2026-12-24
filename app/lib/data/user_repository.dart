@@ -298,18 +298,20 @@ class UserRepository {
       }, SetOptions(merge: true));
 
   /// Writes a new pattern card saved from a lesson: [front] is the Italian,
-  /// [back] the English. Overwrites; callers check it is absent first.
+  /// [back] the English, [source] the step it came from (the story, or the
+  /// Say step's patterns). Overwrites; callers check it is absent first.
   Future<void> upsertLessonChunkCard(
     CardSchedule c, {
     required String front,
     required String back,
+    CardSource source = CardSource.story,
   }) => _user.collection('cards').doc(c.cardId).set({
     'cardId': c.cardId,
     'ease': c.ease,
     'intervalDays': c.intervalDays,
     'repetitions': c.repetitions,
     'due': Timestamp.fromDate(c.due),
-    'source': CardSource.story.name,
+    'source': source.name,
     'kind': 'pattern',
     'front': front,
     'back': back,

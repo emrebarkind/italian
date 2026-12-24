@@ -69,6 +69,19 @@ export const day = defineType({
           fields: [
             defineField({name: 'italian', type: 'string', validation: (r) => r.required()}),
             defineField({name: 'english', type: 'string', validation: (r) => r.required()}),
+            defineField({
+              name: 'variantItalian',
+              title: 'Variant (Italian)',
+              description:
+                'Optional. The same pattern with one part changed, e.g. "Vorrei un cornetto." for "Vorrei un caffè." The Say step asks for it in "Make it yours". Fill both variant fields or neither.',
+              type: 'string',
+            }),
+            defineField({
+              name: 'variantEnglish',
+              title: 'Variant (English)',
+              description: 'The English of the variant, e.g. "I would like a croissant."',
+              type: 'string',
+            }),
           ],
         },
       ],

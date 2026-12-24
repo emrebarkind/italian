@@ -13,6 +13,7 @@ import '../../data/analytics.dart';
 import '../../app/region_palette.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
+import '../../domain/speech/chat_hints.dart';
 import '../../ui/gatto_bubble.dart';
 import '../../ui/gatto_stage.dart';
 import '../../ui/scene_art.dart';
@@ -238,6 +239,13 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   bool _userSpoke = false;
   String? _limitMessage;
   String? _hint;
+
+  /// Each hint tap on the same phrase shows more of it (key word, start,
+  /// full); it starts again when the learner speaks.
+  final _hints = HintLadder();
+
+  /// Indexes of today's target phrases the learner has said.
+  Set<int> _said = const {};
   GattoMood _mood = GattoMood.thinking;
   Timer? _moodTimer;
   Timer? _callTimer;
@@ -385,11 +393,16 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       case UserTranscript(:final text):
         if (_endReason == null) _resetIdleTimer();
         _moodTimer?.cancel();
+        _hints.reset();
         setState(() {
           _messages.add(_Message(fromGatto: false, text: text));
           _userSpoke = true;
           _mood = GattoMood.thinking;
           _hint = null;
+          _said = {
+            ..._said,
+            ...matchedTargets([text], _phrases),
+          };
         });
         _scrollToEnd();
       case LiveCorrection(:final label, :final showRuleCard):
@@ -555,29 +568,14 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     await t.sendText(text);
   }
 
-  static String _norm(String s) => s
-      .toLowerCase()
-      .replaceAll('...', ' ')
-      .replaceAll('…', ' ')
-      .replaceAll(RegExp(r"[^\p{L}\p{N}' ]", unicode: true), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-
   List<String> get _phrases => widget.scenario?.targetPhrases ?? const [];
 
   void _showHint() {
-    final said = _messages
-        .where((m) => !m.fromGatto)
-        .map((m) => _norm(m.text))
-        .join(' | ');
-    final next = _phrases.where((p) {
-      final core = _norm(p);
-      return core.isNotEmpty && !said.contains(core);
-    }).firstOrNull;
+    final next = nextUnsaid(_phrases, _said);
     setState(
       () => _hint = next == null
           ? "You've used all of today's phrases. Bravo!"
-          : 'Try saying: $next',
+          : _hints.next(next),
     );
   }
 
@@ -793,6 +791,34 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        if (_phrases.isNotEmpty) ...[
+                          const SizedBox(height: GattoSpace.sm),
+                          // Only a counter up front; a phrase appears, ticked,
+                          // once the learner has said it (the fading hint
+                          // keeps the rest hidden).
+                          Text(
+                            '${_said.length}/${_phrases.length} phrases used',
+                            key: const ValueKey('chat-target-count'),
+                            style: text.bodySmall,
+                          ),
+                          if (_said.isNotEmpty) ...[
+                            const SizedBox(height: GattoSpace.xs),
+                            Wrap(
+                              spacing: GattoSpace.md,
+                              runSpacing: GattoSpace.xs,
+                              children: [
+                                for (var i = 0; i < _phrases.length; i++)
+                                  if (_said.contains(i))
+                                    _TargetPhrase(
+                                      key: ValueKey('chat-target-$i'),
+                                      index: i,
+                                      phrase: _phrases[i],
+                                      said: true,
+                                    ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ],
                     ),
                   ),
@@ -1084,6 +1110,49 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               icon: const Icon(CupertinoIcons.lightbulb, size: 22),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One of today's target phrases on the task card, ticked once said.
+class _TargetPhrase extends StatelessWidget {
+  const _TargetPhrase({
+    super.key,
+    required this.index,
+    required this.phrase,
+    required this.said,
+  });
+
+  final int index;
+  final String phrase;
+  final bool said;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GattoColors.of(context);
+    return Semantics(
+      label: said ? '$phrase, said' : phrase,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (said)
+            Icon(
+              CupertinoIcons.checkmark_circle_fill,
+              key: ValueKey('chat-target-tick-$index'),
+              size: 16,
+              color: c.success,
+            )
+          else
+            Icon(CupertinoIcons.circle, size: 16, color: c.textMuted),
+          const SizedBox(width: GattoSpace.xs),
+          Text(
+            phrase,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: c.text),
+          ),
         ],
       ),
     );

@@ -15,9 +15,13 @@ import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/cards/sm2.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
+import 'package:viaggio/domain/speech/speaking_ladder.dart';
 import 'package:viaggio/features/cards/review_session.dart';
+import 'package:viaggio/features/games/pattern_voice.dart';
 
+import '../../support/fake_pattern_voice.dart';
 import '../../support/fakes.dart';
+import '../chat/chat_fakes.dart';
 import '../../support/recording_analytics.dart';
 
 /// Throws from [watchDays] for the first [failures] calls.
@@ -77,6 +81,8 @@ void main() {
     String? dayId,
     FakeContentRepository? content,
     Size size = const Size(430, 1600),
+    FakePatternVoice? voice,
+    bool mic = true,
   }) async {
     await t.binding.setSurfaceSize(size);
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -102,6 +108,10 @@ void main() {
           ),
           nowProvider.overrideWithValue(() => now),
           audioPlayerFactoryProvider.overrideWithValue(() => player),
+          patternVoiceFactoryProvider.overrideWithValue(() => voice),
+          micPermissionProvider.overrideWithValue(
+            FakeMicPermission(granted: mic),
+          ),
         ],
         child: MaterialApp.router(
           theme: buildTheme(RegionPalette.rome),
@@ -182,6 +192,157 @@ void main() {
     await t.tap(find.byKey(const ValueKey('card-front')));
     await settle(t);
     expect(find.text('Un caffè, per favore.'), findsOneWidget);
+  });
+
+  Future<void> addChunk() => db.doc('users/u1/cards/p_2d7e4a90bf47').set({
+    'cardId': 'p_2d7e4a90bf47',
+    'kind': 'pattern',
+    'lessonChunk': true,
+    'front': 'Un caffè, per favore.',
+    'back': 'A coffee, please.',
+    'ease': 2.5,
+    'intervalDays': 0,
+    'repetitions': 0,
+    'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+    'source': 'game',
+  });
+
+  Finder key(String k) => find.byKey(ValueKey(k));
+
+  testWidgets('a chunk card asks to say it first: countdown, speak, then the '
+      'reveal with the model and the grades', (t) async {
+    await saveProfile();
+    await addChunk();
+    final voice = FakePatternVoice(heard: ['un caffè per favore']);
+    await pump(t, voice: voice);
+    expect(find.text('A coffee, please.'), findsOneWidget);
+    expect(key('review-countdown'), findsOneWidget);
+    expect(key('review-hold'), findsNothing);
+    expect(key('grade-good'), findsNothing);
+    await t.pump(anticipateCountdown);
+    await settle(t);
+    expect(key('review-hold'), findsOneWidget);
+    await t.tap(key('review-hold'));
+    await settle(t);
+    expect(find.text('Got it'), findsOneWidget);
+    expect(find.text('Un caffè, per favore.'), findsOneWidget);
+    expect(voice.calls, ['listen', 'heard', 'play:Un caffè, per favore.']);
+    await t.tap(key('grade-good'));
+    await settle(t);
+    final doc = (await db.doc('users/u1/cards/p_2d7e4a90bf47').get()).data()!;
+    expect(doc['repetitions'], 1);
+    expect(doc['lessonChunk'], isTrue);
+    // The scored answer is speaking evidence.
+    final ev = (await db.collection('users/u1/skills').get()).docs.single;
+    expect(ev.data(), containsPair('skill', 'speaking'));
+    expect(ev.data(), containsPair('score', 1.0));
+  });
+
+  testWidgets('a chunk said wrong: "Close! Listen once more." and the reveal', (
+    t,
+  ) async {
+    await saveProfile();
+    await addChunk();
+    await pump(t, voice: FakePatternVoice(heard: ['ciao']));
+    await t.pump(anticipateCountdown);
+    await settle(t);
+    await t.tap(key('review-hold'));
+    await settle(t);
+    expect(find.text('Close! Listen once more.'), findsOneWidget);
+    expect(find.text('Un caffè, per favore.'), findsOneWidget);
+    expect(key('grade-again'), findsOneWidget);
+  });
+
+  testWidgets('a chunk without a voice or mic is self-graded after Show me', (
+    t,
+  ) async {
+    await saveProfile();
+    await addChunk();
+    await pump(t, voice: FakePatternVoice(), mic: false);
+    await t.pump(anticipateCountdown);
+    await settle(t);
+    expect(key('review-hold'), findsNothing);
+    await t.tap(key('review-show'));
+    await settle(t);
+    expect(find.text('Un caffè, per favore.'), findsOneWidget);
+    expect(find.text('Got it'), findsNothing);
+    expect(key('grade-good'), findsOneWidget);
+  });
+
+  testWidgets('a failed transcription reveals the chunk for self-grading', (
+    t,
+  ) async {
+    await saveProfile();
+    await addChunk();
+    await pump(t, voice: FakePatternVoice(heard: [null]));
+    await t.pump(anticipateCountdown);
+    await settle(t);
+    await t.tap(key('review-hold'));
+    await settle(t);
+    expect(find.text('Un caffè, per favore.'), findsOneWidget);
+    expect(find.text('Got it'), findsNothing);
+    expect(key('grade-good'), findsOneWidget);
+    await t.tap(key('grade-good'));
+    await settle(t);
+    expect((await db.collection('users/u1/skills').get()).docs, isEmpty);
+  });
+
+  testWidgets('a mistake card keeps "You said" with no countdown', (t) async {
+    await saveProfile();
+    await db.doc('users/u1/cards/p_abc').set({
+      'cardId': 'p_abc',
+      'kind': 'pattern',
+      'front': 'Vorrei un caffè',
+      'back': 'io voglio un caffè',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'chat',
+    });
+    await pump(t, voice: FakePatternVoice());
+    expect(find.text('You said: io voglio un caffè'), findsOneWidget);
+    expect(key('review-countdown'), findsNothing);
+  });
+
+  testWidgets("the day win lists what you can say today, with a play button", (
+    t,
+  ) async {
+    await saveProfile();
+    await addCard('w_ciao');
+    final voice = FakePatternVoice();
+    await pump(
+      t,
+      dayId: 'rome-1',
+      voice: voice,
+      content: FakeContentRepository(withNotice: true),
+    );
+    await gradeGood(t);
+    expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
+    expect(find.text('Today you can say:'), findsOneWidget);
+    expect(find.text('Ciao, mi chiamo Sam.'), findsOneWidget);
+    expect(find.text('Hi, my name is Sam.'), findsOneWidget);
+    expect(find.text('Piacere!'), findsOneWidget);
+    await t.tap(key('win-play-0'));
+    await settle(t);
+    // No word says it exactly: the server voices the approved pattern.
+    expect(voice.calls.last, 'play:Ciao, mi chiamo Sam.');
+    await t.tap(key('win-play-1'));
+    await settle(t);
+    // "Piacere!" is exactly a day word: its recording is reused.
+    expect(
+      voice.calls.last,
+      'play:Piacere!@https://cdn.sanity.io/files/test/production/w_piacere.mp3',
+    );
+  });
+
+  testWidgets('a day without patterns shows no "Today you can say"', (t) async {
+    await saveProfile();
+    await addCard('w_ciao');
+    await pump(t, dayId: 'rome-1');
+    await gradeGood(t);
+    expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
+    expect(find.text('Today you can say:'), findsNothing);
   });
 
   testWidgets('a frequent mistake is reviewed first', (t) async {

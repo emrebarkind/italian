@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gatto_colors.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
@@ -12,6 +14,12 @@ import '../../domain/cards/prioritize.dart';
 import '../../domain/cards/sm2.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/streak.dart';
+import '../../domain/content/pattern_audio.dart';
+import '../../domain/speech/phrase_match.dart';
+import '../../domain/speech/speaking_ladder.dart';
+import '../../ui/gatto_button.dart';
+import '../../ui/speak_controls.dart';
+import '../games/pattern_voice.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
 import '../journey/journey_progress.dart';
@@ -42,6 +50,18 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
   int _reviewed = 0;
   NarrationPlayer? _player;
 
+  /// Model audio and listening for lesson chunk cards (null: none).
+  PatternVoice? _voice;
+  bool? _mic;
+  final _spoken = SpeakingTally();
+
+  /// What Gatto said about the spoken answer on the current chunk card.
+  String? _chunkFeedback;
+  List<Word> _words = const [];
+
+  /// The day's patterns, for "Today you can say:" on the win.
+  List<LessonPattern> _dayPatterns = const [];
+
   // Outcome of finishing, for the celebration.
   bool _finished = false;
   bool _celebrate = false;
@@ -51,12 +71,14 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
   @override
   void initState() {
     super.initState();
+    _voice = ref.read(patternVoiceFactoryProvider)();
     unawaited(_load());
   }
 
   @override
   void dispose() {
     _player?.dispose();
+    unawaited(_voice?.dispose());
     super.dispose();
   }
 
@@ -73,6 +95,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     final now = ref.read(nowProvider)();
     final stored = await repo.watchCards().first;
     final words = await ref.read(wordsByIdProvider.future);
+    _words = words.words.values.toList(growable: false);
     final byId = {for (final c in stored) c.schedule.cardId: c};
     final due = dueToday([for (final c in stored) c.schedule], now);
     bool isPattern(StoredCard c) =>
@@ -132,14 +155,65 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       ref.read(userRepositoryProvider).upsertCard(next, item.card.source),
     );
     _reviewed++;
+    unawaited(_voice?.stopPlaying());
     if (_index + 1 < _queue.length) {
       setState(() {
         _index++;
         _flipped = false;
+        _chunkFeedback = null;
       });
     } else {
       setState(() => _phase = _Phase.done);
+      _recordSpeaking();
       unawaited(_finishSafely());
+    }
+  }
+
+  /// Scored spoken chunk answers are speaking evidence.
+  void _recordSpeaking() {
+    final score = _spoken.score;
+    if (score == null) return;
+    unawaited(
+      recordSkillEvidence(
+        ref,
+        SkillEvidence(
+          skill: Skill.speaking,
+          score: score,
+          at: ref.read(nowProvider)(),
+          source: 'review',
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _askMic() async {
+    if (_mic != null) return _mic!;
+    var ok = false;
+    try {
+      ok = await ref.read(micPermissionProvider).request();
+    } catch (_) {}
+    _mic = ok;
+    return ok;
+  }
+
+  /// The learner tried to say the chunk (or chose to see it): reveal it
+  /// and play the model. [matched] is null when the answer was not scored.
+  void _chunkAnswered(StoredCard card, bool? matched) {
+    if (matched != null) _spoken.add(matched: matched);
+    setState(() {
+      _flipped = true;
+      _chunkFeedback = matched == null
+          ? null
+          : speakingFeedback(matched: matched);
+    });
+    unawaited(_playChunk(card.front!));
+  }
+
+  Future<void> _playChunk(String italian) async {
+    try {
+      await _voice?.play(italian, audioUrl: exactWordAudio(italian, _words));
+    } catch (_) {
+      // The text is on the card; the audio is a bonus.
     }
   }
 
@@ -187,6 +261,19 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       streak = updated.current;
     }
 
+    var patterns = const <LessonPattern>[];
+    final key = dayId == null ? null : parseDayId(dayId);
+    if (key != null && !already) {
+      try {
+        patterns = (await ref.read(
+          dayContentProvider((regionId: key.regionId, number: key.number))
+              .future,
+        )).patterns;
+      } catch (_) {
+        // The win works without them.
+      }
+    }
+
     var stamp = false;
     if (dayId != null) {
       final parsed = parseDayId(dayId);
@@ -202,6 +289,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       _celebrate = dayId != null && !already;
       _streak = streak;
       _romeFinished = stamp;
+      _dayPatterns = patterns;
     });
   }
 
@@ -275,10 +363,21 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
           ),
         );
       case _Phase.reviewing:
+        final item = _queue[_index];
         body = _CardView(
-          item: _queue[_index],
+          item: item,
           position: '${_index + 1} / ${_queue.length}',
           flipped: _flipped,
+          feedback: _chunkFeedback,
+          speak: item.card.lessonChunk && !_flipped
+              ? _ChunkSpeak(
+                  key: ValueKey('speak-${item.card.schedule.cardId}'),
+                  expected: item.card.front!,
+                  voice: _voice,
+                  askMic: _askMic,
+                  onAnswered: (matched) => _chunkAnswered(item.card, matched),
+                )
+              : null,
           onFlip: () => setState(() => _flipped = true),
           onAudio: () {
             final word = _queue[_index].word;
@@ -295,6 +394,11 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
             ? _Celebration(
                 streak: _streak,
                 romeFinished: _romeFinished,
+                patterns: _dayPatterns,
+                // No voice, no play buttons (the text is still there).
+                onPlay: _voice == null
+                    ? null
+                    : (p) => unawaited(_playChunk(p.italian)),
                 onContinue: _leave,
               )
             : Center(
@@ -344,6 +448,8 @@ class _CardView extends StatelessWidget {
     required this.item,
     required this.position,
     required this.flipped,
+    this.feedback,
+    this.speak,
     required this.onFlip,
     required this.onAudio,
     required this.onGrade,
@@ -352,6 +458,11 @@ class _CardView extends StatelessWidget {
   final _Item item;
   final String position;
   final bool flipped;
+
+  /// Lesson chunks: Gatto's word on the spoken answer, and the speak-first
+  /// controls before the reveal.
+  final String? feedback;
+  final Widget? speak;
   final VoidCallback onFlip;
   final VoidCallback onAudio;
   final void Function(ReviewGrade) onGrade;
@@ -365,8 +476,11 @@ class _CardView extends StatelessWidget {
         card: item.card,
         position: position,
         flipped: flipped,
+        feedback: feedback,
         onFlip: onFlip,
-        grades: flipped ? _grades(onGrade) : const SizedBox(height: 40),
+        grades: flipped
+            ? _grades(onGrade)
+            : speak ?? const SizedBox(height: 40),
       );
     }
     final italian = word.article == null
@@ -493,7 +607,8 @@ Widget _grades(void Function(ReviewGrade) onGrade) => Row(
 
 /// A pattern card: the learner's mistake on the front, the better
 /// sentence on the back. A chunk saved from a lesson has no mistake: its
-/// English is on the front and the Italian on the back.
+/// English is on the front, the learner says the Italian first, then the
+/// Italian is revealed.
 class _PatternCardView extends StatelessWidget {
   const _PatternCardView({
     required this.card,
@@ -501,11 +616,13 @@ class _PatternCardView extends StatelessWidget {
     required this.flipped,
     required this.onFlip,
     required this.grades,
+    this.feedback,
   });
 
   final StoredCard card;
   final String position;
   final bool flipped;
+  final String? feedback;
   final VoidCallback onFlip;
   final Widget grades;
 
@@ -546,6 +663,19 @@ class _PatternCardView extends StatelessWidget {
                     ),
                     if (flipped) ...[
                       const Divider(height: 32),
+                      if (feedback != null) ...[
+                        Text(
+                          feedback!,
+                          key: const ValueKey('review-feedback'),
+                          style: text.titleMedium?.copyWith(
+                            color: feedback == 'Got it'
+                                ? GattoColors.of(context).success
+                                : null,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       Text(
                         card.front!,
                         style: text.headlineLarge,
@@ -553,7 +683,13 @@ class _PatternCardView extends StatelessWidget {
                       ),
                     ] else ...[
                       const SizedBox(height: 12),
-                      Text('Tap to flip', style: text.bodySmall),
+                      Text(
+                        card.lessonChunk
+                            ? 'Say it out loud first, or tap to see it'
+                            : 'Tap to flip',
+                        style: text.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
                     ],
                   ],
                 ),
@@ -564,6 +700,95 @@ class _PatternCardView extends StatelessWidget {
           grades,
         ],
       ),
+    );
+  }
+}
+
+enum _SpeakPhase { counting, ready, listening, checking }
+
+/// Speak-first for a lesson chunk: a short countdown to think, then hold
+/// to say it (checked with [phraseMatches]). Without a voice or a
+/// microphone, "Show me" reveals it for self-grading; a failed
+/// transcription does the same.
+class _ChunkSpeak extends StatefulWidget {
+  const _ChunkSpeak({
+    super.key,
+    required this.expected,
+    required this.voice,
+    required this.askMic,
+    required this.onAnswered,
+  });
+
+  final String expected;
+  final PatternVoice? voice;
+  final Future<bool> Function() askMic;
+
+  /// True or false when the answer was heard and checked, null otherwise.
+  final ValueChanged<bool?> onAnswered;
+
+  @override
+  State<_ChunkSpeak> createState() => _ChunkSpeakState();
+}
+
+class _ChunkSpeakState extends State<_ChunkSpeak> {
+  _SpeakPhase _phase = _SpeakPhase.counting;
+  bool _canSpeak = false;
+
+  Future<void> _ready() async {
+    final ok = widget.voice != null && await widget.askMic();
+    if (mounted) {
+      setState(() {
+        _canSpeak = ok;
+        _phase = _SpeakPhase.ready;
+      });
+    }
+  }
+
+  Future<void> _press() async {
+    if (_phase != _SpeakPhase.ready) return;
+    setState(() => _phase = _SpeakPhase.listening);
+    try {
+      await widget.voice!.startListening();
+    } catch (_) {}
+  }
+
+  Future<void> _release() async {
+    if (_phase != _SpeakPhase.listening) return;
+    setState(() => _phase = _SpeakPhase.checking);
+    String? heard;
+    try {
+      heard = await widget.voice!.stopListening();
+    } catch (_) {}
+    if (!mounted) return;
+    widget.onAnswered(
+      heard == null ? null : phraseMatches(heard, widget.expected),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_phase == _SpeakPhase.counting) {
+      return CountdownRing(
+        key: const ValueKey('review-countdown'),
+        duration: anticipateCountdown,
+        size: 72,
+        onDone: () => unawaited(_ready()),
+      );
+    }
+    if (!_canSpeak) {
+      return GattoButton(
+        key: const ValueKey('review-show'),
+        label: 'Show me',
+        icon: CupertinoIcons.eye,
+        onPressed: () => widget.onAnswered(null),
+      );
+    }
+    return HoldToSpeakButton(
+      key: const ValueKey('review-hold'),
+      listening: _phase == _SpeakPhase.listening,
+      checking: _phase == _SpeakPhase.checking,
+      onPress: () => unawaited(_press()),
+      onRelease: () => unawaited(_release()),
     );
   }
 }
@@ -583,11 +808,17 @@ class _Celebration extends StatelessWidget {
     required this.streak,
     required this.romeFinished,
     required this.onContinue,
+    this.patterns = const [],
+    this.onPlay,
   });
 
   final int streak;
   final bool romeFinished;
   final VoidCallback onContinue;
+
+  /// The day's patterns: "Today you can say:".
+  final List<LessonPattern> patterns;
+  final ValueChanged<LessonPattern>? onPlay;
 
   @override
   Widget build(BuildContext context) {
@@ -626,6 +857,10 @@ class _Celebration extends StatelessWidget {
                 Text('$streak-day streak', style: text.titleLarge),
               ],
             ),
+            if (patterns.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              _CanSay(patterns: patterns, onPlay: onPlay),
+            ],
             const SizedBox(height: 24),
             FilledButton(
               key: const ValueKey('celebration-continue'),
@@ -635,6 +870,76 @@ class _Celebration extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The day win's proof: the sentences the learner can now say, each with
+/// a play button. The rows slide in one after another.
+class _CanSay extends StatelessWidget {
+  const _CanSay({required this.patterns, this.onPlay});
+
+  final List<LessonPattern> patterns;
+  final ValueChanged<LessonPattern>? onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GattoColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return Column(
+      key: const ValueKey('win-can-say'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Today you can say:', style: text.titleMedium),
+        const SizedBox(height: GattoSpace.sm),
+        for (var i = 0; i < patterns.length; i++)
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: GattoMotion.settle + Duration(milliseconds: 120 * i),
+            curve: GattoMotion.spring,
+            builder: (context, v, child) => Opacity(
+              opacity: v.clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(0, 12 * (1 - v)),
+                child: child,
+              ),
+            ),
+            child: Container(
+              margin: const EdgeInsets.only(top: GattoSpace.sm),
+              padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(GattoRadius.control),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(patterns[i].italian, style: text.titleMedium),
+                        Text(
+                          patterns[i].english,
+                          style: text.bodySmall?.copyWith(color: c.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onPlay != null)
+                    IconButton(
+                      key: ValueKey('win-play-$i'),
+                      tooltip: 'Play',
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                      ),
+                      onPressed: () => onPlay!(patterns[i]),
+                      icon: Icon(CupertinoIcons.speaker_2_fill, color: c.text),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
