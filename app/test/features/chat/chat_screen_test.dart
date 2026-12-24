@@ -489,13 +489,73 @@ void main() {
     expect(days['rome-1']!.doneSteps, contains(FlowStep.use));
   });
 
-  testWidgets('hint shows the next target phrase not yet used', (t) async {
+  Finder hintText(String text) => find.descendant(
+    of: find.byKey(const ValueKey('chat-hint-text')),
+    matching: find.text(text),
+  );
+
+  Future<void> tapHint(WidgetTester t) async {
+    await t.tap(find.byKey(const ValueKey('chat-hint')));
+    await t.pump();
+  }
+
+  testWidgets('the hint fades in on the next phrase not yet said: key word, '
+      'start, then the full phrase', (t) async {
     await pump(t);
     transport.emit(const UserTranscript('Buongiorno!'));
     await t.pump();
-    await t.tap(find.byKey(const ValueKey('chat-hint')));
+    await tapHint(t);
+    expect(hintText('Key word: chiamo'), findsOneWidget);
+    await tapHint(t);
+    expect(hintText('Start with: Mi…'), findsOneWidget);
+    await tapHint(t);
+    expect(hintText('Try saying: Mi chiamo ...'), findsOneWidget);
+    await tapHint(t);
+    expect(hintText('Try saying: Mi chiamo ...'), findsOneWidget);
+  });
+
+  testWidgets('speaking resets the hint to the key word', (t) async {
+    await pump(t);
+    await tapHint(t);
+    await tapHint(t);
+    expect(hintText('Starts with: Buong…'), findsOneWidget);
+    transport.emit(const UserTranscript('Ciao!'));
     await t.pump();
-    expect(find.textContaining('Mi chiamo ...'), findsOneWidget);
+    await tapHint(t);
+    expect(hintText('Starts with: B…'), findsOneWidget);
+  });
+
+  testWidgets("the task card lists today's phrases and ticks the ones said", (
+    t,
+  ) async {
+    await pump(t);
+    for (var i = 0; i < 4; i++) {
+      expect(find.byKey(ValueKey('chat-target-$i')), findsOneWidget);
+      expect(find.byKey(ValueKey('chat-target-tick-$i')), findsNothing);
+    }
+    transport.emit(const UserTranscript('Ciao, mi chiamo Emre.'));
+    await t.pump();
+    expect(find.byKey(const ValueKey('chat-target-tick-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-target-tick-0')), findsNothing);
+    transport.emit(const UserTranscript('grazie mille'));
+    await t.pump();
+    expect(find.byKey(const ValueKey('chat-target-tick-3')), findsOneWidget);
+    // The hint skips what was said.
+    await tapHint(t);
+    expect(hintText('Starts with: B…'), findsOneWidget);
+  });
+
+  testWidgets('every phrase said: the hint says bravo', (t) async {
+    await pump(t);
+    for (final said in ['Buongiorno', 'Mi chiamo Emre', 'Piacere', 'Grazie']) {
+      transport.emit(UserTranscript(said));
+    }
+    await t.pump();
+    await tapHint(t);
+    expect(
+      hintText("You've used all of today's phrases. Bravo!"),
+      findsOneWidget,
+    );
   });
 
   testWidgets('long-press a Gatto reply to report it', (t) async {
