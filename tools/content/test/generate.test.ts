@@ -25,7 +25,7 @@ function setup(queue: Scripted[], store = new FakeStore()) {
       return `runs/draft-${saved.length}.json`
     },
   }
-  const run = (extra: { overwriteDrafts?: boolean; fromDraft?: string } = {}) =>
+  const run = (extra: { overwriteDrafts?: boolean; fromDraft?: string; reviseApproved?: boolean } = {}) =>
     generateDay(deps, { plan, region: 'rome', dayNumber: 2, ...extra })
   return { calls, headers, store, meter, saved, warnings, run }
 }
@@ -185,6 +185,18 @@ describe('generateDay', () => {
     expect(err.message).toContain('story-rome-2')
     expect(calls).toHaveLength(0)
     expect(store.commits).toHaveLength(0)
+  })
+
+  it('--revise-approved writes drafts beside approved published documents, never touching them', async () => {
+    const store = new FakeStore()
+    const published = { _id: 'story-rome-2', _type: 'story', status: 'approved' }
+    store.docs.set('story-rome-2', published)
+    const { warnings, run } = setup([draftMsg(), reviewMsg()], store)
+    await run({ reviseApproved: true })
+    expect(store.docs.get('story-rome-2')).toEqual(published)
+    expect(store.docs.get('drafts.story-rome-2')!.status).toBe('in_review')
+    expect(warnings.join('\n')).toContain('story-rome-2')
+    for (const d of store.commits[0].docs) expect(d._id.startsWith('drafts.')).toBe(true)
   })
 
   it('refuses when a day word id already belongs to another document', async () => {

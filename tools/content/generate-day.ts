@@ -15,6 +15,7 @@ import { loadPlan, planDay, wordIdsOf, type Plan } from './plan'
 import { dayBrief, loadPrompt } from './prompts'
 import { reviewDay } from './review'
 import {
+  approvedIds,
   assertWritable,
   buildDraftDocuments,
   docIds,
@@ -47,6 +48,12 @@ export interface GenerateOpts {
   overwriteDrafts?: boolean
   /** Draft JSON saved by an earlier run: skips the draft call. */
   fromDraft?: string
+  /**
+   * Write new drafts even where the published version is approved. Only
+   * `drafts.*` are written; learners keep seeing the approved version until
+   * the editor publishes the new draft.
+   */
+  reviseApproved?: boolean
 }
 
 export class ExistingDraftsError extends Error {
@@ -88,7 +95,13 @@ export async function generateDay(deps: GenerateDeps, opts: GenerateOpts): Promi
     )
   }
   const targets = targetIds(plan, day)
-  const existing = await assertWritable(deps.store, targets)
+  const existing = await assertWritable(deps.store, targets, { reviseApproved: opts.reviseApproved })
+  const revised = approvedIds(existing)
+  if (revised.length) {
+    deps.out.warn(
+      `Revising approved content: ${revised.join(', ')}. Learners keep the approved version until the editor publishes the new drafts.`,
+    )
+  }
   const drafts = existing.filter((d) => d._id.startsWith('drafts.')).map((d) => d._id)
   if (drafts.length) {
     if (!opts.overwriteDrafts) throw new ExistingDraftsError(drafts)
@@ -118,7 +131,7 @@ export async function generateDay(deps: GenerateDeps, opts: GenerateOpts): Promi
     const review = await reviewDay(deps.anthropic, deps.meter, { plan, day, draft })
 
     // Re-check right before writing: the editor may have approved meanwhile.
-    const now = await assertWritable(deps.store, targets)
+    const now = await assertWritable(deps.store, targets, { reviseApproved: opts.reviseApproved })
     const published = new Set(now.filter((d) => !d._id.startsWith('drafts.')).map((d) => d._id))
     const { docs, deleteIds } = buildDraftDocuments({ plan, day, draft, review, region: regionDoc, published })
     await writeDrafts(deps.store, docs, deleteIds)
@@ -152,6 +165,7 @@ async function main() {
   const planPath = resolve(process.cwd(), arg('plan'))
   const fromDraftPath = optArg('from-draft')
   const overwriteDrafts = flag('overwrite-drafts')
+  const reviseApproved = flag('revise-approved')
   const meter = new CostMeter()
   const out: Out = { log: (s) => console.log(s), warn: (s) => console.warn(s) }
   let error: string | undefined
@@ -160,14 +174,14 @@ async function main() {
     const fromDraft = fromDraftPath ? await readFile(resolve(process.cwd(), fromDraftPath), 'utf8') : undefined
     await generateDay(
       { anthropic: createAnthropic(), store: createStore(), meter, out, saveDraft: draftSaver(RUNS_DIR) },
-      { plan, region, dayNumber, overwriteDrafts, fromDraft },
+      { plan, region, dayNumber, overwriteDrafts, fromDraft, reviseApproved },
     )
   } catch (e) {
     error = (e as Error).message
     console.error(`\n${error}`)
     process.exitCode = 1
   } finally {
-    const args = { region, day: dayNumber, plan: planPath, fromDraft: fromDraftPath, overwriteDrafts }
+    const args = { region, day: dayNumber, plan: planPath, fromDraft: fromDraftPath, overwriteDrafts, reviseApproved }
     const file = await appendRunLog(RUNS_DIR, { command: 'generate', args, error }, meter)
     console.log(`${meter.summary()} (logged to ${file})`)
   }

@@ -87,11 +87,20 @@ export class ApprovedConflictError extends Error {
  * Throws when any published version of `ids` is approved. Returns the
  * existing published and draft documents for `ids`.
  */
-export async function assertWritable(store: ContentStore, ids: string[]): Promise<ExistingDoc[]> {
+export async function assertWritable(
+  store: ContentStore,
+  ids: string[],
+  opts: { reviseApproved?: boolean } = {},
+): Promise<ExistingDoc[]> {
   const existing = await store.getDocuments([...ids, ...ids.map(draftId)])
   const approved = existing.filter((d) => !d._id.startsWith('drafts.') && d.status === 'approved').map((d) => d._id)
-  if (approved.length) throw new ApprovedConflictError(approved)
+  if (approved.length && !opts.reviseApproved) throw new ApprovedConflictError(approved)
   return existing
+}
+
+/** Published ids that are approved, among `existing`. */
+export function approvedIds(existing: ExistingDoc[]): string[] {
+  return existing.filter((d) => !d._id.startsWith('drafts.') && d.status === 'approved').map((d) => d._id)
 }
 
 type Ref = { _type: 'reference'; _ref: string; _key?: string; _weak?: true; _strengthenOnPublish?: { type: string } }
