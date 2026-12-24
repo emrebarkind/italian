@@ -195,6 +195,10 @@ Dal: `feat/talk-with-gatto`
 
 ### Task 9: Kalan dakika ve bitiş kuralı
 
+**Bölüm 1'den devreden:**
+- [ ] Bağlantı koptuktan sonra End'e basılınca `endChat` hiç çağrılmıyor: özet gelmiyor, hatalar karta dönüşmüyor, ücretsiz dakika sayılmıyor. Kopan oturum sunucuda kapatılır ve dakikası sayılır.
+- [ ] Oynanmamış sahne sınırının sahne başına sayıldığını gösteren test (rome-2'de üç deneme, rome-3 yine açılır).
+
 **Files:** Modify `functions/src/chat/sessionLimits.ts`, `createChatSession.ts`, `chatTurn.ts`; Test `functions/test/chat/sessionLimits.test.ts`, `createChatSession.test.ts`, `chatTurn.test.ts`
 
 **Interfaces — Produces:** `MIN_FREE_SECONDS = 30`; `freeCallSeconds(i: { entitled: boolean; usedMinutes: number; limitMinutes: number }): number` → `min(maxCallSecondsFor('free', entitled), floor((limit - used) * 60))`, sonuç `MIN_FREE_SECONDS`'tan küçükse `0`. `0` ise `resource-exhausted`. `isFreeChatCapped` silinir.
@@ -298,6 +302,8 @@ Dal: `feat/neighbourhood-scenes`
 
 ### Task 15: Hedeflerin izlenmesi
 
+**Bölüm 1'den devreden:** `chatTurn` bitişi (`ended`) hem Director'ün kararını hem modelin bitiş işaretini ister. Kural gereği yalnız Director karar verir: işaret gelmese de konuşma biter; testi yazılır.
+
 **Files:** Modify `functions/src/chat/turnEvaluator.ts`, `chatTurn.ts`; Test `functions/test/chat/turnEvaluator.test.ts`, `chatTurn.test.ts`
 
 **Interfaces — Produces:** `evaluateTurn` girdisine `goals?: string[]` ve `speakerName?: string`; `TurnEvaluation.goalsDone: number[]` (0 tabanlı, aralık dışı ve yinelenen atılır). `ChatTurnResult.goalsDone: number[]` birikmiş liste. Hedef varsa görev tamamlanması yalnızca bütün hedeflerin birikmesidir; modelin `taskComplete` değeri kullanılmaz.
@@ -309,6 +315,8 @@ Dal: `feat/neighbourhood-scenes`
 - [ ] **Commit:** `feat(functions): track scene goals across turns`
 
 ### Task 16: Sahne kartı ve sahne ekranı
+
+**Bölüm 1'den devreden:** Görev ve kural kartı birlikteyken canlı sohbet 320 pt genişlikte ve 1.6 yazıda 290 px taşıyor; yeni ekranın testi bu durumu da kapsar.
 
 **Files:** Create `app/lib/features/speak/scene_card_screen.dart`, `app/lib/features/chat/scene_goals.dart`; Modify `app/lib/ui/scene_art.dart`, `speak_screen.dart`, `app/lib/app/router.dart` (`/scene/:dayId`), `chat_screen.dart`, `chat_transport.dart`, `push_to_talk_transport.dart`, `chat_summary_screen.dart`, `review_session.dart`; Test `app/test/ui/scene_art_test.dart`, `app/test/features/speak/scene_card_screen_test.dart`, `chat_screen_test.dart`, `chat_summary_screen_test.dart`, `push_to_talk_transport_test.dart`
 
