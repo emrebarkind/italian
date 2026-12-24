@@ -6,6 +6,7 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { defineInt, defineSecret, defineString } from 'firebase-functions/params'
 import { onCall, onRequest } from 'firebase-functions/v2/https'
 import { SanityContentSource } from './chat/content.js'
+import { chatTurn as chatTurnCore, endChat as endChatCore, type ChatTurnDeps } from './chat/chatTurn.js'
 import { createChatSession as createChatSessionCore } from './chat/createChatSession.js'
 import { fetchConversationToken } from './chat/elevenlabs.js'
 import { flagMessage as flagMessageCore } from './chat/flagMessage.js'
@@ -14,6 +15,7 @@ import { DEFAULT_MAX_CALL_SECONDS } from './chat/agentConfig.js'
 import { handlePostCall } from './chat/postCallWebhook.js'
 import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
+import { speak, transcribe } from './voice/openrouter.js'
 import { createLlmClient, DEFAULT_AWS_REGION, llmProviderFromEnv, llmSecretNames } from './llm/client.js'
 
 initializeApp()
@@ -109,4 +111,25 @@ export const postCallWebhook = onRequest(
     )
     res.status(result.status).json(result.body)
   },
+)
+
+/** OpenRouter key for push-to-talk speech (Whisper STT, MAI-Voice TTS). Server-side only. */
+const OPENROUTER_API_KEY = defineSecret('OPENROUTER_API_KEY')
+
+const chatTurnDeps = (): ChatTurnDeps => ({
+  db: getFirestore(),
+  anthropic: llmClient(),
+  speech: {
+    transcribe: (audioBase64, format) => transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value() }),
+    speak: (text) => speak({ text, apiKey: OPENROUTER_API_KEY.value() }),
+  },
+  now: () => new Date(),
+})
+
+export const chatTurn = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 60 }, (request) =>
+  chatTurnCore(chatTurnDeps(), request.auth?.uid, request.data),
+)
+
+export const endChat = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 120 }, (request) =>
+  endChatCore(chatTurnDeps(), request.auth?.uid, request.data),
 )

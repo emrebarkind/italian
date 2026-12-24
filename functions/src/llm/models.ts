@@ -7,7 +7,7 @@
 // CLAUDE_MODEL_SUMMARY / CLAUDE_MODEL_TRANSLATE in functions/.env to the ids
 // in TARGET_MODELS and redeploy (see docs/aws-bedrock-setup.md).
 
-export type ClaudeRole = 'summary' | 'translate'
+export type ClaudeRole = 'summary' | 'translate' | 'chat'
 
 /** The model every role uses until the Claude 5.6 quota opens. */
 export const CURRENT_CLAUDE_MODEL = 'claude-sonnet-4-6'
@@ -16,18 +16,21 @@ export const CURRENT_CLAUDE_MODEL = 'claude-sonnet-4-6'
 export const DEFAULT_MODELS: Record<ClaudeRole, string> = {
   summary: CURRENT_CLAUDE_MODEL,
   translate: CURRENT_CLAUDE_MODEL,
+  chat: CURRENT_CLAUDE_MODEL,
 }
 
 /** Where each role goes once Claude 5.6 is available on the account. */
 export const TARGET_MODELS: Record<ClaudeRole, string> = {
   summary: 'claude-sonnet-5-6',
   translate: 'claude-sonnet-5-6',
+  chat: 'claude-sonnet-5-6',
 }
 
 /** The env var (functions/.env) that overrides each role's model. */
 export const MODEL_ENV: Record<ClaudeRole, string> = {
   summary: 'CLAUDE_MODEL_SUMMARY',
   translate: 'CLAUDE_MODEL_TRANSLATE',
+  chat: 'CLAUDE_MODEL_CHAT',
 }
 
 const LOGICAL_ID = /^claude-[a-z]+-\d+(?:-\d+)?$/

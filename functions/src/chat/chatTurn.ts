@@ -1,0 +1,221 @@
+import { HttpsError } from 'firebase-functions/v2/https'
+import { Timestamp, type Firestore } from 'firebase-admin/firestore'
+import { anthropicUsd, costDate } from '../cost/constants.js'
+import { logCost, type CostEntry } from '../cost/logCost.js'
+import { claudeModel } from '../llm/models.js'
+import type { AudioFormat } from '../voice/openrouter.js'
+import { finishSession } from './postCallWebhook.js'
+import { END_MARKER } from './pushToTalk.js'
+import type { MessagesClient, TranscriptTurn } from './summarize.js'
+
+/** Logical model for Gatto's replies in push-to-talk chat (see llm/models.ts). */
+export const CHAT_MODEL = claudeModel('chat')
+/** Learner turns per session; a 5-minute chat needs far fewer. */
+export const MAX_USER_TURNS = 40
+/** About 2 MB of audio: a minute of speech is well under it. */
+export const MAX_AUDIO_BASE64 = 3_000_000
+export const MAX_TEXT_CHARS = 500
+/** Extra seconds after maxCallSeconds for the last turn in flight. */
+export const GRACE_SECONDS = 30
+
+const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/
+const FORMATS: readonly AudioFormat[] = ['m4a', 'wav', 'mp3', 'aac', 'webm', 'ogg', 'flac']
+/** Claude needs a user message first; Gatto's opener answers this. */
+const CHAT_START = '(The chat starts.)'
+const UNAVAILABLE = 'Gatto is not reachable right now.'
+
+export interface Speech {
+  transcribe(audioBase64: string, format: AudioFormat): Promise<{ text: string; seconds: number; costUsd: number }>
+  speak(text: string): Promise<{ audio: Uint8Array; costUsd: number }>
+}
+
+export interface ChatTurnDeps {
+  db: Firestore
+  anthropic: MessagesClient
+  speech: Speech
+  now(): Date
+}
+
+export interface ChatTurnResult {
+  /** What the learner said (null for the opener, '' when nothing was heard). */
+  userText: string | null
+  replyText: string | null
+  /** Gatto's reply as base64 mp3; null when speech failed or there is no reply. */
+  replyAudioBase64: string | null
+  /** Gatto said goodbye: the app should end the chat. */
+  ended: boolean
+}
+
+type Session = FirebaseFirestore.DocumentData
+
+function sessionIdFrom(data: unknown): string {
+  const d = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>
+  if (typeof d.sessionId !== 'string' || !SESSION_ID.test(d.sessionId)) {
+    throw new HttpsError('invalid-argument', 'invalid sessionId.')
+  }
+  return d.sessionId
+}
+
+async function pushToTalkSession(db: Firestore, uid: string, sessionId: string) {
+  const ref = db.doc(`users/${uid}/chatSessions/${sessionId}`)
+  const snap = await ref.get()
+  if (!snap.exists) throw new HttpsError('not-found', 'No such chat.')
+  const s = snap.data()!
+  if (s.transport !== 'push_to_talk') throw new HttpsError('failed-precondition', 'This chat is a live call.')
+  return { ref, s }
+}
+
+const turnsOf = (s: Session): TranscriptTurn[] =>
+  (Array.isArray(s.turns) ? s.turns : []).filter(
+    (t: unknown): t is TranscriptTurn =>
+      typeof t === 'object' && t !== null && ((t as TranscriptTurn).role === 'gatto' || (t as TranscriptTurn).role === 'user') && typeof (t as TranscriptTurn).text === 'string',
+  )
+
+const elapsedSecs = (s: Session, now: Date): number =>
+  s.startedAt instanceof Timestamp ? Math.max(0, (now.getTime() - s.startedAt.toMillis()) / 1000) : 0
+
+/** Claude messages from the turns: user first, alternating, same-role turns merged. */
+export function claudeMessages(turns: TranscriptTurn[]): { role: 'user' | 'assistant'; content: string }[] {
+  const out: { role: 'user' | 'assistant'; content: string }[] = [{ role: 'user', content: CHAT_START }]
+  for (const t of turns) {
+    const role = t.role === 'gatto' ? 'assistant' : 'user'
+    const last = out[out.length - 1]
+    if (last.role === role) last.content = `${last.content}\n${t.text}`
+    else out.push({ role, content: t.text })
+  }
+  return out
+}
+
+const toBase64 = (audio: Uint8Array) => Buffer.from(audio).toString('base64')
+
+/**
+ * One push-to-talk turn: the learner's audio (or typed text) -> verbatim
+ * transcript -> Gatto's reply from Claude with the session's stored prompt
+ * -> mp3. With no input before the learner has spoken it only voices the
+ * opener. Turns are appended in a transaction, so a double submit cannot
+ * fork the history. Costs (STT, LLM, TTS) are logged per turn.
+ */
+export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data: unknown): Promise<ChatTurnResult> {
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
+  const sessionId = sessionIdFrom(data)
+  const d = data as Record<string, unknown>
+  const { db } = deps
+  const { ref, s } = await pushToTalkSession(db, uid, sessionId)
+  if (s.status !== 'started') throw new HttpsError('failed-precondition', 'This chat has ended.')
+  const turns = turnsOf(s)
+
+  const profile = await db.doc(`users/${uid}`).get()
+  const costCtx = { db, date: costDate(profile.get('timezone') as string | undefined, deps.now()) }
+  const log = (entry: CostEntry) => logCost(uid, entry, costCtx)
+  const voice = async (text: string): Promise<string | null> => {
+    try {
+      const r = await deps.speech.speak(text)
+      await log({ kind: 'tts_chars', amount: text.length, usd: r.costUsd })
+      return toBase64(r.audio)
+    } catch (e) {
+      console.error('speak failed', sessionId, e)
+      return null
+    }
+  }
+
+  const hasAudio = d.audioBase64 !== undefined && d.audioBase64 !== null
+  const hasText = d.text !== undefined && d.text !== null
+  if (!hasAudio && !hasText) {
+    if (turns.length !== 1 || turns[0].role !== 'gatto') {
+      throw new HttpsError('invalid-argument', 'Send audioBase64 or text.')
+    }
+    return { userText: null, replyText: turns[0].text, replyAudioBase64: await voice(turns[0].text), ended: false }
+  }
+
+  const maxCallSeconds = typeof s.maxCallSeconds === 'number' ? s.maxCallSeconds : 0
+  if (elapsedSecs(s, deps.now()) > maxCallSeconds + GRACE_SECONDS) {
+    throw new HttpsError('failed-precondition', 'Time is up for this chat.')
+  }
+  if (turns.filter((t) => t.role === 'user').length >= MAX_USER_TURNS) {
+    throw new HttpsError('failed-precondition', 'This chat is long enough. Let\'s wrap up.')
+  }
+
+  let userText: string
+  if (hasAudio) {
+    const audio = d.audioBase64
+    const format = d.format as AudioFormat
+    if (typeof audio !== 'string' || audio.length === 0 || audio.length > MAX_AUDIO_BASE64) {
+      throw new HttpsError('invalid-argument', 'Audio is missing or too long.')
+    }
+    if (!FORMATS.includes(format)) throw new HttpsError('invalid-argument', 'Unsupported audio format.')
+    let heard
+    try {
+      heard = await deps.speech.transcribe(audio, format)
+    } catch (e) {
+      console.error('transcribe failed', sessionId, e)
+      throw new HttpsError('unavailable', UNAVAILABLE)
+    }
+    await log({ kind: 'stt_seconds', amount: heard.seconds, usd: heard.costUsd })
+    userText = heard.text.trim()
+    if (!userText) return { userText: '', replyText: null, replyAudioBase64: null, ended: false }
+  } else {
+    userText = typeof d.text === 'string' ? d.text.trim() : ''
+    if (!userText || userText.length > MAX_TEXT_CHARS) {
+      throw new HttpsError('invalid-argument', `text must be 1-${MAX_TEXT_CHARS} characters.`)
+    }
+  }
+
+  const history = [...turns, { role: 'user' as const, text: userText }]
+  let res
+  try {
+    res = await deps.anthropic.messages.create({
+      model: CHAT_MODEL,
+      max_tokens: 300,
+      system: typeof s.systemPrompt === 'string' ? s.systemPrompt : '',
+      messages: claudeMessages(history),
+    })
+  } catch (e) {
+    console.error('chat reply failed', sessionId, e)
+    throw new HttpsError('unavailable', UNAVAILABLE)
+  }
+  await log({
+    kind: 'llm_tokens',
+    amount: res.usage.input_tokens + res.usage.output_tokens,
+    usd: anthropicUsd(res.usage, CHAT_MODEL),
+  })
+  const raw = res.content
+    .flatMap((b) => (b.type === 'text' ? [b.text] : []))
+    .join('')
+    .trim()
+  const ended = raw.includes(END_MARKER)
+  const replyText = raw.split(END_MARKER).join('').trim() || (ended ? 'Ciao, a presto!' : '')
+  if (!replyText) throw new HttpsError('unavailable', UNAVAILABLE)
+
+  await db.runTransaction(async (tx) => {
+    const fresh = await tx.get(ref)
+    if (fresh.get('status') !== 'started' || turnsOf(fresh.data() ?? {}).length !== turns.length) {
+      throw new HttpsError('aborted', 'This chat moved on. Try again.')
+    }
+    tx.update(ref, { turns: [...history, { role: 'gatto', text: replyText }] })
+  })
+
+  return { userText, replyText, replyAudioBase64: await voice(replyText), ended }
+}
+
+/**
+ * Ends a push-to-talk chat: the turns become the transcript and the real
+ * elapsed time (capped at the session limit) counts as chat minutes. Speech
+ * and LLM costs were logged per turn, so no extra voice cost is added.
+ * Idempotent: an already ended session returns its status.
+ */
+export async function endChat(
+  deps: ChatTurnDeps,
+  uid: string | undefined,
+  data: unknown,
+): Promise<{ status: string }> {
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
+  const sessionId = sessionIdFrom(data)
+  const { s } = await pushToTalkSession(deps.db, uid, sessionId)
+  if (s.status !== 'started') return { status: String(s.status) }
+  const maxCallSeconds = typeof s.maxCallSeconds === 'number' ? s.maxCallSeconds : 0
+  const durationSecs = Math.round(Math.min(elapsedSecs(s, deps.now()), maxCallSeconds + GRACE_SECONDS))
+  const transcript = turnsOf(s)
+  await finishSession(deps, { uid, sessionId, transcript, durationSecs, voiceUsd: 0, conversationId: null })
+  const after = await deps.db.doc(`users/${uid}/chatSessions/${sessionId}`).get()
+  return { status: String(after.get('status')) }
+}
