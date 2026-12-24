@@ -1,6 +1,6 @@
 // npm --prefix tools/content run narrate -- --region rome --day 2 [--yes] [--force]
 //
-// Narrates the published day's *approved* story and words with Giulia's
+// Narrates the published day's *approved* story and words with Gatto's
 // ElevenLabs voice. Prints characters and estimated cost first; spends
 // nothing without --yes. Uploads the mp3 to Sanity and sets `audio` (the
 // app reads `audio.asset->url`) and, for stories, `alignment` on a DRAFT of
