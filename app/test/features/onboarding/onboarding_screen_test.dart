@@ -152,6 +152,20 @@ void main() {
     for (final e in analytics.named('onboarding_step')) e['step']!,
   ];
 
+  /// Answers the placement grammar questions shown (if any), right or wrong.
+  Future<void> answerGrammar(WidgetTester t, {bool right = true}) async {
+    while (find.byKey(const ValueKey('grammar-prompt')).evaluate().isNotEmpty) {
+      final prompt = t
+          .widget<Text>(find.byKey(const ValueKey('grammar-prompt')))
+          .data!;
+      final item = placementGrammar.firstWhere((g) => g.prompt == prompt);
+      final pick = right
+          ? item.answer
+          : (item.answer + 1) % item.options.length;
+      await tapText(t, item.options[pick]);
+    }
+  }
+
   Future<void> toReminder(
     WidgetTester t, {
     String self = 'Complete beginner — starting from zero',
@@ -168,6 +182,7 @@ void main() {
       for (final w in levelTestWords) {
         await tapText(t, knowAll && !w.isPseudo ? 'I know it' : 'Not sure');
       }
+      await answerGrammar(t);
     }
     await tapText(t, '5 min · Casual');
     await tapText(t, '08:00');
@@ -213,6 +228,8 @@ void main() {
     for (final w in levelTestWords) {
       await tapText(t, w.isPseudo ? 'Not sure' : 'I know it');
     }
+    await expectAsked(askGrammar);
+    await answerGrammar(t);
     await expectAsked(askMinutes);
     await tapText(t, '10 min · Regular');
     await expectAsked(askReminder);
@@ -265,6 +282,7 @@ void main() {
       'interests',
       'selfLevel',
       'level',
+      'grammar',
       'minutes',
       'reminder',
       'micPriming',
@@ -303,6 +321,38 @@ void main() {
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['measuredLevel'], 'a0');
     expect(d['selfLevel'], 'beginner');
+  });
+
+  testWidgets('wrong grammar answers lower the word level by one', (t) async {
+    await pumpApp(t);
+    await t.enterText(find.byType(TextField), 'Emre');
+    await tapText(t, 'Send');
+    await tapText(t, 'Culture and art');
+    await tapText(t, 'Art');
+    await tapText(t, 'Done');
+    await tapText(t, 'I know a few words');
+    for (final w in levelTestWords) {
+      await tapText(t, w.isPseudo ? 'Not sure' : 'I know it');
+    }
+    expect(find.text(askGrammar.text), findsOneWidget);
+    await answerGrammar(t, right: false);
+    expect(find.text(levelResult(Cefr.a2).text), findsOneWidget);
+  });
+
+  testWidgets('a word level of A0 asks no grammar', (t) async {
+    await pumpApp(t);
+    await t.enterText(find.byType(TextField), 'Emre');
+    await tapText(t, 'Send');
+    await tapText(t, 'Culture and art');
+    await tapText(t, 'Art');
+    await tapText(t, 'Done');
+    await tapText(t, 'I know a few words');
+    for (final _ in levelTestWords) {
+      await tapText(t, 'Not sure');
+    }
+    expect(find.text(askGrammar.text), findsNothing);
+    expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
+    expect(steps(), isNot(contains('grammar')));
   });
 
   testWidgets('rusty still runs the level test', (t) async {
