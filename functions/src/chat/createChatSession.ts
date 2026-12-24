@@ -124,6 +124,22 @@ export async function createChatSession(
     .get()
   const memories = memSnap.docs.map((m) => m.get('fact')).filter((f): f is string => typeof f === 'string')
 
+  // Recent chat corrections, newest session first (Gatto remembers what the
+  // learner finds hard).
+  const recentSnap = await db
+    .collection(`users/${uid}/chatSessions`)
+    .orderBy('startedAt', 'desc')
+    .limit(10)
+    .get()
+  const recentMistakes = recentSnap.docs.flatMap((d) => {
+    const corrections = d.get('summary.corrections')
+    return Array.isArray(corrections)
+      ? corrections.filter(
+          (c): c is { said: string; better: string } => typeof c?.said === 'string' && typeof c?.better === 'string',
+        )
+      : []
+  })
+
   const ref = db.collection(`users/${uid}/chatSessions`).doc()
   const dynamicVariables = buildDynamicVariables({
     uid,
@@ -136,6 +152,8 @@ export async function createChatSession(
     scenario,
     focusWord,
     memories,
+    learningGoal: typeof p.goal === 'string' ? p.goal : undefined,
+    recentMistakes,
   })
 
   const ceiling = deps.maxCallSeconds ?? DEFAULT_MAX_CALL_SECONDS

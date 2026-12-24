@@ -194,6 +194,35 @@ class UserRepository {
         ],
       );
 
+  /// The learner's latest chat correction of the last 7 days: the
+  /// evaluator's primary error when there is one, else the first correction.
+  Future<({String said, String better})?> latestCorrection(DateTime now) async {
+    final since = now.toUtc().subtract(const Duration(days: 7));
+    final q = await _user
+        .collection('chatSessions')
+        .where('startedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+        .orderBy('startedAt', descending: true)
+        .limit(5)
+        .get();
+    for (final d in q.docs) {
+      final summary = d.data()['summary'];
+      if (summary is! Map) continue;
+      final p = summary['primaryError'];
+      if (p is Map && p['span'] is String && p['corrected'] is String) {
+        return (said: p['span'] as String, better: p['corrected'] as String);
+      }
+      final corrections = summary['corrections'];
+      if (corrections is List) {
+        for (final c in corrections) {
+          if (c is Map && c['said'] is String && c['better'] is String) {
+            return (said: c['said'] as String, better: c['better'] as String);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> deleteMemory(String id) =>
       _user.collection('memories').doc(id).delete();
 

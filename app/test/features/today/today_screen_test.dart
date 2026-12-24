@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -384,5 +385,34 @@ void main() {
     await pump(t);
     expect(find.byKey(const ValueKey('italy-now-entry')), findsNothing);
     expect(find.text('In Italy Now'), findsNothing);
+  });
+
+  testWidgets('Today opens with Gatto: a recent mistake, else a hello', (
+    t,
+  ) async {
+    await saveProfile();
+    await pump(t);
+    expect(find.text('Ciao Emre! Pronto?'), findsOneWidget);
+  });
+
+  testWidgets('Today opens with the latest correction', (t) async {
+    await saveProfile();
+    await db.doc('users/u1/chatSessions/s1').set({
+      'status': 'ended',
+      'startedAt': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'summary': {
+        'corrections': [
+          {'said': 'la conta', 'better': 'il conto'},
+        ],
+      },
+    });
+    await pump(t);
+    expect(
+      find.text(
+        'Ciao Emre! Last time you said "la conta". '
+        'Let\'s try "il conto" again today.',
+      ),
+      findsOneWidget,
+    );
   });
 }

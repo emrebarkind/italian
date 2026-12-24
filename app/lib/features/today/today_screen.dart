@@ -9,6 +9,7 @@ import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
+import '../../domain/user/gatto_opener.dart';
 import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/user/user_profile.dart';
@@ -198,9 +199,22 @@ class _DayView extends ConsumerWidget {
           );
         }
         final steps = stepsFor(hasNotice: d.notice != null);
+        final name = ref.watch(profileProvider).value?.name;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (name != null) ...[
+              Text(
+                gattoOpener(
+                  name: name,
+                  lastMistake: ref.watch(latestCorrectionProvider).value,
+                  todayGrammar: d.grammarFocus,
+                ),
+                key: const ValueKey('gatto-opener'),
+                style: text.bodyLarge,
+              ),
+              const SizedBox(height: 12),
+            ],
             Text(d.theme, style: text.headlineLarge),
             const SizedBox(height: 4),
             Text('Short steps, about ten minutes.', style: text.bodyMedium),
