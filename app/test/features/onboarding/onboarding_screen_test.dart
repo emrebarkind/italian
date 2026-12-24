@@ -159,7 +159,7 @@ void main() {
   }) async {
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
-    await tapText(t, 'Art');
+    await tapText(t, 'Culture and art');
     await tapText(t, 'Food');
     await tapText(t, 'History');
     await tapText(t, 'Done');
@@ -191,7 +191,7 @@ void main() {
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
     expect(find.text("I'm going to Italy"), findsNothing);
-    expect(find.text(askReason.text), findsOneWidget);
+    expect(find.text(askGoal.text), findsOneWidget);
   });
 
   testWidgets('full flow: café, win, plan, review, paywall, Today', (t) async {
@@ -206,6 +206,7 @@ void main() {
     expect(offers.calls, ['attributes', 'onboarding_win']);
     expect(offers.attributes, {
       'level': 'B1',
+      'goal': 'culture_art',
       'daily_minutes': 5,
       'self_level': 'few_words',
       'highlighted_plan': 'annual',
@@ -213,7 +214,7 @@ void main() {
     expect(offers.userAttributes, offers.attributes);
     expect(steps(), [
       'name',
-      'reason',
+      'goal',
       'interests',
       'selfLevel',
       'level',
@@ -226,7 +227,8 @@ void main() {
       'reviewAsk',
     ]);
     final d = (await db.doc('users/u1').get()).data()!;
-    expect(d['reason'], 'art');
+    expect(d['goal'], 'culture_art');
+    expect(d.containsKey('reason'), isFalse);
     expect(d['interests'], ['food', 'history']);
     expect(d['measuredLevel'], 'b1');
     expect(d['selfLevel'], 'few_words');
@@ -260,7 +262,7 @@ void main() {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
-    await tapText(t, 'Art');
+    await tapText(t, 'Culture and art');
     await tapText(t, 'Food');
     await tapText(t, 'Done');
     await tapText(t, 'Rusty — studied before');
@@ -333,6 +335,7 @@ void main() {
     final done = analytics.named('onboarding_completed').single;
     expect(done.keys, ['duration_sec']);
     expect(analytics.userProperties.single, {
+      'goal': 'culture_art',
       'self_level': 'beginner',
       'daily_minutes': 5,
       'highlighted_plan': 'annual',
@@ -423,7 +426,7 @@ void main() {
     await pumpApp(t);
     await t.enterText(find.byType(TextField), 'Emre');
     await tapText(t, 'Send');
-    await tapText(t, 'Other');
+    await tapText(t, 'Work');
     for (final i in ['Food', 'Art', 'History', 'Music', 'Nature']) {
       await tapText(t, i);
     }

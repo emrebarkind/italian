@@ -1,19 +1,20 @@
 import 'package:meta/meta.dart';
 
 import '../progress/streak.dart';
+import 'learning_goal.dart';
 
 /// Onboarding answers plus streak, stored at `users/{uid}`.
 @immutable
 class UserProfile {
   const UserProfile({
     required this.name,
-    required this.reason,
     required this.interests,
     required this.measuredLevel,
     required this.dailyMinutes,
     required this.reminderTime,
     required this.timezone,
     required this.streak,
+    this.goal = LearningGoal.personalGrowth,
     this.onboardingRoleplayDone = false,
     this.selfLevel,
     this.reviewPromptAnswer,
@@ -22,7 +23,6 @@ class UserProfile {
   });
 
   final String name;
-  final String reason;
   final List<String> interests;
 
   /// CEFR level as a plain string until the onboarding domain exists.
@@ -35,6 +35,9 @@ class UserProfile {
   /// IANA timezone name, e.g. "Europe/Istanbul".
   final String timezone;
   final StreakState streak;
+
+  /// Why the learner studies Italian.
+  final LearningGoal goal;
 
   /// The onboarding café roleplay was played to the end (or timed out).
   final bool onboardingRoleplayDone;
@@ -53,6 +56,7 @@ class UserProfile {
 
   UserProfile copyWith({
     String? reminderTime,
+    LearningGoal? goal,
     String? timezone,
     StreakState? streak,
     bool? onboardingRoleplayDone,
@@ -62,13 +66,13 @@ class UserProfile {
     DateTime? onboardingCompletedAt,
   }) => UserProfile(
     name: name,
-    reason: reason,
     interests: interests,
     measuredLevel: measuredLevel,
     dailyMinutes: dailyMinutes,
     reminderTime: reminderTime ?? this.reminderTime,
     timezone: timezone ?? this.timezone,
     streak: streak ?? this.streak,
+    goal: goal ?? this.goal,
     onboardingRoleplayDone:
         onboardingRoleplayDone ?? this.onboardingRoleplayDone,
     selfLevel: selfLevel ?? this.selfLevel,
@@ -81,7 +85,7 @@ class UserProfile {
   bool operator ==(Object other) =>
       other is UserProfile &&
       other.name == name &&
-      other.reason == reason &&
+      other.goal == goal &&
       _listEq(other.interests, interests) &&
       other.measuredLevel == measuredLevel &&
       other.dailyMinutes == dailyMinutes &&
@@ -97,7 +101,7 @@ class UserProfile {
   @override
   int get hashCode => Object.hash(
     name,
-    reason,
+    goal,
     Object.hashAll(interests),
     measuredLevel,
     dailyMinutes,

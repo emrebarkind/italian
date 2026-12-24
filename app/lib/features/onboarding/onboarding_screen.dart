@@ -11,6 +11,7 @@ import '../../data/review_prompt.dart';
 import '../paywall/paywall_attributes.dart';
 import '../paywall/paywall_service.dart';
 import '../../domain/progress/streak.dart';
+import '../../domain/user/learning_goal.dart';
 import '../../domain/user/readiness_plan.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
@@ -28,7 +29,7 @@ import 'review_ask.dart';
 /// paywall, save, Today.
 enum _Step {
   name,
-  reason,
+  goal,
   interests,
   selfLevel,
   level,
@@ -63,7 +64,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   _Step _step = _Step.name;
   String _name = '';
-  String _reason = '';
+  LearningGoal _goal = LearningGoal.personalGrowth;
   bool _voice = false;
   bool _askingMic = false;
   CafeResult? _cafe;
@@ -123,13 +124,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _name = name;
       _reply(name);
       _say(nicePlan(name));
-      _say(askReason);
-      _step = _Step.reason;
+      _say(askGoal);
+      _step = _Step.goal;
     });
   }
 
-  void _pickReason(Choice c) => _advance(() {
-    _reason = c.id;
+  void _pickGoal(Choice c) => _advance(() {
+    _goal = goalFromStored(goal: c.id);
     _reply(c.label);
     _say(askInterests);
     _step = _Step.interests;
@@ -274,7 +275,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   UserProfile _draftProfile() => UserProfile(
     name: _name,
-    reason: _reason,
+    goal: _goal,
     interests: List.of(_interests),
     measuredLevel: _level.name,
     dailyMinutes: _minutes,
@@ -319,6 +320,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final seconds = ref.read(nowProvider)().difference(_startedAt).inSeconds;
     analytics.onboardingCompleted(durationSec: seconds < 0 ? 0 : seconds);
     analytics.setUserProperties({
+      'goal': p.goal.id,
       'self_level': p.selfLevel ?? 'unknown',
       'daily_minutes': p.dailyMinutes,
       'highlighted_plan': p.highlightedPlan ?? 'annual',
@@ -509,13 +511,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       case _Step.reviewAsk:
         // Full-screen steps, built by _buildBody.
         return const SizedBox.shrink();
-      case _Step.reason:
+      case _Step.goal:
         return Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final c in reasonChoices)
-              ActionChip(label: Text(c.label), onPressed: () => _pickReason(c)),
+            for (final c in goalChoices)
+              ActionChip(label: Text(c.label), onPressed: () => _pickGoal(c)),
           ],
         );
       case _Step.interests:

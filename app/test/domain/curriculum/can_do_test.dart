@@ -20,8 +20,10 @@ void main() {
       final goals = canDoFor(level);
       expect(goals.length, greaterThanOrEqualTo(3), reason: level.label);
       for (final g in goals) {
-        expect(g, isNot(matches(RegExp('trip|travel|ticket',
-            caseSensitive: false))));
+        expect(
+          g,
+          isNot(matches(RegExp('trip|travel|ticket', caseSensitive: false))),
+        );
       }
     }
   });
