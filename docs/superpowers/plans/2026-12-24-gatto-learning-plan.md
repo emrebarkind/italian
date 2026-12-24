@@ -285,6 +285,35 @@ Dil katmanı kuralı (spec §3.1), istemde aynen: A0 → English text with Itali
 
 ---
 
+## Teknik mimari ile birleştirme *(2026-12-24)*
+
+Kaynak: `docs/architecture/gatto-ai-tutor.md` (ürün sahibinin teknik mimari belgesi). Bölüm 1-3 ve Görev 14-16 tamamlandı. Kalan iş, belgenin fazlarına göre yeniden sıralandı: belge "ne öğretilir"i değiştirmez, "öğretmen nasıl duyar, değerlendirir ve karar verir"i tanımlar.
+
+**Ürün sahibi kararları (2026-12-24):**
+- Telaffuz: Azure yerine **OpenPronounce** (açık kaynak, kendi sunucumuzda, Python, AGPL-3.0). İtalyanca destekli ama öğrenci kayıtlarıyla doğrulanmamış: kendi puanlanmış kayıtlarımızla `openpronounce-evaluate` ölçülmeden puan öğrenciye gösterilmez (`reliable: false` gibi davranılır). Barındırma (Cloud Run, ~2,4 GB model, CPU) ayrıca onaylanır.
+- STT: **OpenRouter** anahtarı, `POST /api/v1/audio/transcriptions` (`openai/whisper-large-v3`); anahtar yalnız Firebase Secret Manager'da (`OPENROUTER_API_KEY`). Gerçek zamanlı ses ileride aynı anahtarla OpenRouter Realtime (alpha, WebSocket, yalnız sunucu tarafı) üzerinden denenebilir.
+- LLM kredisi bu iş için harcanabilir (Evaluator, altın eval seti).
+- Öğrenciler İngilizce konuşur: belgedeki `rule_tr` / `reason_tr` / `intended_meaning_tr` alanları `_en` olur.
+
+**Yeni sıra:**
+
+| Faz | Görev | İçerik |
+|---|---|---|
+| 1 | **E1** Evaluator | `postCallWebhook` özetinin yerine belgedeki Evaluator JSON'u (errors: type, tag, severity, confidence; primary_error: corrected, did_you_mean, reason_en; concept_updates). Şemaya uymayan çıktı yeniden istenir ya da düzeltmesiz kaydedilir. Uygulamadaki özet ekranı öncelikli hatayı "Did you mean …?" olarak gösterir. (Görev 17'nin sohbet kısmı: `grammar_focus`, `target_patterns` değişkenleri de burada.) |
+| 1 | **E2** Hatadan kart + hatırlayan Gatto | Görev 18 ve 19, Evaluator çıktısından beslenir. |
+| 1 | **E3** Kavramlar | Sanity `concept` belgesi (concept_id, name, cefr, prerequisites, common_l1_errors) ve günde `conceptIds`; Notice kuralı = `pinned_reference`. Roma'nın 7 günü için kavramları editör ajanı yazar. |
+| 1 | **E4** Altın eval seti | 200-500 öğrenci cevabı (ters sıra, yanlış yardımcı fiil, İngilizceye geçiş, doğru ama farklı ifade…), editör ajanı hazırlar; Evaluator'ı ölçen otomatik test (5 metrik: düzeltme isabeti, gereksiz düzeltmeden kaçınma, aşırı övgü, halüsinasyon; araya girme Faz 3'te). |
+| 1 | **E5** Hatayı koruyan transkript | Konuşma sesi ElevenLabs'ten alınır, OpenRouter Whisper ile yazıya dökülür; Evaluator bu metni esas alır, `asr_disagreement` saklanır. ElevenLabs transkriptinin hataları koruyup korumadığı eval setiyle ölçülür. |
+| 2 | **D1** Öğrenci modeli | `users/{uid}/concept_mastery/{concept_id}` (FSRS kararlılık, BKT ustalık, tekrar eden hatalar); Bölüm 5'in beceri kanıtı ve uyarlanabilir tekrarı bunun üzerine kurulur. |
+| 2 | **D2** Director | Ders açılışında tekrar ve zorluk seçimi, `win_condition`, düzeltme katılığı ayarı (soft / balanced / strict), sohbet ekranında sabit kural kartı. |
+| 2 | — | Bölüm 5 (ölçme) D1 üzerine. Görev 17'nin haftalık yazma kısmı burada. |
+| 3 | **L1-L3** | Tur bazında ses, paralel ASR, OpenPronounce servisi, sıra alma (VAD + Smart Turn), canlı "Did you mean?" recast (karar matrisi). Ses katmanı alternatifi: OpenRouter Realtime. |
+| 4 | — | FSRS/BKT kalibrasyonu, hızlı karar katmanı, TTS önbelleği, ilerlemeye dayalı hatırlatmalar, Evaluator distillation. |
+
+Görev 17-19'un aşağıdaki metni korunur; uygulanırken yukarıdaki E1-E2 tanımı önceliklidir.
+
+---
+
 ## Bölüm 4 · Günlük ders: duy → fark et → söyle → kullan → sakla
 
 Dal: `feat/daily-lesson`. Spec §3.
