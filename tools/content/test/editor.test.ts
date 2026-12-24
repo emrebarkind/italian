@@ -10,8 +10,8 @@ const marked = ids.map((id) => `[[${id}|${id.slice(2)}]]`).join(' ')
 const body = `Marco says ${marked}! "[[w_caffe|Caffè]]?" ${filler(200)}.`
 const sentences = [
   { _key: 's1', _type: 'storySentence', italian: `Marco says ${ids.map((id) => id.slice(2)).join(' ')}!`, english: 'Marco orders.' },
-  { _key: 's2', _type: 'storySentence', italian: '"Caffè?', english: 'Coffee?' },
-  { _key: 's3', _type: 'storySentence', italian: `" ${filler(200)}.`, english: 'Words.' },
+  // A lowercase dialogue tag continues the quoted question: one sentence.
+  { _key: 's2', _type: 'storySentence', italian: `"Caffè?" ${filler(200)}.`, english: '"Coffee?" Words.' },
 ]
 
 function goodDocs(): Record<string, any>[] {
@@ -98,18 +98,18 @@ describe('editor', () => {
     const docs = goodDocs()
     delete docs[1].sentences
     expect(checkDayDrafts(docs, plan, day)).toEqual([
-      'drafts.story-rome-2: sentences is empty; add one entry per story sentence (3).',
+      'drafts.story-rome-2: sentences is empty; add one entry per story sentence (2).',
     ])
-    docs[1].sentences = sentences.slice(0, 2)
+    docs[1].sentences = sentences.slice(0, 1)
     expect(checkDayDrafts(docs, plan, day)).toEqual([
-      'drafts.story-rome-2: sentences has 2 entries; the story has 3 sentences.',
+      'drafts.story-rome-2: sentences has 1 entries; the story has 2 sentences.',
     ])
   })
 
   it('check matches each entry to its sentence, ignoring case, accents and punctuation', () => {
     const docs = goodDocs()
     docs[1].sentences = structuredClone(sentences)
-    docs[1].sentences[1].italian = 'CAFFE'
+    docs[1].sentences[1].italian = sentences[1].italian.toUpperCase().replace('È', 'E').replace(/[?"!.]/g, '')
     expect(checkDayDrafts(docs, plan, day)).toEqual([])
     docs[1].sentences[0].italian = 'Marco orders.'
     docs[1].sentences[1].english = ''
@@ -121,8 +121,14 @@ describe('editor', () => {
 
   it('check skips story "sentences" with no words', () => {
     const docs = goodDocs()
+    docs[1].body = `${body} "`
+    expect(checkDayDrafts(docs, plan, day)).toEqual([])
+  })
+
+  it('an ellipsis is one sentence, not three', () => {
+    const docs = goodDocs()
     docs[1].body = `${body} Wait...`
-    docs[1].sentences = [...sentences, { _key: 's4', italian: 'Wait.', english: 'Wait.' }]
+    docs[1].sentences = [...sentences, { _key: 's3', italian: 'Wait...', english: 'Wait...' }]
     expect(checkDayDrafts(docs, plan, day)).toEqual([])
   })
 

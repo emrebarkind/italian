@@ -1,19 +1,95 @@
 {
-  "_comment": "Shared story-sentence cases. Checked by cms (storySentences, sentenceKey in storyBody.ts) and the app (sentenceRanges, sentenceKey in story_reading.dart). `sentences` are the body's sentences as read (markers resolved, trimmed); `keys` are what a sentence and its sentences[].italian entry are compared by.",
+  "_comment": "Shared story-sentence cases. Checked by cms (storySentences, sentenceKey in storyBody.ts) and the app (sentenceRanges, sentenceKey in story_reading.dart). `sentences` are the body's sentences as read (markers resolved, trimmed); `keys` are what a sentence and its sentences[].italian entry are compared by. A sentence ends after a run of . ! ? … (plus any closing quotes or brackets) when the next non-space character is an uppercase letter, a digit or an opening quote or bracket, or at the end. A lowercase continuation (a dialogue tag, an ellipsis mid-sentence) never ends one; nor do the abbreviations Mr. Mrs. Ms. Dr. St. Sig. Prof.",
   "cases": [
-    { "body": "Uno. Due due!\n\nTre", "sentences": ["Uno.", "Due due!", "Tre"] },
+    {
+      "body": "Uno. Due due!\n\nTre",
+      "sentences": [
+        "Uno.",
+        "Due due!",
+        "Tre"
+      ]
+    },
     {
       "body": "\"[[w_buongiorno|Buongiorno]]!\" she says. [[w_caffe|Un caffè]], per favore?",
-      "sentences": ["\"Buongiorno!", "\" she says.", "Un caffè, per favore?"]
+      "sentences": [
+        "\"Buongiorno!\" she says.",
+        "Un caffè, per favore?"
+      ]
     },
-    { "body": "Wait... then go.", "sentences": ["Wait.", ".", ".", "then go."] },
-    { "body": "", "sentences": [] }
+    {
+      "body": "Wait... then go.",
+      "sentences": [
+        "Wait... then go."
+      ]
+    },
+    {
+      "body": "\"Sono Elena. E tu sei...?\" Sam smiles.",
+      "sentences": [
+        "\"Sono Elena.",
+        "E tu sei...?\"",
+        "Sam smiles."
+      ]
+    },
+    {
+      "body": "Aspetta… Poi vai.",
+      "sentences": [
+        "Aspetta…",
+        "Poi vai."
+      ]
+    },
+    {
+      "body": "Well... \"Ciao!\"",
+      "sentences": [
+        "Well...",
+        "\"Ciao!\""
+      ]
+    },
+    {
+      "body": "It costs 2.50 euro. St. Peter is big (very big!) today.",
+      "sentences": [
+        "It costs 2.50 euro.",
+        "St. Peter is big (very big!) today."
+      ]
+    },
+    {
+      "body": "Mr. Rossi è qui. Sig. Bianchi no.",
+      "sentences": [
+        "Mr. Rossi è qui.",
+        "Sig. Bianchi no."
+      ]
+    },
+    {
+      "body": "Davvero?! Sì!",
+      "sentences": [
+        "Davvero?!",
+        "Sì!"
+      ]
+    },
+    {
+      "body": "",
+      "sentences": []
+    }
   ],
   "keys": [
-    { "text": "  C’è un CAFFÈ, per favore!  ", "key": "c'e un caffe per favore" },
-    { "text": "\" she says.", "key": "she says" },
-    { "text": "Perché  sì?\n Così è.", "key": "perche si cosi e" },
-    { "text": "Città, perù, NOËL, Ñandú", "key": "citta peru noel nandu" },
-    { "text": "\"", "key": "" }
+    {
+      "text": "  C’è un CAFFÈ, per favore!  ",
+      "key": "c'e un caffe per favore"
+    },
+    {
+      "text": "\" she says.",
+      "key": "she says"
+    },
+    {
+      "text": "Perché  sì?\n Così è.",
+      "key": "perche si cosi e"
+    },
+    {
+      "text": "Città, perù, NOËL, Ñandú",
+      "key": "citta peru noel nandu"
+    },
+    {
+      "text": "\"",
+      "key": ""
+    }
   ]
 }

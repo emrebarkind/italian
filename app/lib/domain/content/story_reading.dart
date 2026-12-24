@@ -16,22 +16,67 @@ List<StoryToken> storyTokens(String text) => [
     (start: m.start, end: m.end, text: m[0]!),
 ];
 
-/// Character offsets where each sentence starts. Sentences end at `.`, `!`
-/// or `?`; the next one starts at the first non-space character after it.
+/// Character offsets where each sentence starts; kept identical to
+/// `sentenceStartsOf` in cms/schemaTypes/storyBody.ts (shared fixture
+/// storySentences.fixture.json). A sentence ends after a run of . ! ? … and
+/// any closing quotes or brackets, when what follows (after spaces) is an
+/// uppercase letter, a digit, an opening quote or bracket, or the end. A
+/// lowercase continuation (a dialogue tag, an ellipsis mid-sentence) never
+/// ends one, nor do the dots of Mr. Mrs. Ms. Dr. St. Sig. Prof.
 List<int> sentenceStarts(String text) {
   final starts = <int>[];
-  var atStart = true;
-  for (var i = 0; i < text.length; i++) {
-    final ch = text[i];
-    final isSpace = ch.trim().isEmpty;
-    if (atStart && !isSpace) {
-      starts.add(i);
-      atStart = false;
+  int skipSpace(int j) {
+    while (j < text.length && text[j].trim().isEmpty) {
+      j++;
     }
-    if (ch == '.' || ch == '!' || ch == '?') atStart = true;
+    return j;
+  }
+
+  var i = skipSpace(0);
+  if (i < text.length) starts.add(i);
+  while (i < text.length) {
+    if (!_terminator.hasMatch(text[i])) {
+      i++;
+      continue;
+    }
+    final runStart = i;
+    while (i < text.length && _terminator.hasMatch(text[i])) {
+      i++;
+    }
+    while (i < text.length && _closer.hasMatch(text[i])) {
+      i++;
+    }
+    // A terminator inside a word or number (2.50) is not an end.
+    if (i < text.length && text[i].trim().isNotEmpty) continue;
+    if (_singleDot.hasMatch(text.substring(runStart, i))) {
+      final word = _lastWord
+          .firstMatch(text.substring(0, runStart))
+          ?.group(1)
+          ?.toLowerCase();
+      if (word != null && _abbreviations.contains(word)) continue;
+    }
+    final next = skipSpace(i);
+    if (next >= text.length) break;
+    final ch = text[next];
+    if (_upper.hasMatch(ch) || _digit.hasMatch(ch) || _opener.hasMatch(ch)) {
+      starts.add(next);
+    }
+    i = next;
   }
   return starts;
 }
+
+final _terminator = RegExp('[.!?…]');
+final _closer = RegExp('["\'”’»)\\]]');
+final _opener = RegExp('["\'“‘«(\\[]');
+final _upper = RegExp(r'\p{Lu}', unicode: true);
+final _digit = RegExp(r'\p{N}', unicode: true);
+final _singleDot = RegExp('^\\.["\')\\]]*\$');
+final _lastWord = RegExp(r'(\p{L}+)$', unicode: true);
+
+/// Abbreviations whose dot never ends a sentence; kept identical to
+/// cms/schemaTypes/storyBody.ts.
+const _abbreviations = {'mr', 'mrs', 'ms', 'dr', 'st', 'sig', 'prof'};
 
 /// Each sentence as [start, end): from its start to the next one's (so the
 /// space after a sentence belongs to it).

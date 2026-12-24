@@ -12,6 +12,13 @@ iPhone app that teaches English speakers real Italian, A0 to B1, through Italy's
 - Fonts Plus Jakarta Sans (display), Inter (body) and Fraunces (old screens only) are bundled in `app/assets/fonts/` (OFL). Do not add `google_fonts`.
 - `app/lib/ui/`: shared Gatto components (`GattoButton`, `GattoCard`, `GattoBubble`, `GattoStateView`, `GattoStage`, `VoiceDots`). Colour tokens are `GattoColors` in `app/lib/app/gatto_colors.dart`. Art: `app/assets/gatto/gatto.png` and `app/assets/characters/`.
 
+## Product rules (owner, fixed)
+- Aim for the best in technology and teaching quality: do the right thing, never a half solution or a shortcut.
+- Gatto is a language-learning app only: no travel or trip content, and nothing copied from travel apps.
+- In chat, turns, corrections and the end of the chat are controlled entirely by the Director; the LLM only phrases its decisions.
+- Every character (Gatto, Signor Paolo, Giulia, Enzo, Matteo) always speaks English with an Italian accent: Italian TTS voices reading English, and prompts that keep it.
+- Learner audio is never stored in v1: it is scored in memory and discarded.
+
 ## Rules
 - Design follows `docs/design.md`: Character genre, Gatto on the obsidian stage, colours only from `GattoColors` (Giallo for Gatto and progress, one Cobalt action per screen), one job per screen, 44 pt targets, and Gatto hosting every empty, loading and error state.
 - All UI copy is English. Code and identifiers are English too.
