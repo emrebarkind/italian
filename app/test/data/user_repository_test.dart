@@ -232,6 +232,29 @@ void main() {
     expect(card.front, isNull);
   });
 
+  test('writing pattern cards load with source writing', () async {
+    await db.doc('users/u1/cards/p_w').set({
+      'cardId': 'p_w',
+      'kind': 'pattern',
+      'front': 'Sono andato a Roma.',
+      'back': 'Io ho andato a Roma.',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'writing',
+    });
+    final card = (await repo.watchCards().first).single;
+    expect(card.source, CardSource.writing);
+    expect(card.kind, CardKind.pattern);
+  });
+
+  test('records the last weekly writing as a local date-time', () async {
+    expect(await repo.watchLastWriting().first, isNull);
+    await repo.recordWriting(DateTime(2026, 12, 24, 21, 5));
+    expect(await repo.watchLastWriting().first, DateTime(2026, 12, 24, 21, 5));
+  });
+
   test('pattern cards keep front and back through grading', () async {
     await db.doc('users/u1/cards/p_abc').set({
       'cardId': 'p_abc',

@@ -141,6 +141,21 @@ class UserRepository {
         },
       );
 
+  /// Records a weekly writing at [localNow], stored like `completeDay` as a
+  /// local ISO-8601 date-time so the learner's calendar day is kept.
+  Future<void> recordWriting(DateTime localNow) {
+    assert(!localNow.isUtc, 'recordWriting expects a local DateTime');
+    return _user.set({
+      'lastWritingAtLocal': localNow.toIso8601String(),
+    }, SetOptions(merge: true));
+  }
+
+  /// The last weekly writing (local), or null if there was none.
+  Stream<DateTime?> watchLastWriting() => _user.snapshots().map((s) {
+    final v = s.data()?['lastWritingAtLocal'];
+    return v is String ? DateTime.tryParse(v) : null;
+  });
+
   /// `due` is stored as an instant; the UTC DateTime is the contract on read.
   Future<void> upsertCard(CardSchedule c, CardSource source) =>
       _user.collection('cards').doc(c.cardId).set({

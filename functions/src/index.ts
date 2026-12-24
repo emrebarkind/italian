@@ -17,6 +17,7 @@ import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
 import { speak, transcribe } from './voice/openrouter.js'
 import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
+import { writingFeedback as writingFeedbackCore } from './writing/writingFeedback.js'
 import { createLlmClient, DEFAULT_AWS_REGION, llmProviderFromEnv, llmSecretNames } from './llm/client.js'
 
 initializeApp()
@@ -86,6 +87,15 @@ export const flagMessage = onCall((request) =>
 
 export const translateLine = onCall({ secrets: llmSecrets }, (request) =>
   translateLineCore(
+    { db: getFirestore(), anthropic: llmClient(), now: () => new Date() },
+    request.auth?.uid,
+    request.data,
+  ),
+)
+
+/** Weekly writing feedback: one LLM call per submission (cost logged). */
+export const writingFeedback = onCall({ secrets: llmSecrets, timeoutSeconds: 60, invoker: 'public' }, (request) =>
+  writingFeedbackCore(
     { db: getFirestore(), anthropic: llmClient(), now: () => new Date() },
     request.auth?.uid,
     request.data,

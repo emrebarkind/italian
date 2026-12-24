@@ -20,6 +20,7 @@ import '../features/chat/push_to_talk_transport.dart';
 import '../features/onboarding/first_words_scene.dart';
 import '../features/reminders/reminder_scheduler.dart';
 import '../features/story/narration_controller.dart';
+import '../features/writing/writing_api.dart';
 
 /// The signed-in user's repository. Overridden by app/bootstrap.dart after
 /// anonymous sign-in (and in tests with a fake Firestore).
@@ -209,3 +210,13 @@ final latestCorrectionProvider =
           .watch(userRepositoryProvider)
           .latestCorrection(ref.watch(nowProvider)()),
     );
+
+/// The weekly writing feedback callable; tests override it with a fake.
+final writingApiProvider = Provider<WritingApi>(
+  (ref) => FirebaseWritingApi(FirebaseFunctions.instance),
+);
+
+/// When the learner last did the weekly writing (local), or null.
+final lastWritingProvider = StreamProvider<DateTime?>(
+  (ref) => ref.watch(userRepositoryProvider).watchLastWriting(),
+);

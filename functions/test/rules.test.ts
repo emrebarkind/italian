@@ -132,6 +132,19 @@ describe('chatSessions', () => {
   })
 })
 
+describe('writings', () => {
+  it('owner can read but not write; other user cannot read', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/alice/writings/w1'), { text: 'Ciao.' })
+    })
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(getDoc(doc(alice, 'users/alice/writings/w1')))
+    await assertFails(setDoc(doc(alice, 'users/alice/writings/w2'), { text: 'x' }))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(bob, 'users/alice/writings/w1')))
+  })
+})
+
 describe('other paths', () => {
   it('another user cannot read costs', async () => {
     const db = env.authenticatedContext('bob').firestore()
