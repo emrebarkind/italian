@@ -1,7 +1,7 @@
 // npm --prefix tools/content run narrate -- --region rome --day 2 [--yes] [--force]
 //
 // Narrates the published day's *approved* story and words with Gatto's
-// ElevenLabs voice. Prints characters and estimated cost first; spends
+// voice (OpenRouter MAI-Voice Luca; NARRATION_PROVIDER=elevenlabs for ElevenLabs). Prints characters and estimated cost first; spends
 // nothing without --yes. Uploads the mp3 to Sanity and sets `audio` (the
 // app reads `audio.asset->url`) and, for stories, `alignment` on a DRAFT of
 // each document: the editor listens in Studio and publishes (spec §5.4).
@@ -51,6 +51,106 @@ export class ElevenLabsTts implements Tts {
     const data = (await res.json()) as { audio_base64?: string; alignment?: TtsAlignment | null }
     if (!data.audio_base64 || !data.alignment) throw new Error('ElevenLabs TTS returned no audio or alignment.')
     return { audio: Buffer.from(data.audio_base64, 'base64'), alignment: data.alignment }
+  }
+}
+
+export const OPENROUTER_TTS_MODEL = 'microsoft/mai-voice-2.1-flash'
+/** Gatto's voice in the app (functions/src/voice/openrouter.ts). */
+export const OPENROUTER_TTS_VOICE = 'it-IT-Luca:MAI-Voice-2.1-Flash'
+/** MAI-Voice-2.1-Flash price (Whisper timing adds about $0.0004 per minute). */
+export const OPENROUTER_TTS_USD_PER_1K_CHARS = 0.015
+
+type OpenRouterFetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{
+  ok: boolean
+  status: number
+  json(): Promise<unknown>
+  text(): Promise<string>
+  arrayBuffer(): Promise<ArrayBuffer>
+}>
+
+export interface SpokenWord {
+  word: string
+  start: number
+}
+
+const plain = (w: string) =>
+  w
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '')
+
+/**
+ * Character timings for [text] from word timings (Whisper on our own audio):
+ * each text word takes the start of the next matching spoken word (looking a
+ * few words ahead); a word the recogniser missed keeps the previous time.
+ */
+export function wordTimesToAlignment(text: string, words: SpokenWord[]): TtsAlignment {
+  const characters = [...text]
+  const times = new Array<number>(characters.length).fill(0)
+  let next = 0
+  let last = 0
+  const re = /\S+/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text))) {
+    const key = plain(m[0])
+    let found = -1
+    for (let j = next; j < Math.min(words.length, next + 4); j++) {
+      if (key && plain(words[j].word) === key) {
+        found = j
+        break
+      }
+    }
+    if (found >= 0) {
+      last = words[found].start
+      next = found + 1
+    }
+    for (let i = m.index; i < m.index + m[0].length; i++) times[i] = last
+  }
+  // Spaces take the time of the word after them.
+  for (let i = characters.length - 2; i >= 0; i--) if (/\s/.test(characters[i])) times[i] = times[i + 1]
+  return { characters, character_start_times_seconds: times }
+}
+
+/**
+ * OpenRouter: MAI-Voice (Luca, Gatto's chat voice) reads the text, then
+ * Whisper times its words so the app can highlight along.
+ */
+export class OpenRouterTts implements Tts {
+  constructor(
+    private readonly apiKey: string,
+    private readonly fetchImpl: OpenRouterFetch = fetch as unknown as OpenRouterFetch,
+  ) {}
+
+  private headers() {
+    return { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' }
+  }
+
+  async withTimestamps(text: string) {
+    const speech = await this.fetchImpl('https://openrouter.ai/api/v1/audio/speech', {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ model: OPENROUTER_TTS_MODEL, voice: OPENROUTER_TTS_VOICE, input: text, response_format: 'mp3' }),
+    })
+    if (!speech.ok) throw new Error(`OpenRouter TTS failed: ${speech.status} ${await speech.text()}`)
+    const audio = Buffer.from(await speech.arrayBuffer())
+    const stt = await this.fetchImpl('https://openrouter.ai/api/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({
+        model: 'openai/whisper-large-v3',
+        input_audio: { data: audio.toString('base64'), format: 'mp3' },
+        response_format: 'verbose_json',
+        timestamp_granularities: ['word'],
+        language: 'it',
+      }),
+    })
+    if (!stt.ok) throw new Error(`OpenRouter word timing failed: ${stt.status} ${await stt.text()}`)
+    const data = (await stt.json()) as { words?: { word?: unknown; start?: unknown }[] }
+    const words = (data.words ?? []).flatMap((w) =>
+      typeof w.word === 'string' && typeof w.start === 'number' ? [{ word: w.word, start: w.start }] : [],
+    )
+    return { audio, alignment: wordTimesToAlignment(text, words) }
   }
 }
 
@@ -185,7 +285,7 @@ export async function narrateDay(deps: NarrateDeps, opts: NarrateOpts): Promise<
   const chars = jobs.reduce((s, j) => s + j.text.length, 0)
   deps.out.log(
     `${jobs.length} document(s) to narrate, ${chars} characters ` +
-      `(≈ ${chars} ElevenLabs credits on ${TTS_MODEL}, ≈ $${ttsUsd(chars, opts.usdPer1kChars).toFixed(2)} at $${opts.usdPer1kChars}/1K chars).`,
+      `(≈ $${ttsUsd(chars, opts.usdPer1kChars).toFixed(2)} at $${opts.usdPer1kChars}/1K chars).`,
   )
   if (!jobs.length) return
   if (!opts.yes) {
@@ -221,13 +321,21 @@ async function main() {
   const yes = flag('yes')
   const force = flag('force')
   const rawRate = process.env.TTS_USD_PER_1K_CHARS?.trim()
-  const rate = rawRate ? Number(rawRate) : DEFAULT_TTS_USD_PER_1K_CHARS
+  const rate = rawRate
+    ? Number(rawRate)
+    : process.env.NARRATION_PROVIDER?.trim() === 'elevenlabs'
+      ? DEFAULT_TTS_USD_PER_1K_CHARS
+      : OPENROUTER_TTS_USD_PER_1K_CHARS
   const meter = new CostMeter()
   const out: Out = { log: (s) => console.log(s), warn: (s) => console.warn(s) }
   let error: string | undefined
   try {
     if (!Number.isFinite(rate) || rate < 0) throw new Error(`TTS_USD_PER_1K_CHARS must be a number ≥ 0, got "${rawRate}".`)
-    const tts = () => new ElevenLabsTts(env('ELEVENLABS_API_KEY'), env('GIULIA_VOICE_ID'))
+    // OpenRouter (Luca) by default; NARRATION_PROVIDER=elevenlabs for the old voice.
+    const tts =
+      process.env.NARRATION_PROVIDER?.trim() === 'elevenlabs'
+        ? () => new ElevenLabsTts(env('ELEVENLABS_API_KEY'), env('GIULIA_VOICE_ID'))
+        : () => new OpenRouterTts(env('OPENROUTER_API_KEY'))
     await narrateDay({ store: createStore(), tts, meter, out }, { region, dayNumber, yes, force, usdPer1kChars: rate })
   } catch (e) {
     error = (e as Error).message
