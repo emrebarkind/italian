@@ -12,7 +12,6 @@ import '../features/journey/journey_screen.dart';
 import '../features/cards/cards_screen.dart';
 import '../features/cards/review_session.dart';
 import '../features/me/me_screen.dart';
-import '../features/italy_now/italy_now_screen.dart';
 import '../features/me/settings_screen.dart';
 import '../features/story/story_screen.dart';
 import '../features/today/today_screen.dart';
@@ -97,11 +96,6 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
         builder: (_, s) => ReviewSession(dayId: s.uri.queryParameters['dayId']),
       ),
       GoRoute(path: '/me/settings', builder: (_, _) => const SettingsScreen()),
-      GoRoute(
-        path: '/italy-now',
-        builder: (_, s) =>
-            ItalyNowScreen(initialCity: s.uri.queryParameters['city']),
-      ),
     ],
   );
 }

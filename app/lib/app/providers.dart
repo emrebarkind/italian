@@ -8,10 +8,8 @@ import 'package:material_ui/material_ui.dart'
 
 import '../data/analytics.dart';
 import '../data/content_repository.dart';
-import '../data/phrasebook_repository.dart';
 import '../data/user_repository.dart';
 import '../domain/content/models.dart';
-import '../domain/italy_now/phrasebook.dart';
 import '../domain/time/local_date.dart';
 import '../domain/user/user_profile.dart';
 import '../features/chat/chat_api.dart';
@@ -205,13 +203,3 @@ final tripDatePickerProvider =
             helpText: 'When does your trip start?',
           ),
     );
-
-/// The bundled phrasebook source; tests override it with a fake.
-final phrasebookRepositoryProvider = Provider<PhrasebookRepository>(
-  (ref) => PhrasebookRepository(),
-);
-
-/// The offline "In Italy Now" phrasebook, loaded once from the app bundle.
-final phrasebookProvider = FutureProvider<Phrasebook>(
-  (ref) => ref.watch(phrasebookRepositoryProvider).load(),
-);

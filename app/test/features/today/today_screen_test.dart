@@ -59,10 +59,6 @@ void main() {
         GoRoute(path: '/review', builder: (_, _) => const Text('at /review')),
         GoRoute(path: '/journey', builder: (_, _) => const Text('at /journey')),
         GoRoute(path: '/chat', builder: (_, _) => const Text('at /chat')),
-        GoRoute(
-          path: '/italy-now',
-          builder: (_, _) => const Text('at /italy-now'),
-        ),
       ],
     );
     await t.pumpWidget(
@@ -354,39 +350,10 @@ void main() {
     expect(analytics.named('flow_step_start'), isEmpty);
   });
 
-  Future<void> openItalyNow(WidgetTester t) async {
-    expect(find.byKey(const ValueKey('italy-now-entry')), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('italy-now-entry')));
-    await t.pumpAndSettle();
-    expect(find.text('at /italy-now'), findsOneWidget);
-  }
-
-  testWidgets('In Italy Now entry on an active day', (t) async {
+  testWidgets('Today has no In Italy Now entry', (t) async {
     await saveProfile();
     await pump(t);
-    expect(find.text('Survival phrases and tips, offline.'), findsOneWidget);
-    await openItalyNow(t);
-  });
-
-  testWidgets('In Italy Now entry when all days are done', (t) async {
-    await saveProfile();
-    for (var n = 1; n <= 7; n++) {
-      await repo.completeDay('rome-$n', DateTime(2026, 12, 10 + n));
-    }
-    await pump(t);
-    expect(find.text('Tuscany is coming soon'), findsOneWidget);
-    await openItalyNow(t);
-  });
-
-  testWidgets('In Italy Now is highlighted when the trip is a week away', (
-    t,
-  ) async {
-    await saveProfile();
-    await db.doc('users/u1').update({'tripDate': '2026-12-27'});
-    await pump(t);
-    expect(
-      find.text('Your trip is close: survival phrases, offline.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('italy-now-entry')), findsNothing);
+    expect(find.text('In Italy Now'), findsNothing);
   });
 }

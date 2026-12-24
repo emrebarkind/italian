@@ -47,7 +47,6 @@ flutter:
   assets:
     - assets/rive/
     - assets/gatto/states/
-    - assets/italy_now/
 
   fonts:
     - family: Fraunces
