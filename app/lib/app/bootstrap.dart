@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -22,6 +23,7 @@ import '../features/paywall/paywall_service.dart';
 import '../features/paywall/superwall_paywall_service.dart';
 import '../data/user_repository.dart';
 import '../features/chat/chat_api.dart';
+import '../features/onboarding/scene_voice_io.dart';
 import '../firebase_options.dart';
 import 'app.dart';
 import 'providers.dart';
@@ -125,6 +127,9 @@ Future<BootstrapResult> bootstrap(
       services.contentRepository(sanity),
     ),
     chatApiProvider.overrideWithValue(services.chatApi(uid)),
+    sceneVoiceFactoryProvider.overrideWithValue(
+      () => RecordSceneVoice(FirebaseFunctions.instance),
+    ),
   ];
   Analytics analytics = services.analytics();
   if (services is FirebaseBootstrapServices && Platform.isIOS) {
@@ -170,6 +175,20 @@ class FirebaseBootstrapServices implements BootstrapServices {
     // Throws UnsupportedError while firebase_options.dart is the stub.
     final options = DefaultFirebaseOptions.currentPlatform;
     if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: options);
+    // Gatto talks and listens: play through the speaker even when the
+    // ringer is on silent, and let the mic record in the same session.
+    try {
+      final session = await AudioSession.instance;
+      await session.configure(
+        AudioSessionConfiguration(
+          avAudioSessionCategory: AVAudioSessionCategory.playAndRecord,
+          avAudioSessionCategoryOptions:
+              AVAudioSessionCategoryOptions.defaultToSpeaker |
+              AVAudioSessionCategoryOptions.allowBluetooth,
+          avAudioSessionMode: AVAudioSessionMode.spokenAudio,
+        ),
+      );
+    } catch (_) {}
   }
 
   @override

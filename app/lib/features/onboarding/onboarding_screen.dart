@@ -56,6 +56,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  SceneVoice? _sceneVoice;
   final _bubbles = <_Bubble>[_Bubble(greeting.text, fromGatto: true)];
   final _scroll = ScrollController();
   final _nameCtrl = TextEditingController();
@@ -371,6 +372,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       case _Step.scene:
         return FirstWordsScene(
           voice: _voice,
+          sceneVoice: _voice
+              ? _sceneVoice ??= ref.read(sceneVoiceFactoryProvider)()
+              : null,
           turns: firstWordsTurns(_name),
           intro: sceneIntro.text,
           onFinished: _sceneFinished,

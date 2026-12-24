@@ -16,6 +16,7 @@ import { handlePostCall } from './chat/postCallWebhook.js'
 import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
 import { speak, transcribe } from './voice/openrouter.js'
+import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
 import { createLlmClient, DEFAULT_AWS_REGION, llmProviderFromEnv, llmSecretNames } from './llm/client.js'
 
 initializeApp()
@@ -132,4 +133,16 @@ export const chatTurn = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], t
 
 export const endChat = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 120, invoker: 'public' }, (request) =>
   endChatCore(chatTurnDeps(), request.auth?.uid, request.data),
+)
+
+export const transcribeSpeech = onCall({ secrets: [OPENROUTER_API_KEY], timeoutSeconds: 60, invoker: 'public' }, (request) =>
+  transcribeSpeechCore(
+    {
+      db: getFirestore(),
+      transcribe: (audioBase64, format) => transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value() }),
+      now: () => new Date(),
+    },
+    request.auth?.uid,
+    request.data,
+  ),
 )

@@ -17,6 +17,7 @@ import '../features/chat/chat_api.dart';
 import '../features/chat/chat_transport.dart';
 import '../features/chat/push_to_talk_io.dart';
 import '../features/chat/push_to_talk_transport.dart';
+import '../features/onboarding/first_words_scene.dart';
 import '../features/reminders/reminder_scheduler.dart';
 import '../features/story/narration_controller.dart';
 
@@ -108,6 +109,13 @@ final chatTransportFactoryProvider = Provider<ChatTransport Function()>(
         recorder: RecordVoiceRecorder(),
         player: JustAudioVoicePlayer(),
       ),
+);
+
+/// Gatto's voice and ears in the onboarding scene. Null (say it without
+/// being heard) unless app/bootstrap.dart provides the real one.
+final sceneVoiceFactoryProvider = Provider<SceneVoice? Function()>(
+  (ref) =>
+      () => null,
 );
 
 final micPermissionProvider = Provider<MicPermission>(

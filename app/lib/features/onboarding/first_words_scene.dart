@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/region_palette.dart';
+import '../../domain/speech/phrase_match.dart';
 
 /// One exchange: Gatto speaks, the learner answers with [phrase].
 /// [options] (tap mode) holds [phrase] and two wrong answers.
@@ -49,6 +50,18 @@ List<SceneTurn> firstWordsTurns(String name) => [
   ),
 ];
 
+/// Gatto's voice and ears in the scene. Without one, voice mode only asks
+/// the learner to say the phrase (nothing is recorded).
+abstract class SceneVoice {
+  /// Plays Gatto's line for turn [index].
+  Future<void> playLine(int index);
+  Future<void> startListening();
+
+  /// What the learner said, or null when listening failed.
+  Future<String?> stopListening();
+  Future<void> dispose();
+}
+
 /// How the scene ended: the phrases the learner said, in order, and whether
 /// the time ran out first.
 @immutable
@@ -67,6 +80,7 @@ class FirstWordsScene extends StatefulWidget {
     super.key,
     required this.voice,
     required this.onFinished,
+    this.sceneVoice,
     this.intro,
     required this.turns,
     this.timeLimit = const Duration(seconds: 60),
@@ -74,6 +88,7 @@ class FirstWordsScene extends StatefulWidget {
 
   final bool voice;
   final ValueChanged<SceneResult> onFinished;
+  final SceneVoice? sceneVoice;
 
   /// Optional scene-setting line shown above the conversation.
   final String? intro;
@@ -86,6 +101,14 @@ class FirstWordsScene extends StatefulWidget {
 
 class _FirstWordsSceneState extends State<FirstWordsScene> {
   final _said = <String>[];
+
+  /// What the learner's bubbles show: what Gatto heard, else the phrase.
+  final _shown = <String>[];
+  bool _checking = false;
+  int _misses = 0;
+  String? _heard;
+
+  SceneVoice? get _ears => widget.voice ? widget.sceneVoice : null;
   late final Timer _timer;
   int _elapsed = 0;
   bool _holding = false;
@@ -98,7 +121,10 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
   @override
   void initState() {
     super.initState();
+    _speak();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      // Waiting for the server is not the learner's time.
+      if (_checking) return;
       setState(() => _elapsed++);
       if (_elapsed >= _limit) _finish(timedOut: true);
     });
@@ -107,6 +133,7 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
   @override
   void dispose() {
     _timer.cancel();
+    unawaited(widget.sceneVoice?.dispose());
     super.dispose();
   }
 
@@ -117,14 +144,68 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
     widget.onFinished(SceneResult(phrases: List.of(_said), timedOut: timedOut));
   }
 
-  void _complete() {
+  void _speak() {
+    final ears = _ears;
+    if (ears == null || _said.length >= widget.turns.length) return;
+    unawaited(ears.playLine(_said.length).catchError((_) {}));
+  }
+
+  void _complete([String? heard]) {
     if (_done) return;
     setState(() {
+      _shown.add(heard ?? _turn.phrase);
       _said.add(_turn.phrase);
       _holding = false;
       _wrong = false;
+      _heard = null;
+      _misses = 0;
     });
-    if (_said.length == widget.turns.length) _finish(timedOut: false);
+    if (_said.length == widget.turns.length) {
+      _finish(timedOut: false);
+    } else {
+      _speak();
+    }
+  }
+
+  Future<void> _press() async {
+    final ears = _ears;
+    setState(() => _holding = true);
+    if (ears == null) return;
+    try {
+      await ears.startListening();
+    } catch (_) {}
+  }
+
+  Future<void> _release() async {
+    final ears = _ears;
+    if (ears == null) {
+      _complete();
+      return;
+    }
+    if (_checking) return;
+    setState(() {
+      _holding = false;
+      _checking = true;
+    });
+    String? heard;
+    try {
+      heard = await ears.stopListening();
+    } catch (_) {}
+    if (!mounted || _done) return;
+    setState(() => _checking = false);
+    if (heard == null) {
+      // Listening failed: never block the learner's first minute.
+      _complete();
+    } else if (phraseMatches(heard, _turn.phrase)) {
+      _complete(heard);
+    } else if (_misses >= 1) {
+      _complete(heard);
+    } else {
+      setState(() {
+        _misses++;
+        _heard = heard!.trim().isEmpty ? '…' : heard.trim();
+      });
+    }
   }
 
   void _pick(String option) {
@@ -191,7 +272,7 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
                   ),
                   if (i < _said.length)
                     _Line(
-                      _said[i],
+                      _shown[i],
                       widget.turns[i].phraseEn,
                       fromLearner: true,
                     ),
@@ -221,9 +302,11 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
         const SizedBox(height: 8),
         GestureDetector(
           key: const ValueKey('scene-say'),
-          onTapDown: (_) => setState(() => _holding = true),
-          onTapUp: (_) => _complete(),
-          onTapCancel: () => setState(() => _holding = false),
+          onTapDown: (_) => unawaited(_press()),
+          onTapUp: (_) => unawaited(_release()),
+          onTapCancel: () => _ears == null
+              ? setState(() => _holding = false)
+              : unawaited(_release()),
           child: Container(
             height: 64,
             alignment: Alignment.center,
@@ -232,7 +315,9 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
               borderRadius: BorderRadius.circular(32),
             ),
             child: Text(
-              _holding
+              _checking
+                  ? 'Gatto is listening…'
+                  : _holding
                   ? 'Listening… let go when you are done'
                   : 'Hold to say it',
               style: TextStyle(
@@ -244,11 +329,19 @@ class _FirstWordsSceneState extends State<FirstWordsScene> {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
-          'Say it out loud. Nothing is recorded.',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+        if (_heard != null)
+          Text(
+            'I heard "$_heard". Try again: ${_turn.phrase}',
+            key: const ValueKey('scene-heard'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: scheme.error),
+          )
+        else if (_ears == null)
+          Text(
+            'Say it out loud. Nothing is recorded.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
       ];
     }
     return [
