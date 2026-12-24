@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
 import '../../domain/cards/card_schedule.dart';
+import '../../ui/gatto_state_view.dart';
 
 final _cardsProvider = StreamProvider<List<StoredCard>>(
   (ref) => ref.watch(userRepositoryProvider).watchCards(),
@@ -22,27 +23,22 @@ class CardsScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider)();
     final text = Theme.of(context).textTheme;
 
-    final Widget body = cards.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const Center(child: Text("Can't load your cards.")),
-      data: (all) {
-        if (all.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text(
-                'No cards yet. Words you learn in your lessons land here.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          );
-        }
+    final Widget body;
+    if (cards.value case final all?) {
+      if (all.isEmpty) {
+        body = const _State(
+          GattoStateView(
+            title: 'Nothing to review yet',
+            message: "Finish today's lesson and I'll save the good ones here.",
+          ),
+        );
+      } else {
         final due = dueToday([for (final c in all) c.schedule], now).length;
         final shown = [
           for (final c in all)
             if (words[c.schedule.cardId] != null) c,
         ]..sort((a, b) => a.schedule.due.compareTo(b.schedule.due));
-        return ListView(
+        body = ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
             Container(
@@ -73,8 +69,21 @@ class CardsScreen extends ConsumerWidget {
               ),
           ],
         );
-      },
-    );
+      }
+    } else if (cards.hasError && !cards.isLoading) {
+      // While a retry is loading, the loading view shows.
+      body = _State(
+        GattoStateView(
+          title: 'I lost your cards for a second',
+          message: 'Check your connection and try again.',
+          actionLabel: 'Try again',
+          actionKey: const ValueKey('cards-retry'),
+          onAction: () => ref.invalidate(_cardsProvider),
+        ),
+      );
+    } else {
+      body = const _State(GattoStateView.loading());
+    }
 
     return Scaffold(
       key: const ValueKey('screen-cards'),
@@ -82,4 +91,14 @@ class CardsScreen extends ConsumerWidget {
       body: body,
     );
   }
+}
+
+/// A state of the whole screen. It ends above the tab bar, which the screen
+/// runs under.
+class _State extends StatelessWidget {
+  const _State(this.view);
+  final GattoStateView view;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(top: false, child: view);
 }
