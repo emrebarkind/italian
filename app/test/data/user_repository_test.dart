@@ -349,6 +349,29 @@ void main() {
     expect(listening.at, DateTime.utc(2026, 12, 24, 9));
   });
 
+  test('addSkillEvidenceIfAbsent keeps what is stored for the skill and '
+      'source', () async {
+    SkillEvidence e(Skill skill, String source, double score) => SkillEvidence(
+      skill: skill,
+      score: score,
+      at: DateTime.utc(2026, 12, 22),
+      source: source,
+    );
+    await repo.addSkillEvidence(e(Skill.reading, 'game:rome-1', .4));
+    await repo.addSkillEvidenceIfAbsent(e(Skill.reading, 'game:rome-1', 1));
+    await repo.addSkillEvidenceIfAbsent(e(Skill.reading, 'game:rome-2', .6));
+    await repo.addSkillEvidenceIfAbsent(e(Skill.speaking, 'game:rome-1', .8));
+    final all = await repo.watchSkillEvidence().first;
+    expect(
+      {for (final x in all) (x.skill, x.source, x.score)},
+      {
+        (Skill.reading, 'game:rome-1', .4),
+        (Skill.reading, 'game:rome-2', .6),
+        (Skill.speaking, 'game:rome-1', .8),
+      },
+    );
+  });
+
   test('unknown skill documents are skipped', () async {
     await db.doc('users/u1/skills/x').set({
       'skill': 'dancing',

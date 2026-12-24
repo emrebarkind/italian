@@ -202,6 +202,15 @@ class UserRepository {
         'source': e.source,
       });
 
+  /// Stores [e] unless its skill and source already have evidence, so a
+  /// replay fills a gap but never replaces the first play's. Like
+  /// `addCardIfAbsent`, offline this checks the local cache.
+  Future<void> addSkillEvidenceIfAbsent(SkillEvidence e) async {
+    final stored = await watchSkillEvidence().first;
+    if (stored.any((s) => s.skill == e.skill && s.source == e.source)) return;
+    await addSkillEvidence(e);
+  }
+
   /// Every stored piece of skill evidence; unknown skills are skipped.
   Stream<List<SkillEvidence>> watchSkillEvidence() => _user
       .collection('skills')

@@ -395,7 +395,7 @@ class _StoryViewState extends ConsumerState<_StoryView> {
             .markStepDone(widget.dayId, FlowStep.listen),
       );
     }
-    if (_listened && !replay) {
+    if (_listened) {
       unawaited(
         recordSkillEvidence(
           ref,
@@ -405,6 +405,7 @@ class _StoryViewState extends ConsumerState<_StoryView> {
             at: ref.read(nowProvider)(),
             source: 'story:${widget.dayId}',
           ),
+          replay: replay,
         ),
       );
     }

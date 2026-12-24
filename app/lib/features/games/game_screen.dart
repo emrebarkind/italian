@@ -54,11 +54,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       ref.read(daysProgressProvider).value?[widget.dayId]?.isReplay(step) ??
       false;
 
-  /// Scored spoken answers from the ladder are speaking evidence. A replay
-  /// keeps the first play's.
+  /// Scored spoken answers from the ladder are speaking evidence.
   void _spoken(SpeakingTally tally) {
     final score = tally.score;
-    if (score == null || _isReplay(FlowStep.say)) return;
+    if (score == null) return;
     unawaited(
       recordSkillEvidence(
         ref,
@@ -68,6 +67,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           at: ref.read(nowProvider)(),
           source: 'say:${widget.dayId}',
         ),
+        replay: _isReplay(FlowStep.say),
       ),
     );
   }
@@ -87,7 +87,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       unawaited(repo.markStepDone(widget.dayId, FlowStep.say));
       ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.say);
     }
-    final reading = replay ? null : gameAccuracy(result);
+    final reading = gameAccuracy(result);
     if (reading != null) {
       unawaited(
         recordSkillEvidence(
@@ -98,6 +98,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             at: now,
             source: 'game:${widget.dayId}',
           ),
+          replay: replay,
         ),
       );
     }

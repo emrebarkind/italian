@@ -245,9 +245,17 @@ final skillLevelsProvider = Provider<Map<Skill, double?>>(
 );
 
 /// Records skill evidence without ever breaking the screen that earned it.
-Future<void> recordSkillEvidence(WidgetRef ref, SkillEvidence e) async {
+/// A [replay] only adds evidence that is missing.
+Future<void> recordSkillEvidence(
+  WidgetRef ref,
+  SkillEvidence e, {
+  bool replay = false,
+}) async {
   try {
-    await ref.read(userRepositoryProvider).addSkillEvidence(e);
+    final repo = ref.read(userRepositoryProvider);
+    await (replay
+        ? repo.addSkillEvidenceIfAbsent(e)
+        : repo.addSkillEvidence(e));
   } on Object {
     // Evidence is best effort: a lost measurement is not worth an error.
   }

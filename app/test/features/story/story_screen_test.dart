@@ -21,6 +21,15 @@ import '../../support/fakes.dart';
 import '../../support/recording_analytics.dart';
 import '../../support/story_text.dart';
 
+/// Skill evidence can be written but not read.
+class _NoEvidenceCheck extends UserRepository {
+  _NoEvidenceCheck(FakeFirebaseFirestore db) : super(firestore: db, uid: 'u1');
+
+  @override
+  Stream<List<SkillEvidence>> watchSkillEvidence() =>
+      Stream.error(Exception('offline'));
+}
+
 void main() {
   late FakeFirebaseFirestore db;
   late UserRepository repo;
@@ -344,6 +353,37 @@ void main() {
     expect(router.state.uri.path, '/course');
     expect(analytics.named('flow_step_complete'), isEmpty);
     expect(await stored(), before);
+  });
+
+  testWidgets('replaying with sound after a silent first play is evidence', (
+    t,
+  ) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+    await pump(t, gameDone: false);
+    await t.tap(find.byKey(const ValueKey('narration-play')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    final e = (await repo.watchSkillEvidence().first).single;
+    expect(e.skill, Skill.listening);
+    expect(e.source, 'story:rome-1');
+    expect(analytics.named('flow_step_complete'), isEmpty);
+  });
+
+  testWidgets('a replay whose evidence check fails still finishes quietly', (
+    t,
+  ) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+    await pump(t, gameDone: false, userRepo: _NoEvidenceCheck(db));
+    await t.tap(find.byKey(const ValueKey('narration-play')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    expect(router.state.uri.path, '/course');
+    expect(t.takeException(), isNull);
+    expect((await db.collection('users/u1/skills').get()).docs, isEmpty);
   });
 
   testWidgets('the story is the first step: open with nothing done', (t) async {

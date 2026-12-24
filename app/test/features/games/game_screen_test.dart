@@ -295,6 +295,31 @@ void main() {
     Future<Map<String, dynamic>> doc(String path) async =>
         (await db.doc(path).get()).data()!;
 
+    /// Plays Say to the end with spoken answers.
+    Future<void> playAloud(WidgetTester t) async {
+      final base = await FakeContentRepository(withNotice: true).day('rome', 1);
+      final g = base.game! as WordMatchGame;
+      await pump(
+        t,
+        voice: FakePatternVoice(
+          heard: [
+            'Ciao, mi chiamo Sam',
+            'ciao mi chiamo sam',
+            'piacere',
+            'ciao',
+          ],
+        ),
+        content: FakeContentRepository(
+          withNotice: true,
+          gameOverride: WordMatchGame(items: g.items, listenRound: false),
+        ),
+      );
+      await playWords(t, base);
+      await speakLadder(t, base.patterns.length);
+      await playProduction(t);
+      expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
+    }
+
     /// Seeds what the first play stored, plays Say to the end again with
     /// spoken answers, and checks that none of it changed.
     Future<void> replay(WidgetTester t) async {
@@ -337,27 +362,7 @@ void main() {
       ];
       final before = await stored();
 
-      final base = await FakeContentRepository(withNotice: true).day('rome', 1);
-      final g = base.game! as WordMatchGame;
-      await pump(
-        t,
-        voice: FakePatternVoice(
-          heard: [
-            'Ciao, mi chiamo Sam',
-            'ciao mi chiamo sam',
-            'piacere',
-            'ciao',
-          ],
-        ),
-        content: FakeContentRepository(
-          withNotice: true,
-          gameOverride: WordMatchGame(items: g.items, listenRound: false),
-        ),
-      );
-      await playWords(t, base);
-      await speakLadder(t, base.patterns.length);
-      await playProduction(t);
-      expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
+      await playAloud(t);
       expect(await stored(), before);
       expect(analytics.named('flow_step_complete'), isEmpty);
       expect(analytics.named('day_complete'), isEmpty);
@@ -385,6 +390,24 @@ void main() {
       await replay(t);
       expect(analytics.named('flow_step_start'), isEmpty);
     });
+
+    for (final (skill, source, score) in [
+      (Skill.reading, 'game:rome-1', 1.0),
+      (Skill.speaking, 'say:rome-1', .75),
+    ]) {
+      testWidgets('stores ${skill.name} evidence the first play never did', (
+        t,
+      ) async {
+        await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+        await playAloud(t);
+        final all = await repo.watchSkillEvidence().first;
+        final e = all.where((e) => e.skill == skill).toList();
+        expect(e, hasLength(1));
+        expect(e.single.source, source);
+        expect(e.single.score, score);
+        expect(analytics.named('flow_step_complete'), isEmpty);
+      });
+    }
 
     testWidgets('in an unfinished lesson leads on to Keep', (t) async {
       await repo.markStepDone('rome-1', FlowStep.listen);
