@@ -7,6 +7,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/chat/chat_api.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/chat/chat_summary_screen.dart';
+import '../features/course/course_screen.dart';
 import '../features/exam/level_exam_screen.dart';
 import '../features/exam/unit_exam_screen.dart';
 import '../features/games/game_screen.dart';
@@ -17,7 +18,6 @@ import '../features/me/settings_screen.dart';
 import '../features/notice/notice_screen.dart';
 import '../features/speak/speak_screen.dart';
 import '../features/story/story_screen.dart';
-import '../features/today/today_screen.dart';
 import '../features/writing/writing_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/daily_upkeep.dart';
@@ -48,7 +48,7 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/course', builder: (_, _) => const TodayScreen()),
+              GoRoute(path: '/course', builder: (_, _) => const CourseScreen()),
             ],
           ),
           StatefulShellBranch(

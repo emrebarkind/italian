@@ -23,7 +23,7 @@ import '../../ui/speak_controls.dart';
 import '../games/pattern_voice.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 import '../story/narration_controller.dart';
 import '../../domain/content/models.dart';
 

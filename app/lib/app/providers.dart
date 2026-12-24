@@ -224,14 +224,6 @@ final timePickerProvider =
               showTimePicker(context: context, initialTime: initial),
     );
 
-/// The latest chat correction (7 days) Gatto opens the day with.
-final latestCorrectionProvider =
-    FutureProvider<({String said, String better})?>(
-      (ref) => ref
-          .watch(userRepositoryProvider)
-          .latestCorrection(ref.watch(nowProvider)()),
-    );
-
 /// The weekly writing feedback callable; tests override it with a fake.
 final writingApiProvider = Provider<WritingApi>(
   (ref) => FirebaseWritingApi(FirebaseFunctions.instance),

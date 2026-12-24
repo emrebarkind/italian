@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 import 'memories_screen.dart';
 import '../../domain/assessment/level_exam.dart';
 import '../../domain/curriculum/cefr.dart';

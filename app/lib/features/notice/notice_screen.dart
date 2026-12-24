@@ -14,7 +14,7 @@ import '../../ui/gatto_button.dart';
 import '../../ui/gatto_card.dart';
 import '../../ui/gatto_stage.dart';
 import '../../ui/gatto_state_view.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 
 /// The Notice step: a question about the story, a few example sentences
 /// from it, and the rule behind a button.

@@ -524,45 +524,6 @@ void main() {
     expect(card.schedule.memory.reps, 1);
   });
 
-  test(
-    'the latest correction of the last 7 days, primary error first',
-    () async {
-      final now = DateTime.utc(2026, 12, 24, 9);
-      Future<void> session(String id, DateTime at, Map<String, dynamic> s) =>
-          db.doc('users/u1/chatSessions/$id').set({
-            'status': 'ended',
-            'startedAt': Timestamp.fromDate(at),
-            'summary': s,
-          });
-      await session('old', DateTime.utc(2026, 12, 10), {
-        'corrections': [
-          {'said': 'vecchio', 'better': 'old'},
-        ],
-      });
-      expect(await repo.latestCorrection(now), isNull);
-      await session('a', DateTime.utc(2026, 12, 22), {
-        'corrections': [
-          {'said': 'la conta', 'better': 'il conto'},
-        ],
-      });
-      await session('b', DateTime.utc(2026, 12, 23), {
-        'corrections': [
-          {'said': 'x', 'better': 'y'},
-        ],
-        'primaryError': {
-          'span': 'io voglio',
-          'corrected': 'vorrei',
-          'didYouMean': 'Vorrei un caffè?',
-          'reasonEn': 'Polite.',
-        },
-      });
-      expect(await repo.latestCorrection(now), (
-        said: 'io voglio',
-        better: 'vorrei',
-      ));
-    },
-  );
-
   test('deleteMemory removes it from watchMemories', () async {
     await db.collection('users/u1/memories').doc('m1').set({
       'fact': 'Has a dog',

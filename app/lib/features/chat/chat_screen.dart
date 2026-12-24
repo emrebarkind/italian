@@ -19,7 +19,7 @@ import '../../ui/gatto_stage.dart';
 import '../../ui/scene_art.dart';
 import '../../ui/voice_dots.dart';
 import '../gatto/gatto_mood.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 import '../paywall/paywall_service.dart';
 import '../paywall/paywall_attributes.dart';
 import 'chat_api.dart';

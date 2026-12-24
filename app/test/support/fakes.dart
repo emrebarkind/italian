@@ -26,6 +26,7 @@ class FakeContentRepository implements ContentRepository {
     this.withBridge = true,
     this.patterns,
     this.exam,
+    this.stops,
     Set<int>? failDays,
     Set<int>? notApprovedDays,
   }) : failDays = failDays ?? {},
@@ -52,7 +53,10 @@ class FakeContentRepository implements ContentRepository {
   /// The approved unit exam; null means none is approved.
   final UnitExam? exam;
 
-  /// While true, `day()` throws like an offline fetch.
+  /// What `course()` returns; null builds the stops from the fixture days.
+  List<CourseStop>? stops;
+
+  /// While true, `day()` and `course()` throw like an offline fetch.
   bool failDay;
 
   /// Day numbers that fail like an offline fetch.
@@ -61,6 +65,7 @@ class FakeContentRepository implements ContentRepository {
   /// Day numbers Sanity reports as not approved (authoritative null).
   final Set<int> notApprovedDays;
   int dayCalls = 0;
+  int courseCalls = 0;
 
   Map<String, dynamic> get _fixture =>
       (jsonDecode(File('test/fixtures/rome_day1.json').readAsStringSync())
@@ -81,14 +86,21 @@ class FakeContentRepository implements ContentRepository {
         ),
       ];
 
-  /// Stops 1-7, each as its `day()` would load; not-approved days are left
-  /// out and an offline day fails the whole call.
+  /// [stops] when given, else stops 1-7, each as its `day()` would load;
+  /// not-approved days are left out and an offline day fails the whole call.
   @override
   Future<List<CourseStop>> course(String regionId) async {
+    courseCalls++;
+    if (failDay) throw const ContentUnavailable('offline');
+    final given = this.stops;
+    if (given != null) {
+      if (given.isEmpty) throw const ContentNotApproved('no approved days');
+      return given;
+    }
     final stops = <CourseStop>[];
     for (var n = 1; n <= 7; n++) {
       if (notApprovedDays.contains(n)) continue;
-      final d = await day(regionId, n);
+      final d = _loadDay(regionId, n);
       stops.add(
         CourseStop(
           number: n,
@@ -116,6 +128,10 @@ class FakeContentRepository implements ContentRepository {
   @override
   Future<Day> day(String regionId, int number) async {
     dayCalls++;
+    return _loadDay(regionId, number);
+  }
+
+  Day _loadDay(String regionId, int number) {
     if (failDay || failDays.contains(number)) {
       throw const ContentUnavailable('offline');
     }

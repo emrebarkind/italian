@@ -207,7 +207,7 @@ void main() {
     // ---------------- Course ----------------
     final courseAt = DateTime.now();
     await must(
-      find.byKey(const ValueKey('step-listen')),
+      find.byKey(const ValueKey('lesson-step-listen')),
       timeout: const Duration(seconds: 45),
     );
     // ignore: avoid_print
@@ -218,7 +218,7 @@ void main() {
     await step('course-day1');
 
     // ---------------- Story ----------------
-    await tap(find.byKey(const ValueKey('step-listen')));
+    await tap(find.byKey(const ValueKey('lesson-step-listen')));
     await must(find.byKey(const ValueKey('screen-story')));
     final storyAt = DateTime.now();
     await must(
@@ -261,7 +261,7 @@ void main() {
     await step('course-after-story');
 
     // ---------------- Game ----------------
-    await tap(find.byKey(const ValueKey('step-say')));
+    await tap(find.byKey(const ValueKey('lesson-step-say')));
     await must(keyPrefix('match-image-'), timeout: const Duration(seconds: 30));
     await step('game-word-match');
     final ids = tester

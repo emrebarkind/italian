@@ -19,7 +19,7 @@ import '../../ui/gatto_button.dart';
 import '../../ui/gatto_card.dart';
 import '../../ui/gatto_stage.dart';
 import '../../ui/gatto_state_view.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 import 'gloss_sheet.dart';
 import 'narration_controller.dart';
 import 'story_body.dart';

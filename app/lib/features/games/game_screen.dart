@@ -12,7 +12,7 @@ import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/speech/speaking_ladder.dart';
 import '../../domain/user/user_profile.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 import 'game_result.dart';
 import 'painting_word_game.dart';
 import 'pattern_practice.dart';
