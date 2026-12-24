@@ -206,7 +206,7 @@ void main() {
     // ---------------- Today ----------------
     final todayAt = DateTime.now();
     await must(
-      find.byKey(const ValueKey('step-game')),
+      find.byKey(const ValueKey('step-listen')),
       timeout: const Duration(seconds: 45),
     );
     // ignore: avoid_print
@@ -216,8 +216,52 @@ void main() {
     );
     await step('today-day1');
 
+    // ---------------- Story ----------------
+    await tap(find.byKey(const ValueKey('step-listen')));
+    await must(find.byKey(const ValueKey('screen-story')));
+    final storyAt = DateTime.now();
+    await must(
+      find.byKey(const ValueKey('story-done')),
+      timeout: const Duration(seconds: 30),
+    );
+    // ignore: avoid_print
+    print(
+      'TIMING story loaded in '
+      '${DateTime.now().difference(storyAt).inMilliseconds} ms',
+    );
+    await frames(const Duration(seconds: 3)); // cover image
+    await step('story-top');
+    if (await waitFor(
+      keyPrefix('word-'),
+      timeout: const Duration(seconds: 5),
+    )) {
+      final words = keyPrefix('word-');
+      await tester.ensureVisible(words.first);
+      await frames(const Duration(milliseconds: 400));
+      await step('story-text');
+      await tester.tap(words.first, warnIfMissed: false);
+      await must(find.text('Add to cards'));
+      await step('story-word-sheet');
+      await tester.tapAt(const Offset(200, 120)); // modal barrier
+      await frames(const Duration(milliseconds: 800));
+    } else {
+      failures.add('No tappable story word found');
+    }
+    if (find.text('Show translation').evaluate().isNotEmpty) {
+      await tap(find.text('Show translation'));
+      await frames(const Duration(milliseconds: 400));
+      await step('story-translation');
+    }
+    await tester.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await frames(const Duration(milliseconds: 400));
+    await step('story-end');
+    await tap(find.byKey(const ValueKey('story-done')));
+    await must(find.byKey(const ValueKey('screen-today')));
+    await step('today-after-story');
+
+
     // ---------------- Game ----------------
-    await tap(find.byKey(const ValueKey('step-game')));
+    await tap(find.byKey(const ValueKey('step-say')));
     await must(keyPrefix('match-image-'), timeout: const Duration(seconds: 30));
     await step('game-word-match');
     final ids = tester
@@ -272,51 +316,9 @@ void main() {
     await must(find.byKey(const ValueKey('game-result')));
     await step('game-result');
 
-    // ---------------- Story ----------------
     await tap(find.byKey(const ValueKey('game-continue')));
-    await must(find.byKey(const ValueKey('screen-story')));
-    final storyAt = DateTime.now();
-    await must(
-      find.byKey(const ValueKey('story-done')),
-      timeout: const Duration(seconds: 30),
-    );
-    // ignore: avoid_print
-    print(
-      'TIMING story loaded in '
-      '${DateTime.now().difference(storyAt).inMilliseconds} ms',
-    );
-    await frames(const Duration(seconds: 3)); // cover image
-    await step('story-top');
-    if (await waitFor(
-      keyPrefix('word-'),
-      timeout: const Duration(seconds: 5),
-    )) {
-      final words = keyPrefix('word-');
-      await tester.ensureVisible(words.first);
-      await frames(const Duration(milliseconds: 400));
-      await step('story-text');
-      await tester.tap(words.first, warnIfMissed: false);
-      await must(find.text('Add to cards'));
-      await step('story-word-sheet');
-      await tester.tapAt(const Offset(200, 120)); // modal barrier
-      await frames(const Duration(milliseconds: 800));
-    } else {
-      failures.add('No tappable story word found');
-    }
-    if (find.text('Show translation').evaluate().isNotEmpty) {
-      await tap(find.text('Show translation'));
-      await frames(const Duration(milliseconds: 400));
-      await step('story-translation');
-    }
-    await tester.ensureVisible(find.byKey(const ValueKey('story-done')));
-    await frames(const Duration(milliseconds: 400));
-    await step('story-end');
-    await tap(find.byKey(const ValueKey('story-done')));
 
     // ---------------- Chat ----------------
-    await must(find.byKey(const ValueKey('screen-today')));
-    await step('today-after-story');
-    await tap(find.byKey(const ValueKey('step-chat')));
     await must(find.byKey(const ValueKey('screen-chat')));
     await step('chat-calling');
     final chatAt = DateTime.now();
@@ -343,9 +345,9 @@ void main() {
       find.byKey(const ValueKey('screen-today')),
       timeout: const Duration(seconds: 20),
     );
-    await must(find.byKey(const ValueKey('step-review')));
+    await must(find.byKey(const ValueKey('step-keep')));
     await step('today-after-chat');
-    await tap(find.byKey(const ValueKey('step-review')));
+    await tap(find.byKey(const ValueKey('step-keep')));
     await must(find.byKey(const ValueKey('screen-review')));
     var graded = 0;
     for (var i = 0; i < 40; i++) {

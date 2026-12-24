@@ -137,9 +137,9 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     if (dayId != null) {
       record = true;
       if (!already) {
-        unawaited(repo.markStepDone(dayId, FlowStep.review));
+        unawaited(repo.markStepDone(dayId, FlowStep.keep));
         unawaited(repo.completeDay(dayId, now));
-        tracker.stepCompleted(dayId, FlowStep.review);
+        tracker.stepCompleted(dayId, FlowStep.keep);
         tracker.dayCompleted(dayId);
       }
     } else if (_reviewed > 0) {

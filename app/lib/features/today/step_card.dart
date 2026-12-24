@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/region_palette.dart';
 import '../../domain/progress/daily_flow.dart';
 
-/// One of the four steps of the day. Locked steps are faded; finished ones
+/// One of the steps of the day. Locked steps are faded; finished ones
 /// show a check and are not opened again.
 class StepCard extends StatelessWidget {
   const StepCard({
@@ -26,18 +26,27 @@ class StepCard extends StatelessWidget {
   final String? subtitle;
 
   static const _copy = {
-    FlowStep.game: ('Game', "Meet today's words", Icons.extension_outlined),
-    FlowStep.story: (
-      'Story',
-      'A short read about your day',
-      Icons.menu_book_outlined,
+    FlowStep.listen: (
+      'Listen',
+      "A short story with today's words",
+      Icons.headphones_outlined,
     ),
-    FlowStep.chat: (
-      'Chat with Gatto',
-      'Try your new words out loud',
+    FlowStep.notice: (
+      'Notice',
+      "Spot today's grammar in the story",
+      Icons.lightbulb_outline,
+    ),
+    FlowStep.say: (
+      'Say',
+      'Practise the words and patterns',
+      Icons.extension_outlined,
+    ),
+    FlowStep.use: (
+      'Use',
+      'Talk it through with Gatto',
       Icons.chat_bubble_outline,
     ),
-    FlowStep.review: ('Review', 'Lock the words in', Icons.style_outlined),
+    FlowStep.keep: ('Keep', 'Lock it in with cards', Icons.style_outlined),
   };
 
   @override

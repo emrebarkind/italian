@@ -35,8 +35,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final repo = ref.read(userRepositoryProvider);
     final now = ref.read(nowProvider)();
     // Complete the step first, so a card failure can never lose it.
-    unawaited(repo.markStepDone(widget.dayId, FlowStep.game));
-    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.game);
+    unawaited(repo.markStepDone(widget.dayId, FlowStep.say));
+    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.say);
     for (final id in result.introducedWordIds) {
       try {
         await addCardIfAbsent(repo, id, now, CardSource.game);
@@ -98,7 +98,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                   result: result,
                 );
               }
-              if (done.contains(FlowStep.game)) {
+              if (done.contains(FlowStep.say)) {
                 return _AlreadyPlayed(dayId: widget.dayId);
               }
               return switch (game) {
@@ -138,16 +138,16 @@ class _AlreadyPlayed extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Already played — on to the story!',
+              'Already played — on to the chat!',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             FilledButton(
-              key: const ValueKey('game-to-story'),
-              // Replace the finished game so the story's back arrow returns to
+              key: const ValueKey('game-to-chat'),
+              // Replace the finished game so the chat's back arrow returns to
               // the screen that opened the game (Today).
-              onPressed: () => context.pushReplacement('/day/$dayId/story'),
-              child: const Text('Continue to the story'),
+              onPressed: () => context.pushReplacement('/day/$dayId/chat'),
+              child: const Text('Continue to the chat'),
             ),
           ],
         ),
@@ -195,10 +195,10 @@ class _ResultView extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton(
             key: const ValueKey('game-continue'),
-            // Replace the finished game so the story's back arrow returns to
+            // Replace the finished game so the chat's back arrow returns to
             // the screen that opened the game (Today).
-            onPressed: () => context.pushReplacement('/day/$dayId/story'),
-            child: const Text('Continue to the story'),
+            onPressed: () => context.pushReplacement('/day/$dayId/chat'),
+            child: const Text('Continue to the chat'),
           ),
         ],
       ),

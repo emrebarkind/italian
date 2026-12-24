@@ -36,7 +36,7 @@ void main() {
     bool gameDone = true,
     UserRepository? userRepo,
   }) async {
-    if (gameDone) await repo.markStepDone('rome-1', FlowStep.game);
+    if (gameDone) await repo.markStepDone('rome-1', FlowStep.say);
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
@@ -195,7 +195,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('story-done')));
     await t.pumpAndSettle();
     final day = await db.doc('users/u1/days/rome-1').get();
-    expect(day.data()!['doneSteps'], ['game', 'story']);
+    expect(day.data()!['doneSteps'], ['say', 'listen']);
     expect(router.state.uri.path, '/today');
   });
 
@@ -225,10 +225,10 @@ void main() {
     expect(analytics.named('flow_step_complete'), isEmpty);
   });
 
-  testWidgets('locked story shows the message instead of Done', (t) async {
+  testWidgets('the story is the first step: open with nothing done', (t) async {
     await pump(t, gameDone: false);
-    expect(find.byKey(const ValueKey('story-locked')), findsOneWidget);
-    expect(find.byKey(const ValueKey('story-done')), findsNothing);
+    expect(find.byKey(const ValueKey('story-locked')), findsNothing);
+    expect(find.byKey(const ValueKey('story-done')), findsOneWidget);
   });
 
   testWidgets('audio failure shows a snackbar and keeps the story', (t) async {

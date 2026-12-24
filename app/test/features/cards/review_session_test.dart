@@ -220,7 +220,7 @@ void main() {
     await settle(t);
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
     final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
-    expect(day['doneSteps'], contains('review'));
+    expect(day['doneSteps'], contains('keep'));
   });
 
   testWidgets('revisiting a completed day shows no celebration or stamp', (
@@ -359,7 +359,7 @@ void main() {
     await pump(t, dayId: 'rome-1');
     await gradeGood(t);
     final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
-    expect(day['doneSteps'], contains('review'));
+    expect(day['doneSteps'], contains('keep'));
     expect(day['completedAtLocal'], now.toIso8601String());
     final s = (await profileData())['streak'] as Map<String, dynamic>;
     expect(s['current'], 1);
@@ -375,7 +375,7 @@ void main() {
     await saveProfile();
     await pump(t, dayId: 'rome-2');
     final day = (await db.doc('users/u1/days/rome-2').get()).data()!;
-    expect(day['doneSteps'], contains('review'));
+    expect(day['doneSteps'], contains('keep'));
     expect(day['completedAtLocal'], isNotNull);
     expect((await profileData())['streak']['current'], 1);
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
@@ -409,7 +409,7 @@ void main() {
     );
   });
 
-  test('FlowStep.review exists', () => expect(FlowStep.review.name, 'review'));
+  test('FlowStep.keep exists', () => expect(FlowStep.keep.name, 'keep'));
 
   testWidgets('completing the day logs flow_step_complete and day_complete', (
     t,
@@ -418,7 +418,7 @@ void main() {
     await addCard('w_ciao');
     await pump(t, dayId: 'rome-1');
     await gradeGood(t);
-    expect(analytics.named('flow_step_complete').single['step'], 'review');
+    expect(analytics.named('flow_step_complete').single['step'], 'keep');
     final done = analytics.named('day_complete');
     expect(done, hasLength(1));
     expect(done.single['day'], 'rome-1');

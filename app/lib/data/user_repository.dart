@@ -121,7 +121,7 @@ class UserRepository {
               started: d.data().containsKey('startedAt'),
               doneSteps: {
                 for (final n in (d.data()['doneSteps'] as List?) ?? const [])
-                  FlowStep.values.byName(n as String),
+                  ?flowStepFromStored(n as String),
               },
               completedAtLocal: d.data()['completedAtLocal'] == null
                   ? null

@@ -137,10 +137,11 @@ class _DayView extends ConsumerWidget {
         ref.read(flowTrackerProvider).stepStarted(id, step);
       }
       context.push(switch (step) {
-        FlowStep.game => '/day/$id/game',
-        FlowStep.story => '/day/$id/story',
-        FlowStep.chat => '/day/$id/chat',
-        FlowStep.review => '/review?dayId=$id',
+        FlowStep.listen => '/day/$id/story',
+        FlowStep.notice => '/day/$id/notice',
+        FlowStep.say => '/day/$id/game',
+        FlowStep.use => '/day/$id/chat',
+        FlowStep.keep => '/review?dayId=$id',
       });
     }
 
@@ -196,25 +197,23 @@ class _DayView extends ConsumerWidget {
             ],
           );
         }
+        final steps = stepsFor(hasNotice: d.notice != null);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(d.theme, style: text.headlineLarge),
             const SizedBox(height: 4),
-            Text(
-              'Four short steps. About ten minutes.',
-              style: text.bodyMedium,
-            ),
+            Text('Short steps, about ten minutes.', style: text.bodyMedium),
             const SizedBox(height: 20),
-            for (final step in FlowStep.values) ...[
+            for (final step in steps) ...[
               StepCard(
                 key: ValueKey('step-${step.name}'),
                 step: step,
                 palette: palette,
                 done: mine.doneSteps.contains(step),
-                unlocked: isStepUnlocked(step, mine.doneSteps),
+                unlocked: isStepUnlocked(step, mine.doneSteps, steps: steps),
                 onOpen: () => open(step),
-                subtitle: step == FlowStep.game
+                subtitle: step == FlowStep.say
                     ? switch (d.game!) {
                         WordMatchGame() => "Meet today's words",
                         PaintingWordGame() => 'Find the words in the painting',

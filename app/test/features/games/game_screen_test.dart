@@ -46,8 +46,8 @@ void main() {
               builder: (_, s) => GameScreen(dayId: s.pathParameters['dayId']!),
             ),
             GoRoute(
-              path: '/day/:dayId/story',
-              builder: (_, _) => const Text('at story'),
+              path: '/day/:dayId/chat',
+              builder: (_, _) => const Text('at chat'),
             ),
           ],
         );
@@ -117,14 +117,14 @@ void main() {
         CardSource.game,
       );
       final days = await repo.watchDays().first;
-      expect(days['rome-1']!.doneSteps, contains(FlowStep.game));
+      expect(days['rome-1']!.doneSteps, contains(FlowStep.say));
       await t.tap(find.byKey(const ValueKey('game-continue')));
       await t.pumpAndSettle();
-      expect(find.text('at story'), findsOneWidget);
+      expect(find.text('at chat'), findsOneWidget);
     },
   );
 
-  testWidgets('the story opened from the result can go back to Today', (
+  testWidgets('the chat opened from the result can go back to Today', (
     t,
   ) async {
     final base = await FakeContentRepository().day('rome', 1);
@@ -146,9 +146,9 @@ void main() {
           builder: (_, s) => GameScreen(dayId: s.pathParameters['dayId']!),
         ),
         GoRoute(
-          path: '/day/:dayId/story',
+          path: '/day/:dayId/chat',
           builder: (_, _) =>
-              Scaffold(appBar: AppBar(), body: const Text('at story')),
+              Scaffold(appBar: AppBar(), body: const Text('at chat')),
         ),
       ],
     );
@@ -170,7 +170,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('game-continue')));
     await t.pumpAndSettle();
-    expect(find.text('at story'), findsOneWidget);
+    expect(find.text('at chat'), findsOneWidget);
     expect(find.byType(BackButton), findsOneWidget);
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
@@ -199,7 +199,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
     final days = await repo.watchDays().first;
-    expect(days['rome-1']!.doneSteps, contains(FlowStep.game));
+    expect(days['rome-1']!.doneSteps, contains(FlowStep.say));
     expect(analytics.named('flow_step_complete'), hasLength(1));
   });
 
@@ -213,14 +213,14 @@ void main() {
     expect(find.byKey(const ValueKey('match-image-w_ciao')), findsOneWidget);
   });
 
-  testWidgets('already played shows a link to the story', (t) async {
-    await repo.markStepDone('rome-1', FlowStep.game);
+  testWidgets('already played shows a link to the chat', (t) async {
+    await repo.markStepDone('rome-1', FlowStep.say);
     await pump(t);
-    expect(find.text('Already played — on to the story!'), findsOneWidget);
+    expect(find.text('Already played — on to the chat!'), findsOneWidget);
     expect(find.byKey(const ValueKey('match-image-w_ciao')), findsNothing);
-    await t.tap(find.byKey(const ValueKey('game-to-story')));
+    await t.tap(find.byKey(const ValueKey('game-to-chat')));
     await t.pumpAndSettle();
-    expect(find.text('at story'), findsOneWidget);
+    expect(find.text('at chat'), findsOneWidget);
   });
 
   testWidgets('missing game shows not-ready message', (t) async {
@@ -250,7 +250,7 @@ void main() {
     final done = analytics.named('flow_step_complete');
     expect(done, hasLength(1));
     expect(done.single['day'], 'rome-1');
-    expect(done.single['step'], 'game');
+    expect(done.single['step'], 'say');
     expect(done.single['seconds'], isA<int>());
   });
 }

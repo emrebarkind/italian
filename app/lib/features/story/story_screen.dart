@@ -61,20 +61,7 @@ class StoryScreen extends ConsumerWidget {
                       )
                     : const Center(child: CircularProgressIndicator());
               }
-              final done =
-                  progress.value?[dayId]?.doneSteps ?? const <FlowStep>{};
-              if (!isStepUnlocked(FlowStep.story, done)) {
-                return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Text(
-                      'Finish the game first to unlock this story.',
-                      key: ValueKey('story-locked'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                );
-              }
+              // Listen is the first step, so the story is never locked.
               return _StoryView(dayId: dayId, day: day, story: day.story!);
             },
           );
@@ -233,15 +220,17 @@ class _StoryViewState extends ConsumerState<_StoryView> {
             .read(daysProgressProvider)
             .value?[widget.dayId]
             ?.doneSteps
-            .contains(FlowStep.story) ??
+            .contains(FlowStep.listen) ??
         false;
     if (!alreadyDone) {
-      ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.story);
+      ref
+          .read(flowTrackerProvider)
+          .stepCompleted(widget.dayId, FlowStep.listen);
     }
     unawaited(
       ref
           .read(userRepositoryProvider)
-          .markStepDone(widget.dayId, FlowStep.story),
+          .markStepDone(widget.dayId, FlowStep.listen),
     );
     context.go('/today');
   }
