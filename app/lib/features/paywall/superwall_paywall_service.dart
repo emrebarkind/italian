@@ -30,10 +30,7 @@ class SuperwallPaywallService extends sw.PurchaseController
           ? sw.SubscriptionStatusInactive()
           : sw.SubscriptionStatusActive(
               entitlements: {
-                for (final item in active)
-                  sw.Entitlement(
-                    id: item == Entitlement.tripPass ? 'trip_pass' : 'premium',
-                  ),
+                for (final item in active) sw.Entitlement(id: item.name),
               },
             ),
     );

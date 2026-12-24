@@ -141,12 +141,7 @@ Future<BootstrapResult> bootstrap(
       } catch (_) {}
     }
     if (revenueKey.isNotEmpty) {
-      final purchases = RevenueCatPurchases(revenueKey, () async {
-        final doc = await FirebaseFirestore.instance
-            .doc('entitlements/$uid')
-            .get();
-        return (doc.data()?['tripPassUntil'] as Timestamp?)?.toDate();
-      });
+      final purchases = RevenueCatPurchases(revenueKey);
       try {
         await purchases.identify(uid).timeout(timeout);
         overrides.add(purchasesProvider.overrideWithValue(purchases));

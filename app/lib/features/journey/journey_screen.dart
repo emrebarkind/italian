@@ -49,7 +49,7 @@ class JourneyScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
             Text(
-              'Your journey',
+              'Your course',
               style: Theme.of(context).textTheme.headlineLarge,
             ),
             const SizedBox(height: 4),

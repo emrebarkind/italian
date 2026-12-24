@@ -62,96 +62,47 @@ void main() {
     expect(read.name, 'Emre');
   });
 
-  final tripProfile = UserProfile(
-    name: 'Ada',
-    reason: 'travel',
-    interests: const [],
-    measuredLevel: 'a0',
-    dailyMinutes: 5,
-    reminderTime: '08:00',
-    timezone: 'Europe/Rome',
-    streak: const StreakState.initial(),
-    path: LearningPath.trip,
-    tripCities: const ['rome', 'naples'],
-    tripDate: DateTime(2027, 5, 14),
-    biggestFear: 'fast_replies',
-    onboardingRoleplayDone: true,
-  );
-
-  test('trip fields round-trip', () async {
-    await repo.saveOnboarding(tripProfile);
+  test('saveOnboarding writes no travel fields', () async {
+    await repo.saveOnboarding(profile);
     final d = (await db.doc('users/u1').get()).data()!;
-    expect(d['path'], 'trip');
-    expect(d['tripCities'], ['rome', 'naples']);
-    expect(d['tripDate'], '2027-05-14');
-    expect(d['biggestFear'], 'fast_replies');
-    expect(d['onboardingRoleplayDone'], isTrue);
-    expect(await repo.watchProfile().first, tripProfile);
+    for (final key in ['path', 'tripCities', 'tripDate', 'biggestFear']) {
+      expect(d.containsKey(key), isFalse, reason: key);
+    }
   });
 
-  test('a trip that is not booked stores a null date', () async {
-    await repo.saveOnboarding(tripProfile.copyWith(clearTripDate: true));
-    final d = (await db.doc('users/u1').get()).data()!;
-    expect(d.containsKey('tripDate'), isTrue);
-    expect(d['tripDate'], isNull);
-    expect((await repo.watchProfile().first)!.tripDate, isNull);
-  });
-
-  test('a legacy profile without trip fields reads as general', () async {
+  test('legacy trip profile still loads', () async {
     await db.doc('users/u1').set({
-      'name': 'Old',
-      'reason': 'food',
-      'interests': ['food'],
+      'name': 'Ada',
+      'reason': 'travel',
+      'interests': <String>[],
       'measuredLevel': 'a0',
-      'dailyMinutes': 10,
-      'reminderTime': '19:00',
+      'dailyMinutes': 5,
+      'reminderTime': '08:00',
       'timezone': 'UTC',
+      'path': 'trip',
+      'tripCities': ['rome'],
+      'tripDate': '2027-05-01',
+      'biggestFear': 'emergencies',
     });
     final p = (await repo.watchProfile().first)!;
-    expect(p.path, LearningPath.general);
-    expect(p.tripCities, isEmpty);
-    expect(p.tripDate, isNull);
-    expect(p.biggestFear, isNull);
-    expect(p.onboardingRoleplayDone, isFalse);
-  });
-
-  test('an unknown path value reads as general', () async {
-    await repo.saveOnboarding(tripProfile);
-    await db.doc('users/u1').update({'path': 'cruise'});
-    expect((await repo.watchProfile().first)!.path, LearningPath.general);
-  });
-
-  test('saveOnboarding with trip fields keeps the streak', () async {
-    await repo.saveProfile(profile);
-    await repo.saveOnboarding(tripProfile);
-    final read = (await repo.watchProfile().first)!;
-    expect(read.streak, profile.streak);
-    expect(read.path, LearningPath.trip);
-  });
-
-  test('profiles differing only in trip fields are not equal', () {
-    expect(tripProfile, isNot(tripProfile.copyWith(clearTripDate: true)));
-    expect(
-      tripProfile.copyWith(onboardingRoleplayDone: false).hashCode,
-      isNot(tripProfile.hashCode),
-    );
+    expect(p.name, 'Ada');
   });
 
   test('conversion fields round-trip and default to null', () async {
-    final p = tripProfile.copyWith(
+    final p = profile.copyWith(
       selfLevel: 'few_words',
       reviewPromptAnswer: 'yes',
-      highlightedPlan: 'trip_pass',
+      highlightedPlan: 'annual',
       onboardingCompletedAt: DateTime.utc(2026, 12, 23, 9, 30),
     );
     await repo.saveOnboarding(p);
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['selfLevel'], 'few_words');
     expect(d['reviewPromptAnswer'], 'yes');
-    expect(d['highlightedPlan'], 'trip_pass');
+    expect(d['highlightedPlan'], 'annual');
     expect(d['onboardingCompletedAt'], isA<Timestamp>());
     final read = (await repo.watchProfile().first)!;
-    expect(read, p);
+    expect(read.copyWith(streak: profile.streak), p);
     expect(read.onboardingCompletedAt, DateTime.utc(2026, 12, 23, 9, 30));
 
     await db.doc('users/u2').set({
@@ -171,6 +122,11 @@ void main() {
     expect(legacy.reviewPromptAnswer, isNull);
     expect(legacy.highlightedPlan, isNull);
     expect(legacy.onboardingCompletedAt, isNull);
+    expect(legacy.onboardingRoleplayDone, isFalse);
+  });
+
+  test('profiles differing only in the roleplay flag are not equal', () {
+    expect(profile, isNot(profile.copyWith(onboardingRoleplayDone: true)));
   });
 
   test('markStepDone twice does not duplicate doneSteps', () async {

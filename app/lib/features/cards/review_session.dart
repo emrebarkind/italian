@@ -494,8 +494,8 @@ class _Celebration extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                "Complimenti! You finished Rome. Rome's stamp is in your "
-                'travel journal!',
+                "Complimenti! You finished Rome. Rome's stamp is on your "
+                'course map!',
                 style: text.titleLarge,
                 textAlign: TextAlign.center,
               ),

@@ -21,7 +21,7 @@ class AppShell extends StatelessWidget {
           NavigationDestination(
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map),
-            label: 'Journey',
+            label: 'Course',
           ),
           NavigationDestination(
             icon: Icon(Icons.wb_sunny_outlined),

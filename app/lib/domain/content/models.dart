@@ -268,9 +268,8 @@ Game? _readyGame(Map<String, dynamic>? json) {
 }
 
 /// Null elements (a dangling or unapproved reference) are skipped.
-List<String> _strings(Object? v) => List.unmodifiable(
-  (v as List?)?.whereType<String>() ?? const <String>[],
-);
+List<String> _strings(Object? v) =>
+    List.unmodifiable((v as List?)?.whereType<String>() ?? const <String>[]);
 
 /// A day of the journey. [story], [game] and [chat] are null when the
 /// referenced document is not editor-approved (the query drops it).

@@ -74,10 +74,6 @@ class UserRepository {
     'dailyMinutes': p.dailyMinutes,
     'reminderTime': p.reminderTime,
     'timezone': p.timezone,
-    'path': p.path.name,
-    'tripCities': p.tripCities,
-    'tripDate': p.tripDate == null ? null : dateOnlyString(p.tripDate!),
-    'biggestFear': p.biggestFear,
     'onboardingRoleplayDone': p.onboardingRoleplayDone,
     'selfLevel': p.selfLevel,
     'reviewPromptAnswer': p.reviewPromptAnswer,
@@ -187,7 +183,6 @@ class UserRepository {
     final s = (m['streak'] as Map<String, dynamic>?) ?? const {};
     const init = StreakState.initial();
     final last = s['lastActiveDate'] as String?;
-    final tripDate = m['tripDate'] as String?;
     return UserProfile(
       name: m['name'] as String,
       reason: m['reason'] as String,
@@ -202,10 +197,6 @@ class UserRepository {
         freezes: (s['freezes'] as num?)?.toInt() ?? init.freezes,
         lastActiveDate: last == null ? null : DateTime.parse(last),
       ),
-      path: LearningPath.values.asNameMap()[m['path']] ?? LearningPath.general,
-      tripCities: List<String>.from((m['tripCities'] as List?) ?? const []),
-      tripDate: tripDate == null ? null : DateTime.parse(tripDate),
-      biggestFear: m['biggestFear'] as String?,
       onboardingRoleplayDone: m['onboardingRoleplayDone'] as bool? ?? false,
       selfLevel: m['selfLevel'] as String?,
       reviewPromptAnswer: m['reviewPromptAnswer'] as String?,

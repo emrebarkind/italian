@@ -52,4 +52,29 @@ void main() {
     ).firstMatch(plist);
     expect(mic?.group(1), contains('Gatto'));
   });
+
+  test('no app copy mentions travel', () {
+    final travel = RegExp(
+      r'\b(trip|trips|travel\w*|tourist\w*|itinerary|before you go|'
+      r'in italy now|trip pass|passport)\b',
+      caseSensitive: false,
+    );
+    final files = [
+      File('pubspec.yaml'),
+      ...Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart')),
+    ];
+    final hits = <String>[];
+    for (final f in files) {
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        if (travel.hasMatch(lines[i])) {
+          hits.add('${f.path}:${i + 1}: ${lines[i].trim()}');
+        }
+      }
+    }
+    expect(hits, isEmpty, reason: hits.join('\n'));
+  });
 }

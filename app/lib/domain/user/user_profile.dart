@@ -2,9 +2,6 @@ import 'package:meta/meta.dart';
 
 import '../progress/streak.dart';
 
-/// Why the learner is here: an upcoming trip to Italy, or Italian in general.
-enum LearningPath { trip, general }
-
 /// Onboarding answers plus streak, stored at `users/{uid}`.
 @immutable
 class UserProfile {
@@ -17,10 +14,6 @@ class UserProfile {
     required this.reminderTime,
     required this.timezone,
     required this.streak,
-    this.path = LearningPath.general,
-    this.tripCities = const [],
-    this.tripDate,
-    this.biggestFear,
     this.onboardingRoleplayDone = false,
     this.selfLevel,
     this.reviewPromptAnswer,
@@ -43,18 +36,6 @@ class UserProfile {
   final String timezone;
   final StreakState streak;
 
-  final LearningPath path;
-
-  /// Trip city ids (`rome`, `florence`, `naples`, `milan`); empty on the
-  /// general path.
-  final List<String> tripCities;
-
-  /// Local calendar date of the trip; null when it is not booked yet.
-  final DateTime? tripDate;
-
-  /// `freeze_ordering`, `fast_replies`, `being_rude` or `emergencies`.
-  final String? biggestFear;
-
   /// The onboarding café roleplay was played to the end (or timed out).
   final bool onboardingRoleplayDone;
 
@@ -64,7 +45,7 @@ class UserProfile {
   /// `yes` or `not_yet` from the in-app review pre-prompt.
   final String? reviewPromptAnswer;
 
-  /// The plan the onboarding paywall highlighted (`trip_pass` or `annual`).
+  /// The plan the onboarding paywall highlighted (`annual`).
   final String? highlightedPlan;
 
   /// When onboarding was saved (UTC).
@@ -74,8 +55,6 @@ class UserProfile {
     String? reminderTime,
     String? timezone,
     StreakState? streak,
-    DateTime? tripDate,
-    bool clearTripDate = false,
     bool? onboardingRoleplayDone,
     String? selfLevel,
     String? reviewPromptAnswer,
@@ -90,10 +69,6 @@ class UserProfile {
     reminderTime: reminderTime ?? this.reminderTime,
     timezone: timezone ?? this.timezone,
     streak: streak ?? this.streak,
-    path: path,
-    tripCities: tripCities,
-    tripDate: clearTripDate ? null : (tripDate ?? this.tripDate),
-    biggestFear: biggestFear,
     onboardingRoleplayDone:
         onboardingRoleplayDone ?? this.onboardingRoleplayDone,
     selfLevel: selfLevel ?? this.selfLevel,
@@ -113,10 +88,6 @@ class UserProfile {
       other.reminderTime == reminderTime &&
       other.timezone == timezone &&
       other.streak == streak &&
-      other.path == path &&
-      _listEq(other.tripCities, tripCities) &&
-      other.tripDate == tripDate &&
-      other.biggestFear == biggestFear &&
       other.onboardingRoleplayDone == onboardingRoleplayDone &&
       other.selfLevel == selfLevel &&
       other.reviewPromptAnswer == reviewPromptAnswer &&
@@ -133,10 +104,6 @@ class UserProfile {
     reminderTime,
     timezone,
     streak,
-    path,
-    Object.hashAll(tripCities),
-    tripDate,
-    biggestFear,
     onboardingRoleplayDone,
     selfLevel,
     reviewPromptAnswer,

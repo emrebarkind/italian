@@ -1,4 +1,3 @@
-import '../../domain/user/trip_countdown.dart';
 import 'level_test.dart';
 
 /// One thing Gatto says. [audioAssetKey] is reserved for pre-recorded audio.
@@ -18,31 +17,11 @@ class Choice {
 
 const maxInterests = 4;
 
-const pathChoices = <Choice>[
-  Choice('trip', "I'm going to Italy"),
-  Choice('general', 'I just love Italian'),
-];
-
-/// Trip cities, multi-select (at least one). Labels come from the domain so
-/// the plan headline names them the same way.
-final cityChoices = <Choice>[
-  for (final e in tripCityNames.entries) Choice(e.key, e.value),
-];
-
-const fearChoices = <Choice>[
-  Choice('freeze_ordering', 'Freezing when I order'),
-  Choice('fast_replies', 'Not understanding fast replies'),
-  Choice('being_rude', 'Sounding rude'),
-  Choice('emergencies', 'Emergencies'),
-];
-
 const reasonChoices = <Choice>[
-  Choice('travel', 'Travel'),
   Choice('food', 'Food'),
   Choice('art', 'Art'),
   Choice('work', 'Work'),
   Choice('someone_special', 'Someone special'),
-  Choice('moving', 'Moving to Italy'),
   Choice('other', 'Other'),
 ];
 
@@ -77,22 +56,9 @@ const reminderChoices = <String>['08:00', '12:30', '19:00', '21:00'];
 
 const greeting = ScriptLine(
   'greeting',
-  "Ciao! I'm Gatto. I'll get you speaking real Italian — starting with your trip. What's your name?",
-);
-const askPath = ScriptLine(
-  'path',
-  'Are you heading to Italy soon, or learning Italian for the love of it?',
+  "Ciao! I'm Gatto. I'll teach you real Italian, step by step, through Italy's art, food and everyday life. What's your name?",
 );
 const askReason = ScriptLine('reason', 'What brings you to Italian?');
-const askCities = ScriptLine(
-  'cities',
-  'Where are you going? Pick every stop on your trip.',
-);
-const askTripDate = ScriptLine('trip_date', 'When does your trip start?');
-const askFear = ScriptLine(
-  'fear',
-  'What worries you most about speaking Italian there?',
-);
 const micPriming = ScriptLine(
   'mic_priming',
   "Let's practise right now: a 60-second order at a bar in Rome. Speaking "
@@ -105,7 +71,7 @@ const cafeIntro = ScriptLine(
 );
 const askInterests = ScriptLine(
   'interests',
-  'Dai, tell me what you love. Pick up to $maxInterests and I will build your trip around them.',
+  'Dai, tell me what you love. Pick up to $maxInterests and I will bring them into your stories and chats.',
 );
 const askSelfLevel = ScriptLine(
   'self_level',
@@ -136,9 +102,6 @@ const skipAhead = ScriptLine(
   'skip',
   'Further regions are coming soon — you can breeze through Rome.',
 );
-
-ScriptLine planLine({required List<String> cities, required int? daysUntil}) =>
-    ScriptLine('plan', planHeadline(cities: cities, daysUntil: daysUntil));
 
 ScriptLine nicePlan(String name) =>
     ScriptLine('hello', 'Piacere, $name! Lovely to meet you.');

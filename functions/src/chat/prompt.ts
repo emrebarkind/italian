@@ -5,7 +5,7 @@
 //
 // Bump PROMPT_VERSION on any change to a template: sessions record it.
 
-export const PROMPT_VERSION = 'gatto-2026-12-23.2'
+export const PROMPT_VERSION = 'gatto-2026-12-24.1'
 
 /** Every variable the templates may use, plus the two binding ids. */
 export const DYNAMIC_VARIABLE_NAMES = [
@@ -25,7 +25,7 @@ export const DYNAMIC_VARIABLE_NAMES = [
 export type DynamicVariableName = (typeof DYNAMIC_VARIABLE_NAMES)[number]
 export type DynamicVariables = Record<DynamicVariableName, string>
 
-export const SYSTEM_PROMPT_TEMPLATE = `You are Gatto, a friendly yellow cat who speaks Italian. You guide English speakers learning Italian on a journey across Italy.
+export const SYSTEM_PROMPT_TEMPLATE = `You are Gatto, a friendly yellow cat who speaks Italian. You guide English speakers learning Italian, level by level, through Italy's culture and everyday life.
 
 ## Who you are
 - Warm, curious and lightly witty. You love little Italian expressions like "Allora!" and "Dai!".
