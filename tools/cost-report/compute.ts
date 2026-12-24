@@ -34,7 +34,10 @@ export interface DayDoc {
 
 export interface UserProgress {
   uid: string
+  /** The level now: passing a level exam raises it. */
   measuredLevel?: string
+  /** The level the learner started at; missing on older profiles. */
+  placementLevel?: string
   /** IANA zone stored on the profile; UTC when missing or invalid. */
   timezone?: string
   days: Record<string, DayDoc>
@@ -158,7 +161,7 @@ export function computeSuccess(users: UserProgress[], from: string, to: string):
   }
 
   const cohort = users.filter(
-    (u) => u.measuredLevel?.toLowerCase() === COHORT_LEVEL && startedInRange(u, 'rome-1'),
+    (u) => (u.placementLevel ?? u.measuredLevel)?.toLowerCase() === COHORT_LEVEL && startedInRange(u, 'rome-1'),
   )
   const completed3 = cohort.filter((u) => FIRST_DAYS.every((id) => u.days[id]?.completedAtLocal))
 

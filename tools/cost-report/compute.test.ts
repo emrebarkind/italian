@@ -130,6 +130,38 @@ describe('computeSuccess', () => {
     expect(s.completionRate).toBeCloseTo(1 / 3)
   })
 
+  it('keeps A0 starters who have passed the A0 exam since', () => {
+    const one = { 'rome-1': { start: '2027-01-02T09:00:00Z' } }
+    const learners = Array.from({ length: 10 }, (_, i): UserProgress => ({
+      // 0-3 finish three days; 0 and 1 are A1 by now.
+      ...user(`u${i}`, i < 2 ? 'a1' : 'a0', i < 4 ? fullThree('2027-01-02') : one),
+      placementLevel: 'a0',
+    }))
+    const r = computeSuccess(learners, '2027-01-01', '2027-01-07')
+    expect(r.a0Started).toBe(10)
+    expect(r.a0Completed3).toBe(4)
+    expect(r.completionRate).toBeCloseTo(0.4)
+  })
+
+  it('leaves out a learner who started above A0, whatever the level reads now', () => {
+    const r = computeSuccess(
+      [{ ...user('x', 'a0', fullThree('2027-01-02')), placementLevel: 'b1' }],
+      '2027-01-01',
+      '2027-01-07',
+    )
+    expect(r.a0Started).toBe(0)
+  })
+
+  it('reads the current level of a profile without a starting level', () => {
+    const r = computeSuccess(
+      [user('old', 'A0', fullThree('2027-01-02')), user('older', 'a1', fullThree('2027-01-02'))],
+      '2027-01-01',
+      '2027-01-07',
+    )
+    expect(r.a0Started).toBe(1)
+    expect(r.a0Completed3).toBe(1)
+  })
+
   it('returns null rate when nobody started', () => {
     const r = computeSuccess([], '2027-01-01', '2027-01-07')
     expect(r.completionRate).toBeNull()
