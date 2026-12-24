@@ -40,8 +40,8 @@ void main() {
     bool storyDone = true,
   }) async {
     if (storyDone) {
-      await repo.markStepDone('rome-1', FlowStep.game);
-      await repo.markStepDone('rome-1', FlowStep.story);
+      await repo.markStepDone('rome-1', FlowStep.say);
+      await repo.markStepDone('rome-1', FlowStep.listen);
     }
     await t.binding.setSurfaceSize(const Size(430, 900));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -220,7 +220,7 @@ void main() {
     await t.pumpAndSettle();
 
     final days = await repo.watchDays().first;
-    expect(days['rome-1']!.doneSteps, contains(FlowStep.chat));
+    expect(days['rome-1']!.doneSteps, contains(FlowStep.use));
     expect(analytics.named('chat_end').single['reason'], 'user');
     expect(find.text('summary s1'), findsOneWidget);
   });
@@ -332,7 +332,7 @@ void main() {
     expect(find.byKey(const ValueKey('chat-limit')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('chat-finish-step')));
     await t.pumpAndSettle();
-    expect(await doneSteps(), contains('chat'));
+    expect(await doneSteps(), contains('use'));
     expect(find.text('at /today'), findsOneWidget);
   });
 
@@ -373,7 +373,7 @@ void main() {
     await pump(t);
     await t.tap(find.byKey(const ValueKey('chat-finish-step')));
     await t.pumpAndSettle();
-    expect(await doneSteps(), contains('chat'));
+    expect(await doneSteps(), contains('use'));
     expect(analytics.named('flow_step_complete'), isNotEmpty);
   });
 
@@ -394,7 +394,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('chat-end')));
     await t.pumpAndSettle();
     final days = await repo.watchDays().first;
-    expect(days['rome-1']!.doneSteps, isNot(contains(FlowStep.chat)));
+    expect(days['rome-1']!.doneSteps, isNot(contains(FlowStep.use)));
   });
 
   testWidgets('continuing by typing after a drop then ending marks the step', (
@@ -413,7 +413,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('chat-end')));
     await t.pumpAndSettle();
     final days = await repo.watchDays().first;
-    expect(days['rome-1']!.doneSteps, contains(FlowStep.chat));
+    expect(days['rome-1']!.doneSteps, contains(FlowStep.use));
   });
 
   testWidgets('hint shows the next target phrase not yet used', (t) async {
@@ -460,6 +460,6 @@ void main() {
     expect(end['mode'], 'daily');
     expect(end['reason'], 'gatto');
     expect(end['seconds'], isA<int>());
-    expect(analytics.named('flow_step_complete').single['step'], 'chat');
+    expect(analytics.named('flow_step_complete').single['step'], 'use');
   });
 }

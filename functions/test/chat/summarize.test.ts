@@ -10,7 +10,20 @@ const transcript = [
   { role: 'user' as const, text: 'Un caffè, per favore. E io voglio la conta.' },
 ]
 const feedback = { score: 76, scoreReason: 'You ordered clearly!', savedPhrases: ['Un caffè', 'Il conto'] }
-const valid = { ...feedback, usedWordIds: [], corrections: [], memories: [] }
+const valid = { ...feedback, usedWordIds: [], corrections: [], memories: [], errors: [], primaryError: null }
+const evaluated = {
+  ...valid,
+  errors: [
+    { span: 'voglio la conta', type: 'vocabulary', tag: 'wrong_noun_gender', severity: 'medium', confidence: 0.9 },
+    { span: 'io voglio', type: 'grammar', tag: 'impolite_volere', severity: 'low', confidence: 0.4 },
+  ],
+  primaryError: {
+    span: 'voglio la conta',
+    corrected: 'vorrei il conto',
+    didYouMean: 'E vorrei il conto?',
+    reasonEn: '"Il conto" is the bill; "vorrei" is the polite way to ask.',
+  },
+}
 
 function fakeClient(reply: { text?: string; stop_reason?: string }) {
   const create = vi.fn(async (_params: unknown) => ({
@@ -73,6 +86,8 @@ describe('summarize', () => {
       'score',
       'scoreReason',
       'savedPhrases',
+      'errors',
+      'primaryError',
     ])
     expect(params.output_config.format.schema.properties).toMatchObject({
       score: { type: 'integer', enum: Array.from({ length: 101 }, (_, index) => index) },
@@ -115,6 +130,8 @@ describe('summarize', () => {
         { said: 'x', better: 'y' },
       ],
       memories: ['Prefers espresso'],
+      errors: [],
+      primaryError: null,
     })
   })
 
@@ -132,5 +149,52 @@ describe('summarize', () => {
       expect(r.summary).toBeNull()
       expect(r.usage).not.toBeNull()
     }
+  })
+
+  it('keeps confident errors and the primary error with its did-you-mean', () => {
+    const r = parseSummary(evaluated, [])!
+    expect(r.errors).toEqual([evaluated.errors[0]])
+    expect(r.primaryError).toEqual(evaluated.primaryError)
+  })
+
+  it('drops a primary error that matches no kept error, never the rest', () => {
+    const r = parseSummary({ ...evaluated, errors: [evaluated.errors[1]] }, [])!
+    expect(r.errors).toEqual([])
+    expect(r.primaryError).toBeNull()
+    expect(r.savedPhrases).toEqual(feedback.savedPhrases)
+  })
+
+  it('ignores malformed errors and pronunciation judged from text', () => {
+    const r = parseSummary(
+      {
+        ...evaluated,
+        errors: [
+          { span: 'x', type: 'pronunciation', tag: 'bad_r', severity: 'low', confidence: 0.9 },
+          { span: '', type: 'grammar', tag: 't', severity: 'low', confidence: 0.9 },
+          { span: 'y', type: 'nonsense', tag: 't', severity: 'low', confidence: 0.9 },
+          'junk',
+          evaluated.errors[0],
+        ],
+      },
+      [],
+    )!
+    expect(r.errors).toEqual([evaluated.errors[0]])
+  })
+
+  it('missing evaluator fields read as no errors', () => {
+    const { errors: _e, primaryError: _p, ...old } = evaluated
+    const r = parseSummary(old, [])!
+    expect(r.errors).toEqual([])
+    expect(r.primaryError).toBeNull()
+  })
+
+  it('asks for errors and a primary error, and never for pronunciation', async () => {
+    const { client, create } = fakeClient({ text: JSON.stringify(valid) })
+    await summarize(client, { transcript, targetWords: words })
+    const params = create.mock.calls[0][0] as any
+    const schema = params.output_config.format.schema
+    expect(schema.required).toEqual(expect.arrayContaining(['errors', 'primaryError']))
+    expect(schema.properties.errors.items.properties.type.enum).not.toContain('pronunciation')
+    expect(params.system).toContain('did you mean')
   })
 })

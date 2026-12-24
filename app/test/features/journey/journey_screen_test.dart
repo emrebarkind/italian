@@ -108,7 +108,7 @@ void main() {
   });
 
   testWidgets('Rome shows seven day stops with their state', (t) async {
-    await repo.markStepDone('rome-1', FlowStep.game);
+    await repo.markStepDone('rome-1', FlowStep.say);
     await repo.completeDay('rome-1', DateTime(2026, 12, 21, 20));
     await pump(t);
     for (var n = 1; n <= 7; n++) {

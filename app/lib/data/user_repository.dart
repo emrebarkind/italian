@@ -12,9 +12,20 @@ import '../domain/user/user_profile.dart';
 /// A stored card: its SM-2 schedule plus where it was learned.
 @immutable
 class StoredCard {
-  const StoredCard(this.schedule, this.source);
+  const StoredCard(
+    this.schedule,
+    this.source, {
+    this.kind = CardKind.word,
+    this.front,
+    this.back,
+  });
   final CardSchedule schedule;
   final CardSource source;
+  final CardKind kind;
+
+  /// Pattern cards only: the better sentence and the learner's own words.
+  final String? front;
+  final String? back;
 }
 
 /// What the user has done on one day of the journey.
@@ -121,7 +132,7 @@ class UserRepository {
               started: d.data().containsKey('startedAt'),
               doneSteps: {
                 for (final n in (d.data()['doneSteps'] as List?) ?? const [])
-                  FlowStep.values.byName(n as String),
+                  ?flowStepFromStored(n as String),
               },
               completedAtLocal: d.data()['completedAtLocal'] == null
                   ? null
@@ -139,7 +150,8 @@ class UserRepository {
         'repetitions': c.repetitions,
         'due': Timestamp.fromDate(c.due),
         'source': source.name,
-      });
+        // Merge: a pattern card keeps its kind, front and back.
+      }, SetOptions(merge: true));
 
   Stream<List<StoredCard>> watchCards() => _user
       .collection('cards')
@@ -156,6 +168,11 @@ class UserRepository {
                 due: (d['due'] as Timestamp).toDate().toUtc(),
               ),
               CardSource.values.byName(d['source'] as String),
+              kind: d.data()['kind'] == 'pattern'
+                  ? CardKind.pattern
+                  : CardKind.word,
+              front: d.data()['front'] as String?,
+              back: d.data()['back'] as String?,
             ),
         ],
       );
@@ -176,6 +193,35 @@ class UserRepository {
             ),
         ],
       );
+
+  /// The learner's latest chat correction of the last 7 days: the
+  /// evaluator's primary error when there is one, else the first correction.
+  Future<({String said, String better})?> latestCorrection(DateTime now) async {
+    final since = now.toUtc().subtract(const Duration(days: 7));
+    final q = await _user
+        .collection('chatSessions')
+        .where('startedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+        .orderBy('startedAt', descending: true)
+        .limit(5)
+        .get();
+    for (final d in q.docs) {
+      final summary = d.data()['summary'];
+      if (summary is! Map) continue;
+      final p = summary['primaryError'];
+      if (p is Map && p['span'] is String && p['corrected'] is String) {
+        return (said: p['span'] as String, better: p['corrected'] as String);
+      }
+      final corrections = summary['corrections'];
+      if (corrections is List) {
+        for (final c in corrections) {
+          if (c is Map && c['said'] is String && c['better'] is String) {
+            return (said: c['said'] as String, better: c['better'] as String);
+          }
+        }
+      }
+    }
+    return null;
+  }
 
   Future<void> deleteMemory(String id) =>
       _user.collection('memories').doc(id).delete();

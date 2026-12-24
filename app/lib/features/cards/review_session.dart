@@ -10,13 +10,15 @@ import '../../data/user_repository.dart';
 import '../../domain/cards/sm2.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/streak.dart';
+import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
 import '../journey/journey_progress.dart';
 import '../me/region_stamp.dart';
 import '../story/narration_controller.dart';
 import '../../domain/content/models.dart';
 
-typedef _Item = ({StoredCard card, Word word});
+/// A due card and its word (null for a pattern card).
+typedef _Item = ({StoredCard card, Word? word});
 
 /// Reviews the cards due today. Launched from the daily flow with [dayId], it
 /// also completes the review step and the day when it ends.
@@ -72,9 +74,13 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     final words = await ref.read(wordsByIdProvider.future);
     final byId = {for (final c in stored) c.schedule.cardId: c};
     final due = dueToday([for (final c in stored) c.schedule], now);
+    bool isPattern(StoredCard c) =>
+        c.kind == CardKind.pattern && c.front != null && c.back != null;
     final items = <_Item>[
       for (final s in due)
-        if (words[s.cardId] != null)
+        if (isPattern(byId[s.cardId]!))
+          (card: byId[s.cardId]!, word: null)
+        else if (words[s.cardId] != null)
           (card: byId[s.cardId]!, word: words[s.cardId]!),
     ];
     // A due card whose word did not load must not look like "nothing due":
@@ -137,9 +143,9 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     if (dayId != null) {
       record = true;
       if (!already) {
-        unawaited(repo.markStepDone(dayId, FlowStep.review));
+        unawaited(repo.markStepDone(dayId, FlowStep.keep));
         unawaited(repo.completeDay(dayId, now));
-        tracker.stepCompleted(dayId, FlowStep.review);
+        tracker.stepCompleted(dayId, FlowStep.keep);
         tracker.dayCompleted(dayId);
       }
     } else if (_reviewed > 0) {
@@ -253,7 +259,10 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
           position: '${_index + 1} / ${_queue.length}',
           flipped: _flipped,
           onFlip: () => setState(() => _flipped = true),
-          onAudio: () => _playAudio(_queue[_index].word),
+          onAudio: () {
+            final word = _queue[_index].word;
+            if (word != null) _playAudio(word);
+          },
           onGrade: _grade,
         );
       case _Phase.caughtUp || _Phase.done when !_finished:
@@ -330,6 +339,15 @@ class _CardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final word = item.word;
+    if (word == null) {
+      return _PatternCardView(
+        card: item.card,
+        position: position,
+        flipped: flipped,
+        onFlip: onFlip,
+        grades: flipped ? _grades(onGrade) : const SizedBox(height: 40),
+      );
+    }
     final italian = word.article == null
         ? word.italian
         : '${word.article} ${word.italian}';
@@ -416,36 +434,112 @@ class _CardView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          if (flipped)
-            Row(
-              children: [
-                for (final g in ReviewGrade.values)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: FilledButton(
-                        key: ValueKey('grade-${g.name}'),
-                        onPressed: () => onGrade(g),
-                        // Four buttons share a 375 pt row: keep the side
-                        // padding small and shrink, never wrap, the label.
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            '${g.name[0].toUpperCase()}${g.name.substring(1)}',
-                            maxLines: 1,
-                            softWrap: false,
-                          ),
-                        ),
-                      ),
+          if (flipped) _grades(onGrade) else const SizedBox(height: 40),
+        ],
+      ),
+    );
+  }
+}
+
+/// The four grade buttons under a flipped card.
+Widget _grades(void Function(ReviewGrade) onGrade) => Row(
+  children: [
+    for (final g in ReviewGrade.values)
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FilledButton(
+            key: ValueKey('grade-${g.name}'),
+            onPressed: () => onGrade(g),
+            // Four buttons share a 375 pt row: keep the side
+            // padding small and shrink, never wrap, the label.
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${g.name[0].toUpperCase()}${g.name.substring(1)}',
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+  ],
+);
+
+/// A pattern card: the learner's mistake on the front, the better
+/// sentence on the back.
+class _PatternCardView extends StatelessWidget {
+  const _PatternCardView({
+    required this.card,
+    required this.position,
+    required this.flipped,
+    required this.onFlip,
+    required this.grades,
+  });
+
+  final StoredCard card;
+  final String position;
+  final bool flipped;
+  final VoidCallback onFlip;
+  final Widget grades;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          Text(position, style: text.labelLarge),
+          const SizedBox(height: 12),
+          Expanded(
+            child: GestureDetector(
+              key: const ValueKey('card-front'),
+              behavior: HitTestBehavior.opaque,
+              onTap: flipped ? null : onFlip,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: RegionPalette.rome.accentSoft,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'You said: ${card.back}',
+                      style: text.titleMedium,
+                      textAlign: TextAlign.center,
                     ),
-                  ),
-              ],
-            )
-          else
-            const SizedBox(height: 40),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Say it better',
+                      style: text.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    if (flipped) ...[
+                      const Divider(height: 32),
+                      Text(
+                        card.front!,
+                        style: text.headlineLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 12),
+                      Text('Tap to flip', style: text.bodySmall),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          grades,
         ],
       ),
     );

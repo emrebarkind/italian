@@ -184,3 +184,11 @@ final timePickerProvider =
           (context, initial) =>
               showTimePicker(context: context, initialTime: initial),
     );
+
+/// The latest chat correction (7 days) Gatto opens the day with.
+final latestCorrectionProvider =
+    FutureProvider<({String said, String better})?>(
+      (ref) => ref
+          .watch(userRepositoryProvider)
+          .latestCorrection(ref.watch(nowProvider)()),
+    );

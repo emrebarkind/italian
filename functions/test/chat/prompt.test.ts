@@ -13,7 +13,7 @@ const vars = (t: string) => [...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
 
 describe('Gatto prompt', () => {
   it('system prompt and first message match the snapshot', () => {
-    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-24.1"`)
+    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-24.3"`)
     expect(SYSTEM_PROMPT_TEMPLATE).not.toMatch(/journey across Italy/)
     expect(SYSTEM_PROMPT_TEMPLATE).toContain('Gatto, a friendly yellow cat who speaks Italian')
     expect(SYSTEM_PROMPT_TEMPLATE).toMatchSnapshot()
@@ -126,5 +126,41 @@ describe('Gatto prompt', () => {
     expect(dv.memories).toMatch(/nothing yet/i)
     expect(dv.italian_ratio).toBe('mostly Italian')
     expect(dv.scenario).toMatch(/free chat/i)
+  })
+
+  it('learning goal and recent mistakes are passed as fenced data', () => {
+    expect(SYSTEM_PROMPT_TEMPLATE).toContain('{{learning_goal}}')
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/<recent_mistakes>\s*\{\{recent_mistakes\}\}\s*<\/recent_mistakes>/)
+    const base = {
+      uid: 'u1', sessionId: 's1', scenario: null, memories: [],
+      profile: { name: 'Ada', measuredLevel: 'A1', interests: [] },
+    }
+    const dv = buildDynamicVariables({
+      ...base,
+      learningGoal: 'family_roots',
+      recentMistakes: Array.from({ length: 8 }, (_, i) => ({ said: `sbagliato ${i} ${'x'.repeat(60)}`, better: `giusto ${i}` })),
+    })
+    expect(dv.learning_goal).toBe('Family and roots')
+    const lines = dv.recent_mistakes.split('\n')
+    expect(lines.length).toBeLessThanOrEqual(5)
+    expect(dv.recent_mistakes.length).toBeLessThanOrEqual(400)
+    expect(lines[0]).toMatch(/^- "sbagliato 0 x+" -> "giusto 0"$/)
+    const none = buildDynamicVariables(base)
+    expect(none.recent_mistakes).toBe('(none yet)')
+    expect(none.learning_goal).toBe('Personal growth')
+  })
+
+  it("today's grammar focus reaches Gatto", () => {
+    expect(SYSTEM_PROMPT_TEMPLATE).toContain('{{grammar_focus}}')
+    const base = {
+      uid: 'u1', sessionId: 's1', memories: [],
+      profile: { name: 'Ada', measuredLevel: 'A0', interests: [] },
+    }
+    const scenario = {
+      gattoRole: 'A friend', userTask: 'Describe it.', targetWords: [], targetPhrases: [], cultureNotes: [],
+      grammarFocus: "c'è / ci sono",
+    }
+    expect(buildDynamicVariables({ ...base, scenario }).grammar_focus).toBe("c'è / ci sono")
+    expect(buildDynamicVariables({ ...base, scenario: null }).grammar_focus).toBe('(none today)')
   })
 })

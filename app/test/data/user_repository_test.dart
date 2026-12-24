@@ -138,21 +138,38 @@ void main() {
     expect(profile, isNot(profile.copyWith(onboardingRoleplayDone: true)));
   });
 
+  test('old step names still count as done', () async {
+    await db.doc('users/u1/days/rome-1').set({
+      'doneSteps': ['game', 'story', 'chat', 'review'],
+    });
+    await db.doc('users/u1/days/rome-2').set({
+      'doneSteps': ['unknown'],
+    });
+    final days = await repo.watchDays().first;
+    expect(days['rome-1']!.doneSteps, {
+      FlowStep.say,
+      FlowStep.listen,
+      FlowStep.use,
+      FlowStep.keep,
+    });
+    expect(days['rome-2']!.doneSteps, isEmpty);
+  });
+
   test('markStepDone twice does not duplicate doneSteps', () async {
-    await repo.markStepDone('day-1', FlowStep.game);
-    await repo.markStepDone('day-1', FlowStep.game);
-    await repo.markStepDone('day-1', FlowStep.story);
+    await repo.markStepDone('day-1', FlowStep.say);
+    await repo.markStepDone('day-1', FlowStep.say);
+    await repo.markStepDone('day-1', FlowStep.listen);
     final doc = await db.doc('users/u1/days/day-1').get();
-    expect(doc.data()!['doneSteps'], ['game', 'story']);
+    expect(doc.data()!['doneSteps'], ['say', 'listen']);
   });
 
   test(
     'markStepDone works without a prior document and is write-only',
     () async {
       expect((await db.doc('users/u1/days/new').get()).exists, isFalse);
-      await repo.markStepDone('new', FlowStep.review);
+      await repo.markStepDone('new', FlowStep.keep);
       final data = (await db.doc('users/u1/days/new').get()).data()!;
-      expect(data['doneSteps'], ['review']);
+      expect(data['doneSteps'], ['keep']);
       expect(data.containsKey('startedAt'), isFalse);
     },
   );
@@ -162,10 +179,10 @@ void main() {
     final first = (await db.doc('users/u1/days/day-1').get())
         .data()!['startedAt'];
     expect(first, isA<Timestamp>());
-    await repo.markStepDone('day-1', FlowStep.story);
+    await repo.markStepDone('day-1', FlowStep.listen);
     final data = (await db.doc('users/u1/days/day-1').get()).data()!;
     expect(data['startedAt'], first);
-    expect(data['doneSteps'], ['story']);
+    expect(data['doneSteps'], ['listen']);
   });
 
   test('completeDay rejects UTC DateTime', () {
@@ -201,6 +218,91 @@ void main() {
     },
   );
 
+  test('old cards without kind load as word cards', () async {
+    await db.doc('users/u1/cards/w_ciao').set({
+      'cardId': 'w_ciao',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'game',
+    });
+    final card = (await repo.watchCards().first).single;
+    expect(card.kind, CardKind.word);
+    expect(card.front, isNull);
+  });
+
+  test('pattern cards keep front and back through grading', () async {
+    await db.doc('users/u1/cards/p_abc').set({
+      'cardId': 'p_abc',
+      'kind': 'pattern',
+      'front': 'Vorrei un caffè',
+      'back': 'io voglio un caffè',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'chat',
+    });
+    var card = (await repo.watchCards().first).single;
+    expect(card.kind, CardKind.pattern);
+    expect(card.front, 'Vorrei un caffè');
+    expect(card.back, 'io voglio un caffè');
+    await repo.upsertCard(
+      CardSchedule(
+        cardId: 'p_abc',
+        ease: 2.6,
+        intervalDays: 1,
+        repetitions: 1,
+        due: DateTime.utc(2026, 12, 22),
+      ),
+      CardSource.chat,
+    );
+    card = (await repo.watchCards().first).single;
+    expect(card.kind, CardKind.pattern);
+    expect(card.front, 'Vorrei un caffè');
+    expect(card.schedule.repetitions, 1);
+  });
+
+  test(
+    'the latest correction of the last 7 days, primary error first',
+    () async {
+      final now = DateTime.utc(2026, 12, 24, 9);
+      Future<void> session(String id, DateTime at, Map<String, dynamic> s) =>
+          db.doc('users/u1/chatSessions/$id').set({
+            'status': 'ended',
+            'startedAt': Timestamp.fromDate(at),
+            'summary': s,
+          });
+      await session('old', DateTime.utc(2026, 12, 10), {
+        'corrections': [
+          {'said': 'vecchio', 'better': 'old'},
+        ],
+      });
+      expect(await repo.latestCorrection(now), isNull);
+      await session('a', DateTime.utc(2026, 12, 22), {
+        'corrections': [
+          {'said': 'la conta', 'better': 'il conto'},
+        ],
+      });
+      await session('b', DateTime.utc(2026, 12, 23), {
+        'corrections': [
+          {'said': 'x', 'better': 'y'},
+        ],
+        'primaryError': {
+          'span': 'io voglio',
+          'corrected': 'vorrei',
+          'didYouMean': 'Vorrei un caffè?',
+          'reasonEn': 'Polite.',
+        },
+      });
+      expect(await repo.latestCorrection(now), (
+        said: 'io voglio',
+        better: 'vorrei',
+      ));
+    },
+  );
+
   test('deleteMemory removes it from watchMemories', () async {
     await db.collection('users/u1/memories').doc('m1').set({
       'fact': 'Has a dog',
@@ -228,20 +330,20 @@ void main() {
 
     test('reads started, doneSteps and completedAtLocal per day', () async {
       await repo.startDay('rome-1');
-      await repo.markStepDone('rome-1', FlowStep.game);
-      await repo.markStepDone('rome-1', FlowStep.story);
-      await repo.markStepDone('rome-2', FlowStep.game);
+      await repo.markStepDone('rome-1', FlowStep.say);
+      await repo.markStepDone('rome-1', FlowStep.listen);
+      await repo.markStepDone('rome-2', FlowStep.say);
       await repo.completeDay('rome-1', DateTime(2026, 12, 22, 21, 5, 7));
 
       final days = await repo.watchDays().first;
       expect(days['rome-1']!.started, isTrue);
-      expect(days['rome-1']!.doneSteps, {FlowStep.game, FlowStep.story});
+      expect(days['rome-1']!.doneSteps, {FlowStep.say, FlowStep.listen});
       expect(
         days['rome-1']!.completedAtLocal,
         DateTime(2026, 12, 22, 21, 5, 7),
       );
       expect(days['rome-2']!.started, isFalse);
-      expect(days['rome-2']!.doneSteps, {FlowStep.game});
+      expect(days['rome-2']!.doneSteps, {FlowStep.say});
       expect(days['rome-2']!.completedAtLocal, isNull);
     });
   });

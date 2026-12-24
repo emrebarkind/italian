@@ -9,6 +9,7 @@ describe('SanityContentSource', () => {
     const fetchImpl = vi.fn(async (_url: string) =>
       ok({
         result: {
+          grammarFocus: "c'è / ci sono",
           chat: {
             gattoRole: 'Barista',
             userTask: 'Order',
@@ -29,6 +30,8 @@ describe('SanityContentSource', () => {
     const q = url.searchParams.get('query')!
     expect(q).toContain('"gattoRole": giuliaRole')
     expect(s?.gattoRole).toBe('Barista')
+    expect(s?.grammarFocus).toBe("c'è / ci sono")
+    expect(q).toContain('grammarFocus')
     expect(q.match(/status == "approved"/g)?.length).toBe(4)
   })
 

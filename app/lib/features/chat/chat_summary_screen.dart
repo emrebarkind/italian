@@ -201,6 +201,28 @@ class _SummaryView extends StatelessWidget {
                 ),
             ],
           ),
+        if (summary.primaryError case final e?) ...[
+          const SizedBox(height: 24),
+          Card(
+            key: const ValueKey('summary-did-you-mean'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('You said: ${e.span}', style: text.bodyMedium),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Did you mean "${e.didYouMean}"',
+                    style: text.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(e.reasonEn, style: text.bodyMedium),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         Text('Corrections', style: text.titleLarge),
         const SizedBox(height: 8),

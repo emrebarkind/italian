@@ -128,6 +128,36 @@ void main() {
     expect(find.text('All caught up'), findsOneWidget);
   });
 
+  testWidgets('a pattern card shows the mistake, then the better version', (
+    t,
+  ) async {
+    await saveProfile();
+    await db.doc('users/u1/cards/p_abc').set({
+      'cardId': 'p_abc',
+      'kind': 'pattern',
+      'front': 'Vorrei un caffè',
+      'back': 'io voglio un caffè',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'chat',
+    });
+    await pump(t);
+    expect(find.text('1 / 1'), findsOneWidget);
+    expect(find.text('You said: io voglio un caffè'), findsOneWidget);
+    expect(find.text('Say it better'), findsOneWidget);
+    expect(find.text('Vorrei un caffè'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('card-front')));
+    await settle(t);
+    expect(find.text('Vorrei un caffè'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('grade-good')));
+    await settle(t);
+    final doc = (await db.doc('users/u1/cards/p_abc').get()).data()!;
+    expect(doc['repetitions'], 1);
+    expect(doc['kind'], 'pattern');
+  });
+
   testWidgets('card not yet due is not shown', (t) async {
     await saveProfile();
     await repo.upsertCard(
@@ -220,7 +250,7 @@ void main() {
     await settle(t);
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
     final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
-    expect(day['doneSteps'], contains('review'));
+    expect(day['doneSteps'], contains('keep'));
   });
 
   testWidgets('revisiting a completed day shows no celebration or stamp', (
@@ -359,7 +389,7 @@ void main() {
     await pump(t, dayId: 'rome-1');
     await gradeGood(t);
     final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
-    expect(day['doneSteps'], contains('review'));
+    expect(day['doneSteps'], contains('keep'));
     expect(day['completedAtLocal'], now.toIso8601String());
     final s = (await profileData())['streak'] as Map<String, dynamic>;
     expect(s['current'], 1);
@@ -375,7 +405,7 @@ void main() {
     await saveProfile();
     await pump(t, dayId: 'rome-2');
     final day = (await db.doc('users/u1/days/rome-2').get()).data()!;
-    expect(day['doneSteps'], contains('review'));
+    expect(day['doneSteps'], contains('keep'));
     expect(day['completedAtLocal'], isNotNull);
     expect((await profileData())['streak']['current'], 1);
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
@@ -409,7 +439,7 @@ void main() {
     );
   });
 
-  test('FlowStep.review exists', () => expect(FlowStep.review.name, 'review'));
+  test('FlowStep.keep exists', () => expect(FlowStep.keep.name, 'keep'));
 
   testWidgets('completing the day logs flow_step_complete and day_complete', (
     t,
@@ -418,7 +448,7 @@ void main() {
     await addCard('w_ciao');
     await pump(t, dayId: 'rome-1');
     await gradeGood(t);
-    expect(analytics.named('flow_step_complete').single['step'], 'review');
+    expect(analytics.named('flow_step_complete').single['step'], 'keep');
     final done = analytics.named('day_complete');
     expect(done, hasLength(1));
     expect(done.single['day'], 'rome-1');

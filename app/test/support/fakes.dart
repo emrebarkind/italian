@@ -21,6 +21,7 @@ class FakeContentRepository implements ContentRepository {
     this.gameOverride,
     this.failDay = false,
     this.wordsWithoutMedia = false,
+    this.withNotice = false,
     Set<int>? failDays,
     Set<int>? notApprovedDays,
   }) : failDays = failDays ?? {},
@@ -33,6 +34,10 @@ class FakeContentRepository implements ContentRepository {
 
   /// Strips `audioUrl` and `imageUrl` from every word, like live day 1.
   final bool wordsWithoutMedia;
+
+  /// Keeps the fixture's notice and patterns (five-step day). Off by
+  /// default: most tests use a day without a Notice step.
+  final bool withNotice;
 
   /// While true, `day()` throws like an offline fetch.
   bool failDay;
@@ -93,6 +98,9 @@ class FakeContentRepository implements ContentRepository {
       story: story,
       game: dropGame ? null : (gameOverride ?? base.game),
       chat: base.chat,
+      grammarFocus: withNotice ? base.grammarFocus : null,
+      notice: withNotice ? base.notice : null,
+      patterns: withNotice ? base.patterns : const [],
     );
   }
 }

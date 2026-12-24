@@ -205,4 +205,23 @@ describe('createChatSession', () => {
     const r = await createChatSession(deps, uid, { mode: 'free' })
     expect(r.dynamicVariables.memories).toBe('- Has a dog called Pippo')
   })
+
+  it('passes the learning goal and up to 5 recent mistakes, newest first', async () => {
+    await db.doc(`users/${uid}`).update({ goal: 'work' })
+    for (let i = 0; i < 4; i++) {
+      await db.collection(`users/${uid}/chatSessions`).doc(`old${i}`).set({
+        status: 'ended',
+        startedAt: new Date(Date.UTC(2026, 11, 10 + i)),
+        summary: { corrections: [
+          { said: `a${i}`, better: `b${i}` },
+          { said: `c${i}`, better: `d${i}` },
+        ] },
+      })
+    }
+    const r = await createChatSession(deps, uid, { mode: 'free' })
+    expect(r.dynamicVariables.learning_goal).toBe('Work')
+    const lines = r.dynamicVariables.recent_mistakes.split('\n')
+    expect(lines).toHaveLength(5)
+    expect(lines[0]).toBe('- "a3" -> "b3"')
+  })
 })

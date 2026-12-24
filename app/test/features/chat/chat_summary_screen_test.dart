@@ -134,4 +134,50 @@ void main() {
     await t.pump();
     expect(find.byKey(const ValueKey('summary-none')), findsOneWidget);
   });
+
+  testWidgets('the primary error shows as "Did you mean …?" with its reason', (
+    t,
+  ) async {
+    await pump(t);
+    api
+        .session('s1')
+        .add(
+          ChatSessionDoc.fromMap({
+            'status': 'ended',
+            'summary': {
+              'score': 70,
+              'scoreReason': 'Good try!',
+              'corrections': [
+                {'said': 'la conta', 'better': 'il conto'},
+              ],
+              'primaryError': {
+                'span': 'la conta',
+                'corrected': 'il conto',
+                'didYouMean': 'Vorrei il conto?',
+                'reasonEn': 'The bill is "il conto".',
+              },
+            },
+          }),
+        );
+    await t.pump();
+    final card = find.byKey(const ValueKey('summary-did-you-mean'));
+    await t.scrollUntilVisible(card, 120);
+    expect(find.text('Did you mean "Vorrei il conto?"'), findsOneWidget);
+    expect(find.text('The bill is "il conto".'), findsOneWidget);
+    expect(find.text('You said: la conta'), findsOneWidget);
+  });
+
+  testWidgets('no primary error, no did-you-mean card', (t) async {
+    await pump(t);
+    api
+        .session('s1')
+        .add(
+          ChatSessionDoc.fromMap({
+            'status': 'ended',
+            'summary': {'score': 95, 'scoreReason': 'Bravo!'},
+          }),
+        );
+    await t.pump();
+    expect(find.byKey(const ValueKey('summary-did-you-mean')), findsNothing);
+  });
 }

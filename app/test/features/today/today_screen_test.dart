@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
+import 'package:viaggio/features/today/step_card.dart';
 import 'package:viaggio/features/today/today_screen.dart';
 
 import '../../support/fakes.dart';
@@ -83,19 +85,47 @@ void main() {
 
   String location() => router.state.uri.path;
 
-  testWidgets('shows day 1 with four step cards; only Game is open', (t) async {
+  testWidgets('a day without notice: four cards, only Listen is open', (
+    t,
+  ) async {
     await saveProfile();
     await pump(t);
     expect(find.text('Ciao, Roma!'), findsWidgets);
-    for (final k in ['game', 'story', 'chat', 'review']) {
+    for (final k in ['listen', 'say', 'use', 'keep']) {
       expect(find.byKey(ValueKey('step-$k')), findsOneWidget);
     }
-    await t.tap(find.byKey(const ValueKey('step-story')));
+    expect(find.byKey(const ValueKey('step-notice')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('step-say')));
     await t.pumpAndSettle();
     expect(location(), '/');
-    await t.tap(find.byKey(const ValueKey('step-game')));
+    await t.tap(find.byKey(const ValueKey('step-listen')));
     await t.pumpAndSettle();
-    expect(location(), '/day/rome-1/game');
+    expect(location(), '/day/rome-1/story');
+  });
+
+  testWidgets('a day with notice: Listen, Notice, Say, Use, Keep', (t) async {
+    await saveProfile();
+    await repo.markStepDone('rome-1', FlowStep.listen);
+    await pump(t, content: FakeContentRepository(withNotice: true));
+    final keys = t
+        .widgetList<StepCard>(find.byType(StepCard))
+        .map((c) => (c.key! as ValueKey<String>).value)
+        .toList();
+    expect(keys, [
+      'step-listen',
+      'step-notice',
+      'step-say',
+      'step-use',
+      'step-keep',
+    ]);
+    expect(find.text('Listen'), findsOneWidget);
+    expect(find.text('Notice'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('step-say')));
+    await t.pumpAndSettle();
+    expect(location(), '/');
+    await t.tap(find.byKey(const ValueKey('step-notice')));
+    await t.pumpAndSettle();
+    expect(location(), '/day/rome-1/notice');
   });
 
   testWidgets('word match step copy does not promise pictures', (t) async {
@@ -122,35 +152,35 @@ void main() {
     expect(find.text('Find the words in the painting'), findsOneWidget);
   });
 
-  testWidgets('with game done only Story is tappable', (t) async {
+  testWidgets('with Listen done only Say is tappable', (t) async {
     await saveProfile();
     await repo.startDay('rome-1');
-    await repo.markStepDone('rome-1', FlowStep.game);
+    await repo.markStepDone('rome-1', FlowStep.listen);
     await pump(t);
-    for (final k in ['game', 'chat', 'review']) {
+    for (final k in ['listen', 'use', 'keep']) {
       await t.tap(find.byKey(ValueKey('step-$k')));
       await t.pumpAndSettle();
       expect(location(), '/', reason: k);
     }
-    await t.tap(find.byKey(const ValueKey('step-story')));
+    await t.tap(find.byKey(const ValueKey('step-say')));
     await t.pumpAndSettle();
-    expect(location(), '/day/rome-1/story');
+    expect(location(), '/day/rome-1/game');
   });
 
   testWidgets('startDay runs once, on the first open only', (t) async {
     await saveProfile();
     await pump(t);
-    await t.tap(find.byKey(const ValueKey('step-game')));
+    await t.tap(find.byKey(const ValueKey('step-listen')));
     await t.pumpAndSettle();
     var data = (await db.doc('users/u1/days/rome-1').get()).data()!;
     expect(data['startedAt'], isNotNull);
 
     // Day already has progress: opening a step must not rewrite startedAt.
     await db.doc('users/u1/days/rome-1').set({'startedAt': 'sentinel'});
-    await repo.markStepDone('rome-1', FlowStep.game);
+    await repo.markStepDone('rome-1', FlowStep.listen);
     router.go('/');
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('step-story')));
+    await t.tap(find.byKey(const ValueKey('step-say')));
     await t.pumpAndSettle();
     data = (await db.doc('users/u1/days/rome-1').get()).data()!;
     expect(data['startedAt'], 'sentinel');
@@ -206,11 +236,11 @@ void main() {
 
   testWidgets('review step opens the review session for its day', (t) async {
     await saveProfile();
-    await repo.markStepDone('rome-1', FlowStep.game);
-    await repo.markStepDone('rome-1', FlowStep.story);
-    await repo.markStepDone('rome-1', FlowStep.chat);
+    await repo.markStepDone('rome-1', FlowStep.say);
+    await repo.markStepDone('rome-1', FlowStep.listen);
+    await repo.markStepDone('rome-1', FlowStep.use);
     await pump(t);
-    await t.tap(find.byKey(const ValueKey('step-review')));
+    await t.tap(find.byKey(const ValueKey('step-keep')));
     await t.pumpAndSettle();
     expect(router.state.uri.toString(), '/review?dayId=rome-1');
   });
@@ -221,9 +251,9 @@ void main() {
     await pump(t);
     expect(find.text('Day 2'), findsOneWidget);
     expect(find.text('Come back tomorrow'), findsNothing);
-    await t.tap(find.byKey(const ValueKey('step-game')));
+    await t.tap(find.byKey(const ValueKey('step-listen')));
     await t.pumpAndSettle();
-    expect(location(), '/day/rome-2/game');
+    expect(location(), '/day/rome-2/story');
   });
 
   testWidgets('left open past midnight: the next day unlocks by itself', (
@@ -306,7 +336,7 @@ void main() {
       find.text("Today's chapter isn't ready yet \u2014 check back soon."),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('step-game')), findsNothing);
+    expect(find.byKey(const ValueKey('step-say')), findsNothing);
     expect(find.byKey(const ValueKey('review-entry')), findsOneWidget);
     expect((await db.collection('users/u1/days').get()).docs, isEmpty);
   });
@@ -319,23 +349,23 @@ void main() {
       find.text("Can't load today's chapter. Check your connection."),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('step-game')), findsNothing);
+    expect(find.byKey(const ValueKey('step-say')), findsNothing);
     expect(find.byKey(const ValueKey('review-entry')), findsOneWidget);
     final before = content.dayCalls;
     content.failDay = false;
     await t.tap(find.byKey(const ValueKey('day-retry')));
     await t.pumpAndSettle();
     expect(content.dayCalls, greaterThan(before));
-    expect(find.byKey(const ValueKey('step-game')), findsOneWidget);
+    expect(find.byKey(const ValueKey('step-say')), findsOneWidget);
   });
 
   testWidgets('opening a step logs flow_step_start', (t) async {
     await saveProfile();
     await pump(t);
-    await t.tap(find.byKey(const ValueKey('step-game')));
+    await t.tap(find.byKey(const ValueKey('step-listen')));
     await t.pumpAndSettle();
     expect(analytics.named('flow_step_start'), [
-      {'day': 'rome-1', 'step': 'game'},
+      {'day': 'rome-1', 'step': 'listen'},
     ]);
   });
 
@@ -343,9 +373,9 @@ void main() {
     t,
   ) async {
     await saveProfile();
-    await repo.markStepDone('rome-1', FlowStep.game);
+    await repo.markStepDone('rome-1', FlowStep.say);
     await pump(t);
-    await t.tap(find.byKey(const ValueKey('step-game')));
+    await t.tap(find.byKey(const ValueKey('step-say')));
     await t.pumpAndSettle();
     expect(analytics.named('flow_step_start'), isEmpty);
   });
@@ -355,5 +385,34 @@ void main() {
     await pump(t);
     expect(find.byKey(const ValueKey('italy-now-entry')), findsNothing);
     expect(find.text('In Italy Now'), findsNothing);
+  });
+
+  testWidgets('Today opens with Gatto: a recent mistake, else a hello', (
+    t,
+  ) async {
+    await saveProfile();
+    await pump(t);
+    expect(find.text('Ciao Emre! Pronto?'), findsOneWidget);
+  });
+
+  testWidgets('Today opens with the latest correction', (t) async {
+    await saveProfile();
+    await db.doc('users/u1/chatSessions/s1').set({
+      'status': 'ended',
+      'startedAt': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'summary': {
+        'corrections': [
+          {'said': 'la conta', 'better': 'il conto'},
+        ],
+      },
+    });
+    await pump(t);
+    expect(
+      find.text(
+        'Ciao Emre! Last time you said "la conta". '
+        'Let\'s try "il conto" again today.',
+      ),
+      findsOneWidget,
+    );
   });
 }

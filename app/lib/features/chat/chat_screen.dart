@@ -81,7 +81,11 @@ class ChatScreen extends ConsumerWidget {
                   : const Center(child: CircularProgressIndicator());
             }
             final done = progress.value?[id]?.doneSteps ?? const <FlowStep>{};
-            if (!isStepUnlocked(FlowStep.chat, done)) {
+            if (!isStepUnlocked(
+              FlowStep.use,
+              done,
+              steps: stepsFor(hasNotice: day.notice != null),
+            )) {
               return _Locked(focusWordId: focusWordId);
             }
             final scenario = day.chat;
@@ -387,17 +391,17 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     final dayId = widget.dayId;
     if (widget.mode != ChatMode.daily || dayId == null) return;
     unawaited(
-      ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.chat),
+      ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.use),
     );
     final alreadyDone =
         ref
             .read(daysProgressProvider)
             .value?[dayId]
             ?.doneSteps
-            .contains(FlowStep.chat) ??
+            .contains(FlowStep.use) ??
         false;
     if (!alreadyDone) {
-      ref.read(flowTrackerProvider).stepCompleted(dayId, FlowStep.chat);
+      ref.read(flowTrackerProvider).stepCompleted(dayId, FlowStep.use);
     }
   }
 

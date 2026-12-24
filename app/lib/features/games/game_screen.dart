@@ -13,6 +13,7 @@ import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import 'game_result.dart';
 import 'painting_word_game.dart';
+import 'pattern_practice.dart';
 import 'word_match_game.dart';
 
 /// Step 1 of the day (`/day/:dayId/game`): picks the game from `day.game`.
@@ -28,6 +29,9 @@ class GameScreen extends ConsumerStatefulWidget {
 class _GameScreenState extends ConsumerState<GameScreen> {
   GameResult? _result;
 
+  /// The word game is over but the pattern practice is not.
+  GameResult? _practising;
+
   Future<void> _finish(GameResult result) async {
     if (_result != null) return;
     // Show the result first: markStepDone flips progress to "already played".
@@ -35,8 +39,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final repo = ref.read(userRepositoryProvider);
     final now = ref.read(nowProvider)();
     // Complete the step first, so a card failure can never lose it.
-    unawaited(repo.markStepDone(widget.dayId, FlowStep.game));
-    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.game);
+    unawaited(repo.markStepDone(widget.dayId, FlowStep.say));
+    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.say);
     for (final id in result.introducedWordIds) {
       try {
         await addCardIfAbsent(repo, id, now, CardSource.game);
@@ -90,6 +94,17 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                     : const Center(child: CircularProgressIndicator());
               }
               final done = progress.value![widget.dayId]?.doneSteps ?? const {};
+              final practising = _practising;
+              if (practising != null) {
+                return PatternPractice(
+                  patterns: day.patterns,
+                  distractorPool: [for (final w in day.words) w.italian],
+                  onDone: () {
+                    setState(() => _practising = null);
+                    _finish(practising);
+                  },
+                );
+              }
               final result = _result;
               if (result != null) {
                 return _ResultView(
@@ -98,19 +113,23 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                   result: result,
                 );
               }
-              if (done.contains(FlowStep.game)) {
+              if (done.contains(FlowStep.say)) {
                 return _AlreadyPlayed(dayId: widget.dayId);
               }
+              // Days with patterns practise them before the step is done.
+              void wordGameDone(GameResult r) => day.patterns.isEmpty
+                  ? _finish(r)
+                  : setState(() => _practising = r);
               return switch (game) {
                 WordMatchGame() => WordMatchGameView(
                   words: day.words,
                   game: game,
-                  onFinished: _finish,
+                  onFinished: wordGameDone,
                 ),
                 PaintingWordGame() => PaintingWordGameView(
                   words: day.words,
                   game: game,
-                  onFinished: _finish,
+                  onFinished: wordGameDone,
                 ),
               };
             },
@@ -138,16 +157,16 @@ class _AlreadyPlayed extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Already played — on to the story!',
+              'Already played — on to the chat!',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             FilledButton(
-              key: const ValueKey('game-to-story'),
-              // Replace the finished game so the story's back arrow returns to
+              key: const ValueKey('game-to-chat'),
+              // Replace the finished game so the chat's back arrow returns to
               // the screen that opened the game (Today).
-              onPressed: () => context.pushReplacement('/day/$dayId/story'),
-              child: const Text('Continue to the story'),
+              onPressed: () => context.pushReplacement('/day/$dayId/chat'),
+              child: const Text('Continue to the chat'),
             ),
           ],
         ),
@@ -195,10 +214,10 @@ class _ResultView extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton(
             key: const ValueKey('game-continue'),
-            // Replace the finished game so the story's back arrow returns to
+            // Replace the finished game so the chat's back arrow returns to
             // the screen that opened the game (Today).
-            onPressed: () => context.pushReplacement('/day/$dayId/story'),
-            child: const Text('Continue to the story'),
+            onPressed: () => context.pushReplacement('/day/$dayId/chat'),
+            child: const Text('Continue to the chat'),
           ),
         ],
       ),
