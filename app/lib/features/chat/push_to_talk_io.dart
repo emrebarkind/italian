@@ -11,11 +11,29 @@ import 'package:record/record.dart';
 import 'chat_transport.dart';
 import 'push_to_talk_transport.dart';
 
-/// [TurnApi] over the `chatTurn` and `endChat` callables.
+/// [TurnApi] over the `chatTurn` and `endChat` callables. Gatto's replies
+/// come back as text first; the audio streams from [speakTurnUrl] with the
+/// learner's ID token, so playback starts as soon as the first bytes arrive.
 class FirebaseTurnApi implements TurnApi {
-  FirebaseTurnApi(this._functions);
+  FirebaseTurnApi(this._functions, {this.speakTurnUrl, this.idToken});
 
   final FirebaseFunctions _functions;
+
+  /// The `speakTurn` HTTPS function; null keeps audio inside the turn reply.
+  final Uri? speakTurnUrl;
+  final Future<String?> Function()? idToken;
+
+  Future<AudioStream?> _stream(String sessionId, Object? gattoTurn) async {
+    final url = speakTurnUrl;
+    final token = await idToken?.call();
+    if (url == null || token == null || gattoTurn is! int) return null;
+    return AudioStream(
+      url.replace(
+        queryParameters: {'sessionId': sessionId, 'turn': '$gattoTurn'},
+      ),
+      {'Authorization': 'Bearer $token'},
+    );
+  }
 
   @override
   Future<TurnReply> turn(
@@ -32,6 +50,7 @@ class FirebaseTurnApi implements TurnApi {
           )
           .call({
             'sessionId': sessionId,
+            if (speakTurnUrl != null) 'voice': 'stream',
             if (audio != null) 'audioBase64': base64Encode(audio),
             'format': ?format,
             'text': ?text,
@@ -45,6 +64,7 @@ class FirebaseTurnApi implements TurnApi {
         ended: m['ended'] == true,
         correction: _correction(m['correction']),
         turn: m['turn'] is int ? m['turn'] as int : null,
+        stream: await _stream(sessionId, m['gattoTurn']),
       );
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'failed-precondition') throw const ChatTimeUp();
@@ -147,6 +167,15 @@ class JustAudioVoicePlayer implements VoicePlayer {
     await _player.stop();
     await file.writeAsBytes(mp3, flush: true);
     await _player.setFilePath(file.path);
+    await _player.play();
+  }
+
+  @override
+  Future<void> playStream(AudioStream stream) async {
+    await _player.stop();
+    await _player.setAudioSource(
+      AudioSource.uri(stream.uri, headers: stream.headers),
+    );
     await _player.play();
   }
 

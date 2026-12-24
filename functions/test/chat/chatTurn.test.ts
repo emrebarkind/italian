@@ -102,6 +102,15 @@ describe('chatTurn', () => {
     expect(Object.keys(cost.usdByKind).sort()).toEqual(['llm_tokens', 'stt_seconds', 'tts_chars'])
   })
 
+  it('voice "stream": returns the text at once and leaves the audio to speakTurn', async () => {
+    const opener = await chatTurn(deps, uid, { sessionId: 's1', voice: 'stream' })
+    expect(opener).toMatchObject({ replyText: 'Ciao Emre! Cominciamo?', replyAudioBase64: null, gattoTurn: 0 })
+    const r = await chatTurn(deps, uid, { sessionId: 's1', text: 'Un caffè', voice: 'stream' })
+    expect(r.replyAudioBase64).toBeNull()
+    expect(r.gattoTurn).toBe(2)
+    expect(speak).not.toHaveBeenCalled()
+  })
+
   it('accepts typed text without transcribing', async () => {
     const r = await chatTurn(deps, uid, { sessionId: 's1', text: '  Un caffè  ' })
     expect(transcribe).not.toHaveBeenCalled()

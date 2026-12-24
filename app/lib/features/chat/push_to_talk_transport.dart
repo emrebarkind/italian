@@ -16,6 +16,7 @@ class TurnReply {
     this.ended = false,
     this.correction,
     this.turn,
+    this.stream,
   });
 
   /// What the learner said; null for the opener, empty when nothing was heard.
@@ -33,6 +34,20 @@ class TurnReply {
 
   /// Index of the learner's turn, for pronunciation scoring.
   final int? turn;
+
+  /// Gatto's reply as a streamed mp3 (played as the first bytes arrive),
+  /// when the server returned text only.
+  final AudioStream? stream;
+
+  bool get hasVoice => replyAudio != null || stream != null;
+}
+
+/// A streamed audio URL and the headers it needs (the learner's ID token).
+@immutable
+class AudioStream {
+  const AudioStream(this.uri, [this.headers = const {}]);
+  final Uri uri;
+  final Map<String, String> headers;
 }
 
 /// The chat's time is up on the server (`failed-precondition`).
@@ -72,6 +87,9 @@ abstract class VoiceRecorder {
 abstract class VoicePlayer {
   /// Completes when playback ends (or is stopped).
   Future<void> play(Uint8List mp3);
+
+  /// Plays a streamed mp3; completes when playback ends (or is stopped).
+  Future<void> playStream(AudioStream stream);
   Future<void> stop();
   Future<void> dispose();
 }
@@ -151,7 +169,7 @@ class PushToTalkTransport implements ChatTransport {
       final r = await api.turn(sessionId);
       if (r.replyText != null) _emit(GattoSpeaking(r.replyText!, null));
       _busy = false;
-      _play(r.replyAudio);
+      _play(r);
     } catch (_) {
       _emit(const Failed('start'));
     } finally {
@@ -160,12 +178,17 @@ class PushToTalkTransport implements ChatTransport {
   }
 
   /// Plays Gatto's line; in hands-free mode the mic opens when it ends.
-  void _play(Uint8List? mp3) {
+  void _play(TurnReply r) {
     if (_closed) return;
-    final done = mp3 == null
-        ? Future<void>.value()
-        : player.play(mp3).catchError((_) {});
+    final done = _voice(r).catchError((_) {});
     unawaited(done.then((_) => _listenIfHandsFree()));
+  }
+
+  /// Gatto's voice for [r]: the bytes, or the stream, or nothing.
+  Future<void> _voice(TurnReply r) {
+    if (r.replyAudio != null) return player.play(r.replyAudio!);
+    if (r.stream != null) return player.playStream(r.stream!);
+    return Future<void>.value();
   }
 
   @override
@@ -291,15 +314,13 @@ class PushToTalkTransport implements ChatTransport {
       _emit(GattoSpeaking(r.replyText!, null));
       if (r.ended) {
         // Let the goodbye finish before closing.
-        if (r.replyAudio != null) {
-          try {
-            await player.play(r.replyAudio!);
-          } catch (_) {}
-        }
+        try {
+          await _voice(r);
+        } catch (_) {}
         await end();
       } else {
         _busy = false;
-        _play(r.replyAudio);
+        _play(r);
       }
     } on ChatTimeUp {
       await end();

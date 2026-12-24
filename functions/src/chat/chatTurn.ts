@@ -66,6 +66,8 @@ export interface ChatTurnResult {
   correction?: LiveCorrection | null
   /** Index of the learner's turn, for scoreTurnPronunciation. */
   turn?: number
+  /** With `voice: "stream"`: index of Gatto's line to fetch from speakTurn. */
+  gattoTurn?: number
 }
 
 export interface LiveCorrection {
@@ -177,12 +179,15 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
     }
   }
 
+  // `voice: "stream"`: reply text only; the app streams the audio from speakTurn.
+  const streamVoice = d.voice === 'stream'
   const hasAudio = d.audioBase64 !== undefined && d.audioBase64 !== null
   const hasText = d.text !== undefined && d.text !== null
   if (!hasAudio && !hasText) {
     if (turns.length !== 1 || turns[0].role !== 'gatto') {
       throw new HttpsError('invalid-argument', 'Send audioBase64 or text.')
     }
+    if (streamVoice) return { userText: null, replyText: turns[0].text, replyAudioBase64: null, ended: false, gattoTurn: 0 }
     return { userText: null, replyText: turns[0].text, replyAudioBase64: await voice(turns[0].text), ended: false }
   }
 
@@ -322,7 +327,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
       : { action: decision.action, span: decision.error.span, corrected: decision.error.corrected, showRuleCard: decision.showRuleCard }
 
   const voiceStarted = Date.now()
-  const replyAudioBase64 = await voice(replyText)
+  const replyAudioBase64 = streamVoice ? null : await voice(replyText)
   const timing = { evalMs, replyMs, voiceMs: Date.now() - voiceStarted, totalMs: Date.now() - turnStarted, evalMode: onTime ? 'sequential' : 'deferred' }
 
   await db.runTransaction(async (tx) => {
@@ -351,7 +356,15 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
     })
   })
 
-  return { userText, replyText, replyAudioBase64, ended, correction, turn: history.length - 1 }
+  return {
+    userText,
+    replyText,
+    replyAudioBase64,
+    ended,
+    correction,
+    turn: history.length - 1,
+    ...(streamVoice ? { gattoTurn: history.length } : {}),
+  }
 }
 
 /**
