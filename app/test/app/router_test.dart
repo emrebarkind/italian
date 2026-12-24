@@ -29,7 +29,7 @@ void main() {
       const ProviderScope(child: GattoApp(skipOnboarding: true)),
     );
     await t.pumpAndSettle();
-    expect(find.text('Journey'), findsWidgets);
+    expect(find.text('Course'), findsWidgets);
     expect(find.text('Today'), findsWidgets);
     expect(find.text('Cards'), findsWidgets);
     expect(find.text('Me'), findsWidgets);
@@ -37,7 +37,7 @@ void main() {
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
         .map((d) => d.label)
         .toList();
-    expect(labels, ['Journey', 'Today', 'Cards', 'Me']);
+    expect(labels, ['Course', 'Today', 'Cards', 'Me']);
   });
 
   testWidgets('skipOnboarding true lands on Today', (t) async {

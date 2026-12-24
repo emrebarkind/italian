@@ -390,7 +390,7 @@ void main() {
     expect(find.byKey(const ValueKey('rome-stamp')), findsOneWidget);
     expect(find.textContaining('Complimenti'), findsOneWidget);
     expect(
-      find.textContaining("Rome's stamp is in your travel journal!"),
+      find.textContaining("Rome's stamp is on your course map!"),
       findsOneWidget,
     );
     expect(find.textContaining('assport'), findsNothing);

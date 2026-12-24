@@ -18,12 +18,10 @@ class Choice {
 const maxInterests = 4;
 
 const reasonChoices = <Choice>[
-  Choice('travel', 'Travel'),
   Choice('food', 'Food'),
   Choice('art', 'Art'),
   Choice('work', 'Work'),
   Choice('someone_special', 'Someone special'),
-  Choice('moving', 'Moving to Italy'),
   Choice('other', 'Other'),
 ];
 
@@ -58,7 +56,7 @@ const reminderChoices = <String>['08:00', '12:30', '19:00', '21:00'];
 
 const greeting = ScriptLine(
   'greeting',
-  "Ciao! I'm Gatto. I'll get you speaking real Italian — starting with your trip. What's your name?",
+  "Ciao! I'm Gatto. I'll teach you real Italian, step by step, through Italy's art, food and everyday life. What's your name?",
 );
 const askReason = ScriptLine('reason', 'What brings you to Italian?');
 const micPriming = ScriptLine(
@@ -73,7 +71,7 @@ const cafeIntro = ScriptLine(
 );
 const askInterests = ScriptLine(
   'interests',
-  'Dai, tell me what you love. Pick up to $maxInterests and I will build your trip around them.',
+  'Dai, tell me what you love. Pick up to $maxInterests and I will bring them into your stories and chats.',
 );
 const askSelfLevel = ScriptLine(
   'self_level',

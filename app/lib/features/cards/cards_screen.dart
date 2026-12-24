@@ -31,7 +31,7 @@ class CardsScreen extends ConsumerWidget {
             child: Padding(
               padding: EdgeInsets.all(32),
               child: Text(
-                'No cards yet. Words you learn on your journey land here.',
+                'No cards yet. Words you learn in your lessons land here.',
                 textAlign: TextAlign.center,
               ),
             ),
