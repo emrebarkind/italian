@@ -7,6 +7,7 @@ import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/assessment/skill.dart';
 import 'package:viaggio/features/me/me_screen.dart';
 
 void main() {
@@ -114,5 +115,37 @@ void main() {
     await t.tap(find.byKey(const ValueKey('me-free-chat')));
     await t.pumpAndSettle();
     expect(find.text('at /chat'), findsOneWidget);
+  });
+
+  testWidgets('shows the four-skill panel from stored evidence', (t) async {
+    await t.binding.setSurfaceSize(const Size(430, 2400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final db = FakeFirebaseFirestore();
+    final repo = UserRepository(firestore: db, uid: 'u1');
+    await repo.addSkillEvidence(
+      SkillEvidence(
+        skill: Skill.speaking,
+        score: .6,
+        at: DateTime.utc(2026, 12, 22),
+        source: 'chat:s1',
+      ),
+    );
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [userRepositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp(
+          theme: buildTheme(RegionPalette.rome),
+          home: const MeScreen(),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Your skills'), findsOneWidget);
+    expect(find.text('60%'), findsOneWidget);
+    expect(find.text('Not measured yet'), findsNWidgets(3));
+    expect(
+      find.byKey(const ValueKey('skill-speaking-weakest')),
+      findsOneWidget,
+    );
   });
 }

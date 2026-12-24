@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart'
 import '../data/analytics.dart';
 import '../data/content_repository.dart';
 import '../data/user_repository.dart';
+import '../domain/assessment/skill.dart';
 import '../domain/content/models.dart';
 import '../domain/time/local_date.dart';
 import '../domain/user/user_profile.dart';
@@ -220,3 +221,22 @@ final writingApiProvider = Provider<WritingApi>(
 final lastWritingProvider = StreamProvider<DateTime?>(
   (ref) => ref.watch(userRepositoryProvider).watchLastWriting(),
 );
+
+/// Every piece of skill evidence the learner has.
+final skillEvidenceProvider = StreamProvider<List<SkillEvidence>>(
+  (ref) => ref.watch(userRepositoryProvider).watchSkillEvidence(),
+);
+
+/// Each skill's level (average of its latest 20 pieces of evidence).
+final skillLevelsProvider = Provider<Map<Skill, double?>>(
+  (ref) => skillLevels(ref.watch(skillEvidenceProvider).value ?? const []),
+);
+
+/// Records skill evidence without ever breaking the screen that earned it.
+Future<void> recordSkillEvidence(WidgetRef ref, SkillEvidence e) async {
+  try {
+    await ref.read(userRepositoryProvider).addSkillEvidence(e);
+  } on Object {
+    // Evidence is best effort: a lost measurement is not worth an error.
+  }
+}

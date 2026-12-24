@@ -26,6 +26,15 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         allow write: if false;
       }
+      // Four-skill evidence (app-written): skill and a 0..1 score.
+      match /skills/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.skill in ['listening', 'reading', 'speaking', 'writing']
+          && request.resource.data.score is number
+          && request.resource.data.score >= 0
+          && request.resource.data.score <= 1;
+      }
       // Weekly writings and their AI feedback: written by Cloud Functions only.
       match /writings/{id} {
         allow read: if isOwner(uid);

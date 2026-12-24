@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/assessment/skill.dart';
 import 'package:viaggio/domain/cards/sm2.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/progress/streak.dart';
@@ -230,6 +231,42 @@ void main() {
     final card = (await repo.watchCards().first).single;
     expect(card.kind, CardKind.word);
     expect(card.front, isNull);
+  });
+
+  test('skill evidence round-trips; one document per source', () async {
+    expect(await repo.watchSkillEvidence().first, isEmpty);
+    final e = SkillEvidence(
+      skill: Skill.listening,
+      score: 1,
+      at: DateTime.utc(2026, 12, 24, 9),
+      source: 'story:rome-1',
+    );
+    await repo.addSkillEvidence(e);
+    await repo.addSkillEvidence(e);
+    await repo.addSkillEvidence(
+      SkillEvidence(
+        skill: Skill.speaking,
+        score: .8,
+        at: DateTime.utc(2026, 12, 24, 10),
+        source: 'chat:s/1',
+      ),
+    );
+    final all = await repo.watchSkillEvidence().first;
+    expect(all, hasLength(2));
+    final listening = all.firstWhere((x) => x.skill == Skill.listening);
+    expect(listening.score, 1.0);
+    expect(listening.source, 'story:rome-1');
+    expect(listening.at, DateTime.utc(2026, 12, 24, 9));
+  });
+
+  test('unknown skill documents are skipped', () async {
+    await db.doc('users/u1/skills/x').set({
+      'skill': 'dancing',
+      'score': 1,
+      'at': Timestamp.fromDate(DateTime.utc(2026)),
+      'source': 'x',
+    });
+    expect(await repo.watchSkillEvidence().first, isEmpty);
   });
 
   test('writing pattern cards load with source writing', () async {

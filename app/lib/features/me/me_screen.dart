@@ -7,6 +7,7 @@ import '../../app/region_palette.dart';
 import '../journey/journey_progress.dart';
 import 'memories_screen.dart';
 import 'region_stamp.dart';
+import 'skill_panel.dart';
 
 /// The Me tab: profile, streak, Rome progress, stamps, memories.
 class MeScreen extends ConsumerWidget {
@@ -77,6 +78,10 @@ class MeScreen extends ConsumerWidget {
             icon: const Icon(Icons.chat_bubble_outline),
             label: const Text('Chat with Gatto'),
           ),
+          const SizedBox(height: 24),
+          Text('Your skills', style: text.titleLarge),
+          const SizedBox(height: 8),
+          SkillPanel(levels: ref.watch(skillLevelsProvider)),
           const SizedBox(height: 24),
           Text('Rome', style: text.titleLarge),
           const SizedBox(height: 4),

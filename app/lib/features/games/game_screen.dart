@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/progress_retry.dart';
 import '../../app/providers.dart';
 import '../../data/card_helpers.dart';
+import '../../domain/assessment/skill.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/user/user_profile.dart';
@@ -41,6 +42,20 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     // Complete the step first, so a card failure can never lose it.
     unawaited(repo.markStepDone(widget.dayId, FlowStep.say));
     ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.say);
+    final reading = gameAccuracy(result);
+    if (reading != null) {
+      unawaited(
+        recordSkillEvidence(
+          ref,
+          SkillEvidence(
+            skill: Skill.reading,
+            score: reading,
+            at: now,
+            source: 'game:${widget.dayId}',
+          ),
+        ),
+      );
+    }
     for (final id in result.introducedWordIds) {
       try {
         await addCardIfAbsent(repo, id, now, CardSource.game);

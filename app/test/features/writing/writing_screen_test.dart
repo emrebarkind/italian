@@ -113,6 +113,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Grammar 2/4'), findsOneWidget);
+    final ev = await t.runAsync(() => db.collection('users/u1/skills').get());
+    expect(ev!.docs.single.data(), containsPair('skill', 'writing'));
+    expect(ev.docs.single.data(), containsPair('score', 0.75));
     expect(
       await t.runAsync(() => repo.watchLastWriting().first),
       DateTime(2026, 12, 24, 9),

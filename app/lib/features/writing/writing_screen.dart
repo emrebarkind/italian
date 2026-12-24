@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../domain/assessment/skill.dart';
 import '../../domain/progress/writing_schedule.dart';
+import '../../domain/time/local_date.dart';
 import 'writing_api.dart';
 
 /// Weekly writing prompts, one per week in turn.
@@ -84,6 +86,17 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
           );
       final repo = ref.read(userRepositoryProvider);
       unawaited(repo.recordWriting(now));
+      unawaited(
+        recordSkillEvidence(
+          ref,
+          SkillEvidence(
+            skill: Skill.writing,
+            score: feedback.score01,
+            at: now,
+            source: 'writing:${dateOnlyString(now)}',
+          ),
+        ),
+      );
       if (!mounted) return;
       setState(() => _feedback = feedback);
     } on Object {

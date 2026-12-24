@@ -132,6 +132,20 @@ describe('chatSessions', () => {
   })
 })
 
+describe('skills', () => {
+  const ev = { skill: 'reading', score: 0.5, source: 'game:rome-1' }
+  it('owner writes valid evidence to their own skills only', async () => {
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(setDoc(doc(alice, 'users/alice/skills/e1'), ev))
+    await assertSucceeds(getDoc(doc(alice, 'users/alice/skills/e1')))
+    await assertFails(setDoc(doc(alice, 'users/bob/skills/e1'), ev))
+    await assertFails(setDoc(doc(alice, 'users/alice/skills/e2'), { ...ev, score: 1.5 }))
+    await assertFails(setDoc(doc(alice, 'users/alice/skills/e3'), { ...ev, skill: 'dancing' }))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(bob, 'users/alice/skills/e1')))
+  })
+})
+
 describe('writings', () => {
   it('owner can read but not write; other user cannot read', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:meta/meta.dart';
 
+import '../domain/assessment/skill.dart';
 import '../domain/cards/sm2.dart';
 import '../domain/progress/daily_flow.dart';
 import '../domain/progress/streak.dart';
@@ -156,6 +157,35 @@ class UserRepository {
     return v is String ? DateTime.tryParse(v) : null;
   });
 
+  /// Stores [e] in `users/{uid}/skills`, one document per skill and
+  /// source, so repeating an activity replaces its evidence.
+  Future<void> addSkillEvidence(SkillEvidence e) =>
+      _user.collection('skills').doc(skillEvidenceId(e.skill, e.source)).set({
+        'skill': e.skill.name,
+        'score': e.score,
+        'at': Timestamp.fromDate(e.at),
+        'source': e.source,
+      });
+
+  /// Every stored piece of skill evidence; unknown skills are skipped.
+  Stream<List<SkillEvidence>> watchSkillEvidence() => _user
+      .collection('skills')
+      .snapshots()
+      .map(
+        (q) => [
+          for (final d in q.docs)
+            if (Skill.fromName(d.data()['skill']) case final skill?)
+              SkillEvidence(
+                skill: skill,
+                score: (d.data()['score'] as num?)?.toDouble() ?? 0,
+                at:
+                    (d.data()['at'] as Timestamp?)?.toDate().toUtc() ??
+                    DateTime.utc(1970),
+                source: d.data()['source'] as String? ?? '',
+              ),
+        ],
+      );
+
   /// `due` is stored as an instant; the UTC DateTime is the contract on read.
   Future<void> upsertCard(CardSchedule c, CardSource source) =>
       _user.collection('cards').doc(c.cardId).set({
@@ -272,3 +302,7 @@ class UserRepository {
     );
   }
 }
+
+/// Document id for one skill's evidence from one source (no `/`).
+String skillEvidenceId(Skill skill, String source) =>
+    '${skill.name}_${source.replaceAll(RegExp(r'[^A-Za-z0-9_:.-]'), '_')}';
