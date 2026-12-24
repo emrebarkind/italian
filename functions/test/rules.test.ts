@@ -60,6 +60,29 @@ describe('users tree', () => {
     await assertSucceeds(getDoc(doc(db, 'users/alice/cards/w1')))
   })
 
+  it('owner can write a card reviewed with FSRS (app-written fields)', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    const card = {
+      cardId: 'w1',
+      due: new Date('2026-12-27T09:00:00Z'),
+      stability: 3.173,
+      difficulty: 5.28,
+      reps: 1,
+      lapses: 0,
+      fsrsState: 'review',
+      scheduledDays: 3,
+      lastReview: new Date('2026-12-24T09:00:00Z'),
+      ease: 2.43,
+      intervalDays: 3,
+      repetitions: 1,
+      source: 'story',
+    }
+    await assertSucceeds(setDoc(doc(db, 'users/alice/cards/w1'), card, { merge: true }))
+    await assertSucceeds(setDoc(doc(db, 'users/alice/cards/p1'), { ...card, cardId: 'p1', lastReview: null }))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(setDoc(doc(bob, 'users/alice/cards/w1'), card))
+  })
+
   it('another user cannot read or write it', async () => {
     const db = env.authenticatedContext('bob').firestore()
     await assertFails(getDoc(doc(db, 'users/alice')))

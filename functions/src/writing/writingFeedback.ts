@@ -184,7 +184,8 @@ export async function writingFeedback(
     const refs = ids.map((id) => db.doc(`users/${uid}/cards/${id}`))
     const snaps = refs.length ? await tx.getAll(...refs) : []
     snaps.forEach((snap, i) => {
-      // A repeated mistake is counted; a schedule is never reset.
+      // A repeated mistake is counted; a schedule is never reset. A new card
+      // (SM-2 shape, 0 reps) is read by the app as a new FSRS card.
       if (snap.exists) {
         tx.update(refs[i], { errors: FieldValue.increment(1) })
         return

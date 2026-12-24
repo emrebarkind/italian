@@ -2,12 +2,12 @@ import 'dart:async';
 
 import '../domain/cards/pattern_card_id.dart';
 import '../domain/content/models.dart';
-import '../domain/cards/sm2.dart';
+import '../domain/cards/card_schedule.dart';
 import '../domain/user/user_profile.dart';
 import 'user_repository.dart';
 
 /// Adds [cardId] as a new card unless it already exists. `upsertCard`
-/// overwrites, which would reset an SM-2 schedule already being learned.
+/// overwrites, which would reset a schedule already being learned.
 /// Returns true when a card was added.
 Future<bool> addCardIfAbsent(
   UserRepository repo,

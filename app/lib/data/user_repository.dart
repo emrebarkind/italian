@@ -3,7 +3,8 @@ import 'package:meta/meta.dart';
 
 import '../domain/assessment/skill.dart';
 import '../domain/assessment/unit_exam.dart';
-import '../domain/cards/sm2.dart';
+import '../domain/cards/card_schedule.dart';
+import '../domain/cards/fsrs.dart';
 import '../domain/progress/daily_flow.dart';
 import '../domain/progress/streak.dart';
 import '../domain/speech/phrase_match.dart';
@@ -12,7 +13,7 @@ import '../domain/user/learning_goal.dart';
 import '../domain/user/memory.dart';
 import '../domain/user/user_profile.dart';
 
-/// A stored card: its SM-2 schedule plus where it was learned.
+/// A stored card: its FSRS schedule plus where it was learned.
 @immutable
 class StoredCard {
   const StoredCard(
@@ -288,11 +289,7 @@ class UserRepository {
   /// `due` is stored as an instant; the UTC DateTime is the contract on read.
   Future<void> upsertCard(CardSchedule c, CardSource source) =>
       _user.collection('cards').doc(c.cardId).set({
-        'cardId': c.cardId,
-        'ease': c.ease,
-        'intervalDays': c.intervalDays,
-        'repetitions': c.repetitions,
-        'due': Timestamp.fromDate(c.due),
+        ..._scheduleFields(c),
         'source': source.name,
         // Merge: a pattern card keeps its kind, front and back.
       }, SetOptions(merge: true));
@@ -306,11 +303,7 @@ class UserRepository {
     required String back,
     CardSource source = CardSource.story,
   }) => _user.collection('cards').doc(c.cardId).set({
-    'cardId': c.cardId,
-    'ease': c.ease,
-    'intervalDays': c.intervalDays,
-    'repetitions': c.repetitions,
-    'due': Timestamp.fromDate(c.due),
+    ..._scheduleFields(c),
     'source': source.name,
     'kind': 'pattern',
     'front': front,
@@ -325,13 +318,7 @@ class UserRepository {
         (q) => [
           for (final d in q.docs)
             StoredCard(
-              CardSchedule(
-                cardId: d.id,
-                ease: (d['ease'] as num).toDouble(),
-                intervalDays: (d['intervalDays'] as num).toInt(),
-                repetitions: (d['repetitions'] as num).toInt(),
-                due: (d['due'] as Timestamp).toDate().toUtc(),
-              ),
+              _scheduleFrom(d.id, d.data()),
               CardSource.values.byName(d['source'] as String),
               kind: d.data()['kind'] == 'pattern'
                   ? CardKind.pattern
@@ -392,6 +379,69 @@ class UserRepository {
 
   Future<void> deleteMemory(String id) =>
       _user.collection('memories').doc(id).delete();
+
+  /// A card's schedule fields: the FSRS state, `due` (the queue field),
+  /// and the SM-2 fields older app builds read (`ease`, `intervalDays`,
+  /// `repetitions`).
+  static Map<String, Object?> _scheduleFields(CardSchedule c) {
+    final m = c.memory;
+    return {
+      'cardId': c.cardId,
+      'due': Timestamp.fromDate(c.due),
+      'stability': m.stability,
+      'difficulty': m.difficulty,
+      'reps': m.reps,
+      'lapses': m.lapses,
+      'fsrsState': _stateNames[m.state],
+      'scheduledDays': m.scheduledDays,
+      'lastReview': m.lastReview == null
+          ? null
+          : Timestamp.fromDate(m.lastReview!),
+      'ease': c.legacyEase,
+      'intervalDays': c.legacyIntervalDays,
+      'repetitions': c.legacyRepetitions,
+    };
+  }
+
+  static const _stateNames = {
+    CardState.newCard: 'new',
+    CardState.learning: 'learning',
+    CardState.review: 'review',
+    CardState.relearning: 'relearning',
+  };
+
+  /// Reads a card's schedule. A card without FSRS fields (scheduled by
+  /// SM-2, or created by the server) is migrated here, in memory; its FSRS
+  /// fields are written on its first review.
+  static CardSchedule _scheduleFrom(String id, Map<String, dynamic> d) {
+    final due = (d['due'] as Timestamp).toDate().toUtc();
+    final state = _stateNames.entries
+        .where((e) => e.value == d['fsrsState'])
+        .map((e) => e.key)
+        .firstOrNull;
+    if (state == null) {
+      return CardSchedule.fromSm2(
+        cardId: id,
+        ease: (d['ease'] as num?)?.toDouble() ?? 2.5,
+        intervalDays: (d['intervalDays'] as num?)?.toInt() ?? 0,
+        repetitions: (d['repetitions'] as num?)?.toInt() ?? 0,
+        due: due,
+      );
+    }
+    return CardSchedule(
+      cardId: id,
+      memory: FsrsCard(
+        due: due,
+        stability: (d['stability'] as num).toDouble(),
+        difficulty: (d['difficulty'] as num).toDouble(),
+        reps: (d['reps'] as num).toInt(),
+        lapses: (d['lapses'] as num?)?.toInt() ?? 0,
+        state: state,
+        scheduledDays: (d['scheduledDays'] as num?)?.toInt() ?? 0,
+        lastReview: (d['lastReview'] as Timestamp?)?.toDate().toUtc(),
+      ),
+    );
+  }
 
   static UserProfile _profileFrom(Map<String, dynamic> m) {
     final s = (m['streak'] as Map<String, dynamic>?) ?? const {};

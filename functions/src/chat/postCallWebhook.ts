@@ -204,7 +204,9 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
     const masteryRefs = conceptIds.map((id) => db.doc(`users/${uid}/concept_mastery/${id}`))
     const masterySnaps = masteryRefs.length ? await tx.getAll(...masteryRefs) : []
     // Every correction counts as an error on its card (adaptive review puts
-    // frequent mistakes first); an existing schedule is never reset.
+    // frequent mistakes first); an existing schedule is never reset. A new
+    // card is written in the SM-2 shape (0 reps, interval 0): the app reads
+    // it as a new FSRS card and writes the FSRS fields on its first review.
     existing.forEach((snap, i) => {
       if (snap.exists) {
         tx.update(cardRefs[i], { errors: FieldValue.increment(1) })

@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/assessment/skill.dart';
 import 'package:viaggio/domain/assessment/unit_exam.dart';
-import 'package:viaggio/domain/cards/sm2.dart';
+import 'package:viaggio/domain/cards/card_schedule.dart';
+import 'package:viaggio/domain/cards/fsrs.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/progress/streak.dart';
 import 'package:viaggio/domain/user/memory.dart';
@@ -205,10 +206,16 @@ void main() {
     () async {
       final card = CardSchedule(
         cardId: 'w1',
-        ease: 2.4,
-        intervalDays: 6,
-        repetitions: 2,
-        due: DateTime.utc(2026, 12, 28),
+        memory: FsrsCard(
+          due: DateTime.utc(2026, 12, 28),
+          stability: 6.5,
+          difficulty: 4.2,
+          reps: 3,
+          lapses: 1,
+          state: CardState.review,
+          scheduledDays: 6,
+          lastReview: DateTime.utc(2026, 12, 22),
+        ),
       );
       await repo.upsertCard(card, CardSource.story);
       final cards = await repo.watchCards().first;
@@ -219,6 +226,88 @@ void main() {
       expect(await repo.watchCards().first, hasLength(1));
     },
   );
+
+  test('upsertCard writes FSRS fields plus the SM-2 mirror', () async {
+    final card = review(
+      CardSchedule.newCard('w1', DateTime.utc(2026, 12, 21)),
+      ReviewGrade.good,
+      DateTime.utc(2026, 12, 21, 9),
+    );
+    await repo.upsertCard(card, CardSource.game);
+    final d = (await db.doc('users/u1/cards/w1').get()).data()!;
+    expect(d['stability'], card.memory.stability);
+    expect(d['difficulty'], card.memory.difficulty);
+    expect(d['reps'], 1);
+    expect(d['lapses'], 0);
+    expect(d['fsrsState'], 'review');
+    expect(d['scheduledDays'], 3);
+    expect(
+      (d['lastReview'] as Timestamp).toDate().toUtc(),
+      DateTime.utc(2026, 12, 21, 9),
+    );
+    expect(
+      (d['due'] as Timestamp).toDate().toUtc(),
+      DateTime.utc(2026, 12, 24, 9),
+    );
+    // Older app builds still read these.
+    expect(d['intervalDays'], 3);
+    expect(d['repetitions'], 1);
+    expect(d['ease'], isA<double>());
+  });
+
+  test('an SM-2 card is migrated on read and written only on review', () async {
+    await db.doc('users/u1/cards/w_old').set({
+      'cardId': 'w_old',
+      'ease': 2.5,
+      'intervalDays': 6,
+      'repetitions': 2,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 27)),
+      'source': 'story',
+    });
+    final card = (await repo.watchCards().first).single;
+    expect(
+      card.schedule,
+      CardSchedule.fromSm2(
+        cardId: 'w_old',
+        ease: 2.5,
+        intervalDays: 6,
+        repetitions: 2,
+        due: DateTime.utc(2026, 12, 27),
+      ),
+    );
+    expect(card.schedule.memory.state, CardState.review);
+    expect(
+      (await db.doc('users/u1/cards/w_old').get()).data()!,
+      isNot(contains('stability')),
+    );
+    await repo.upsertCard(
+      review(card.schedule, ReviewGrade.good, DateTime.utc(2026, 12, 27, 9)),
+      card.source,
+    );
+    final d = (await db.doc('users/u1/cards/w_old').get()).data()!;
+    expect(d['fsrsState'], 'review');
+    expect(d['reps'], 3);
+    expect(d['stability'], greaterThan(6));
+  });
+
+  test('a card written by the server (SM-2 shape) reads as new', () async {
+    // The shape of functions/src/chat/postCallWebhook.ts and
+    // writing/writingFeedback.ts.
+    await db.doc('users/u1/cards/p_srv').set({
+      'errors': 1,
+      'cardId': 'p_srv',
+      'kind': 'pattern',
+      'front': 'Vorrei un caffè',
+      'back': 'voglio caffè',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'chat',
+    });
+    final card = (await repo.watchCards().first).single;
+    expect(card.schedule.memory, FsrsCard.fresh(DateTime.utc(2026, 12, 21)));
+  });
 
   test('old cards without kind load as word cards', () async {
     await db.doc('users/u1/cards/w_ciao').set({
@@ -426,19 +515,13 @@ void main() {
     expect(card.front, 'Vorrei un caffè');
     expect(card.back, 'io voglio un caffè');
     await repo.upsertCard(
-      CardSchedule(
-        cardId: 'p_abc',
-        ease: 2.6,
-        intervalDays: 1,
-        repetitions: 1,
-        due: DateTime.utc(2026, 12, 22),
-      ),
+      review(card.schedule, ReviewGrade.good, DateTime.utc(2026, 12, 21)),
       CardSource.chat,
     );
     card = (await repo.watchCards().first).single;
     expect(card.kind, CardKind.pattern);
     expect(card.front, 'Vorrei un caffè');
-    expect(card.schedule.repetitions, 1);
+    expect(card.schedule.memory.reps, 1);
   });
 
   test(

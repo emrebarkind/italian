@@ -2,17 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/assessment/skill.dart';
 import 'package:viaggio/domain/cards/prioritize.dart';
-import 'package:viaggio/domain/cards/sm2.dart';
+import 'package:viaggio/domain/cards/card_schedule.dart';
+import 'package:viaggio/domain/cards/fsrs.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 
 StoredCard card(String id, CardSource source, {int errors = 0}) => StoredCard(
-  CardSchedule(
-    cardId: id,
-    ease: 2.5,
-    intervalDays: 0,
-    repetitions: 0,
-    due: DateTime.utc(2026, 12, 24),
-  ),
+  CardSchedule(cardId: id, memory: FsrsCard.fresh(DateTime.utc(2026, 12, 24))),
   source,
   errors: errors,
 );
