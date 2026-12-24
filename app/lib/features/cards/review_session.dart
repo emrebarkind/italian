@@ -311,11 +311,11 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
 
   void _leave() {
     if (widget.dayId != null) {
-      context.go('/today');
+      context.go('/course');
     } else if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/cards');
+      context.go('/keep');
     }
   }
 

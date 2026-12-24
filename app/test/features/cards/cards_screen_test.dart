@@ -48,6 +48,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Keep'), findsOneWidget);
     expect(find.text('ciao'), findsOneWidget);
     expect(find.text('grazie'), findsOneWidget);
     expect(find.text('thank you'), findsOneWidget);

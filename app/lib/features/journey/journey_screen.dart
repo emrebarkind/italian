@@ -218,7 +218,7 @@ class _DayStop extends StatelessWidget {
       child: InkWell(
         key: ValueKey('stop-$regionId-$number'),
         customBorder: const CircleBorder(),
-        onTap: current ? () => context.go('/today') : null,
+        onTap: current ? () => context.go('/course') : null,
         child: Container(
           width: 44,
           height: 44,

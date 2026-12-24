@@ -485,12 +485,12 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   }
 
   /// When Gatto cannot be reached (or the replay cap is hit) the learner can
-  /// still complete the day: mark the chat step done and go back to Today.
+  /// still complete the day: mark the chat step done and go back to Course.
   void _finishStepWithoutChat() {
     if (_ended) return;
     _ended = true;
     _markChatStepDone();
-    context.go('/today');
+    context.go('/course');
   }
 
   bool get _daily => widget.mode == ChatMode.daily && widget.dayId != null;
@@ -510,7 +510,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       } else if (context.canPop()) {
         context.pop();
       } else {
-        context.go('/today');
+        context.go('/speak');
       }
       return;
     }
@@ -634,7 +634,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                 key: const ValueKey('chat-back'),
                 label: 'Back',
                 onPressed: () =>
-                    context.canPop() ? context.pop() : context.go('/today'),
+                    context.canPop() ? context.pop() : context.go('/speak'),
               ),
           ],
         );

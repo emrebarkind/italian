@@ -64,7 +64,7 @@ void main() {
               UnitExamScreen(unitId: s.pathParameters['unitId']!),
         ),
         GoRoute(path: '/review', builder: (_, _) => const Text('at /review')),
-        GoRoute(path: '/journey', builder: (_, _) => const Text('at map')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
       ],
     );
     await t.pumpWidget(
@@ -215,6 +215,34 @@ void main() {
     await tapKey(t, 'exam-review');
     await t.pumpAndSettle();
     expect(find.text('at /review'), findsOneWidget);
+  });
+
+  testWidgets('the result leads back to Course', (t) async {
+    await finishDays();
+    await pump(t);
+    await tapKey(t, 'exam-start');
+    await answer(t, exam.listeningQuestions);
+    await tapKey(t, 'exam-next');
+    await answer(t, exam.readingQuestions);
+    await tapKey(t, 'exam-next');
+    await t.enterText(
+      find.byKey(const ValueKey('exam-speaking-input')),
+      'Vorrei un caffè. Il conto, per favore.',
+    );
+    await t.pump();
+    await tapKey(t, 'exam-next');
+    await t.enterText(
+      find.byKey(const ValueKey('exam-writing-input')),
+      'Sono a Roma. Mangio la pizza. Bevo un caffè.',
+    );
+    await t.pump();
+    await tapKey(t, 'exam-writing-submit');
+    await settle(t);
+    final back = find.text('Back to Course');
+    await t.ensureVisible(back);
+    await t.tap(back);
+    await t.pumpAndSettle();
+    expect(find.text('at /course'), findsOneWidget);
   });
 
   test('speakingScore is the share of target phrases said', () {

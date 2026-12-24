@@ -27,7 +27,7 @@ void main() {
           builder: (_, s) =>
               ChatSummaryScreen(sessionId: s.pathParameters['sessionId']!),
         ),
-        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
+        GoRoute(path: '/speak', builder: (_, _) => const Text('at /speak')),
       ],
     );
     await t.pumpWidget(
@@ -122,7 +122,7 @@ void main() {
 
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
-    expect(find.text('at /today'), findsOneWidget);
+    expect(find.text('at /speak'), findsOneWidget);
   });
 
   testWidgets('times out after ~20 s with a Continue button', (t) async {

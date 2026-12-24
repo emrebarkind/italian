@@ -501,8 +501,8 @@ class _ResultView extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         OutlinedButton(
-          onPressed: () => context.go('/journey'),
-          child: const Text('Back to the map'),
+          onPressed: () => context.go('/course'),
+          child: const Text('Back to Course'),
         ),
       ],
     );

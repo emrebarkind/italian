@@ -34,13 +34,13 @@ class StoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = parseDayId(dayId);
-    void toToday() => context.go('/today');
+    void toCourse() => context.go('/course');
     final Widget body;
     if (key == null) {
       body = GattoStateView(
         title: 'This day does not exist.',
         actionLabel: 'Back to today',
-        onAction: toToday,
+        onAction: toCourse,
       );
     } else {
       body = ref
@@ -58,7 +58,7 @@ class StoryScreen extends ConsumerWidget {
                 return GattoStateView(
                   title: 'This story is not ready yet.',
                   actionLabel: 'Back to today',
-                  onAction: toToday,
+                  onAction: toCourse,
                 );
               }
               final progress = ref.watch(daysProgressProvider);
@@ -82,11 +82,11 @@ class StoryScreen extends ConsumerWidget {
       key: const ValueKey('screen-story'),
       appBar: AppBar(
         // Opened by a deep link or `go` there is nothing to pop: fall back
-        // to Today so the reader is never stuck.
+        // to Course so the reader is never stuck.
         leading: BackButton(
           key: const ValueKey('story-back'),
           onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/today'),
+              context.canPop() ? context.pop() : context.go('/course'),
         ),
       ),
       body: body,
@@ -409,7 +409,7 @@ class _StoryViewState extends ConsumerState<_StoryView> {
         ),
       );
     }
-    context.go('/today');
+    context.go('/course');
   }
 
   /// The help bar under the selected sentence.

@@ -1,6 +1,6 @@
 // Day-1 walkthrough on a real simulator, against the real Firebase project
 // and Sanity dataset. It drives onboarding, Rome day 1 (story, game,
-// review), the chat fallback and the Journey / Cards / Me tabs, printing a
+// review), the chat fallback, the Speak / Keep / Course tabs and Me, printing a
 // marker line `STEP NN name @<epoch ms>` after each screen so screenshots taken
 // from outside (`xcrun simctl io <udid> screenshot`) can be matched to it.
 //
@@ -21,6 +21,7 @@ import 'package:viaggio/app/bootstrap.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
 import 'package:viaggio/features/reminders/reminder_scheduler.dart';
+import 'package:viaggio/features/shell/app_shell.dart';
 import 'package:viaggio/firebase_options.dart';
 
 class _NoPromptReminders implements ReminderScheduler {
@@ -115,7 +116,7 @@ void main() {
     }
 
     Finder tab(String label) => find.descendant(
-      of: find.byType(NavigationBar),
+      of: find.byType(GattoTabBar),
       matching: find.text(label),
     );
 
@@ -203,8 +204,8 @@ void main() {
     await step('onboarding-finish');
     await tap(find.widgetWithText(FilledButton, "Let's go"));
 
-    // ---------------- Today ----------------
-    final todayAt = DateTime.now();
+    // ---------------- Course ----------------
+    final courseAt = DateTime.now();
     await must(
       find.byKey(const ValueKey('step-listen')),
       timeout: const Duration(seconds: 45),
@@ -212,9 +213,9 @@ void main() {
     // ignore: avoid_print
     print(
       'TIMING day-1 steps visible '
-      '${DateTime.now().difference(todayAt).inMilliseconds} ms after save',
+      '${DateTime.now().difference(courseAt).inMilliseconds} ms after save',
     );
-    await step('today-day1');
+    await step('course-day1');
 
     // ---------------- Story ----------------
     await tap(find.byKey(const ValueKey('step-listen')));
@@ -256,8 +257,8 @@ void main() {
     await frames(const Duration(milliseconds: 400));
     await step('story-end');
     await tap(find.byKey(const ValueKey('story-done')));
-    await must(find.byKey(const ValueKey('screen-today')));
-    await step('today-after-story');
+    await must(find.byKey(const ValueKey('screen-course')));
+    await step('course-after-story');
 
     // ---------------- Game ----------------
     await tap(find.byKey(const ValueKey('step-say')));
@@ -348,10 +349,13 @@ void main() {
       await tap(find.byKey(const ValueKey('review-done')));
     }
     await frames(const Duration(seconds: 2));
-    await step('today-day-complete');
+    await step('course-day-complete');
 
     // ---------------- Chat ----------------
-    await tap(find.byKey(const ValueKey('free-chat-entry')));
+    await tap(tab('Speak'));
+    await must(find.byKey(const ValueKey('screen-speak')));
+    await step('speak');
+    await tap(find.byKey(const ValueKey('talk-with-gatto')));
     await must(find.byKey(const ValueKey('screen-chat')));
     await step('chat-calling');
     final chatAt = DateTime.now();
@@ -370,18 +374,18 @@ void main() {
     // The error notice has no end button: leave by the back button.
     await tap(find.byKey(const ValueKey('chat-close')));
     await must(
-      find.byKey(const ValueKey('screen-today')),
+      find.byKey(const ValueKey('screen-speak')),
       timeout: const Duration(seconds: 20),
     );
 
     // ---------------- Tabs ----------------
-    await tap(tab('Journey'));
+    await tap(tab('Keep'));
     await frames(const Duration(seconds: 2));
-    await step('journey');
-    await tap(tab('Cards'));
+    await step('keep');
+    await tap(tab('Course'));
     await frames(const Duration(seconds: 2));
-    await step('cards');
-    await tap(tab('Me'));
+    await step('course');
+    await tap(find.byKey(const ValueKey('open-profile')));
     await frames(const Duration(seconds: 2));
     await step('me');
 

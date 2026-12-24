@@ -95,21 +95,25 @@ void main() {
     expect(find.text('7/7'), findsOneWidget);
   });
 
-  testWidgets('Chat with Gatto opens free chat', (t) async {
+  testWidgets('no chat button; a 44 pt back button; settings open', (t) async {
     await t.binding.setSurfaceSize(const Size(430, 1800));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    final db = FakeFirebaseFirestore();
     final router = GoRouter(
+      initialLocation: '/course',
       routes: [
-        GoRoute(path: '/', builder: (_, _) => const MeScreen()),
-        GoRoute(path: '/chat', builder: (_, _) => const Text('at /chat')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
+        GoRoute(path: '/me', builder: (_, _) => const MeScreen()),
+        GoRoute(
+          path: '/me/settings',
+          builder: (_, _) => const Text('at /me/settings'),
+        ),
       ],
     );
     await t.pumpWidget(
       ProviderScope(
         overrides: [
           userRepositoryProvider.overrideWithValue(
-            UserRepository(firestore: db, uid: 'u1'),
+            UserRepository(firestore: FakeFirebaseFirestore(), uid: 'u1'),
           ),
         ],
         child: MaterialApp.router(
@@ -118,10 +122,31 @@ void main() {
         ),
       ),
     );
+    router.push('/me');
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('me-free-chat')));
+    expect(find.byKey(const ValueKey('me-free-chat')), findsNothing);
+    expect(find.text('Chat with Gatto'), findsNothing);
+    expect(find.text('What Gatto remembers'), findsOneWidget);
+
+    await t.tap(find.byKey(const ValueKey('open-settings')));
     await t.pumpAndSettle();
-    expect(find.text('at /chat'), findsOneWidget);
+    expect(find.text('at /me/settings'), findsOneWidget);
+    router.pop();
+    await t.pumpAndSettle();
+
+    final back = find.byKey(const ValueKey('me-back'));
+    expect(t.getSize(back).width, greaterThanOrEqualTo(44));
+    expect(t.getSize(back).height, greaterThanOrEqualTo(44));
+    await t.tap(back);
+    await t.pumpAndSettle();
+    expect(find.text('at /course'), findsOneWidget);
+
+    // Opened without history, back still leads to Course.
+    router.go('/me');
+    await t.pumpAndSettle();
+    await t.tap(back);
+    await t.pumpAndSettle();
+    expect(find.text('at /course'), findsOneWidget);
   });
 
   testWidgets('shows the four-skill panel from stored evidence', (t) async {

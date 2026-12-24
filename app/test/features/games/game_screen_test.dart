@@ -182,20 +182,20 @@ void main() {
     },
   );
 
-  testWidgets('the cards opened from the result can go back to Today', (
+  testWidgets('the cards opened from the result can go back to Course', (
     t,
   ) async {
     final base = await FakeContentRepository().day('rome', 1);
     final g = base.game! as WordMatchGame;
     final router = GoRouter(
-      initialLocation: '/today',
+      initialLocation: '/course',
       routes: [
         GoRoute(
-          path: '/today',
+          path: '/course',
           builder: (context, _) => Scaffold(
             body: TextButton(
               onPressed: () => context.push('/day/rome-1/game'),
-              child: const Text('at today'),
+              child: const Text('at course'),
             ),
           ),
         ),
@@ -217,7 +217,7 @@ void main() {
         gameOverride: WordMatchGame(items: g.items, listenRound: false),
       ),
     );
-    await t.tap(find.text('at today'));
+    await t.tap(find.text('at course'));
     await t.pumpAndSettle();
     for (final w in base.words) {
       await t.tap(find.byKey(ValueKey('match-image-${w.id}')));
@@ -232,8 +232,8 @@ void main() {
     expect(find.byType(BackButton), findsOneWidget);
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
-    // Back skips the finished game and lands on Today.
-    expect(find.text('at today'), findsOneWidget);
+    // Back skips the finished game and lands on Course.
+    expect(find.text('at course'), findsOneWidget);
     expect(find.byType(GameScreen), findsNothing);
   });
 

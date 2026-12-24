@@ -72,7 +72,8 @@ void main() {
           builder: (_, s) =>
               Scaffold(body: Text('summary ${s.pathParameters['sessionId']}')),
         ),
-        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
+        GoRoute(path: '/speak', builder: (_, _) => const Text('at /speak')),
       ],
     );
     await t.pumpWidget(
@@ -404,6 +405,14 @@ void main() {
     return {...(d['doneSteps'] as List? ?? const []).cast<String>()};
   }
 
+  testWidgets('leaving a chat with no history goes to Speak', (t) async {
+    api.limitReached = true;
+    await pump(t, location: '/chat');
+    await t.tap(find.byKey(const ValueKey('chat-back')));
+    await t.pumpAndSettle();
+    expect(find.text('at /speak'), findsOneWidget);
+  });
+
   testWidgets('daily limit offers "Finish this step", which marks it done', (
     t,
   ) async {
@@ -413,7 +422,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('chat-finish-step')));
     await t.pumpAndSettle();
     expect(await doneSteps(), contains('use'));
-    expect(find.text('at /today'), findsOneWidget);
+    expect(find.text('at /course'), findsOneWidget);
   });
 
   testWidgets('free chat limit offers no "Finish this step"', (t) async {

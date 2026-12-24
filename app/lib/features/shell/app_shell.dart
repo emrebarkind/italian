@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/gatto_colors.dart';
 
-/// Bottom-tab shell: Course, Today, Cards, Me.
+/// Bottom-tab shell: Course, Speak, Keep.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -15,13 +15,12 @@ class AppShell extends StatelessWidget {
 
   static const tabs = <GattoTab>[
     GattoTab('Course', CupertinoIcons.map, CupertinoIcons.map_fill),
-    GattoTab('Today', CupertinoIcons.sun_max, CupertinoIcons.sun_max_fill),
+    GattoTab('Speak', CupertinoIcons.mic, CupertinoIcons.mic_fill),
     GattoTab(
-      'Cards',
+      'Keep',
       CupertinoIcons.rectangle_on_rectangle_angled,
       CupertinoIcons.rectangle_fill_on_rectangle_angled_fill,
     ),
-    GattoTab('Me', CupertinoIcons.person, CupertinoIcons.person_fill),
   ];
 
   @override

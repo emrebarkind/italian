@@ -51,7 +51,7 @@ void main() {
           path: '/day/:dayId/story',
           builder: (_, s) => StoryScreen(dayId: s.pathParameters['dayId']!),
         ),
-        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
         GoRoute(path: '/chat', builder: (_, _) => const Text('chat')),
       ],
     );
@@ -243,14 +243,14 @@ void main() {
     expect(router.state.uri.toString(), '/chat?focusWordId=w_grazie');
   });
 
-  testWidgets('Done marks the story step and returns to Today', (t) async {
+  testWidgets('Done marks the story step and returns to Course', (t) async {
     await pump(t);
     await t.ensureVisible(find.byKey(const ValueKey('story-done')));
     await t.tap(find.byKey(const ValueKey('story-done')));
     await t.pumpAndSettle();
     final day = await db.doc('users/u1/days/rome-1').get();
     expect(day.data()!['doneSteps'], ['say', 'listen']);
-    expect(router.state.uri.path, '/today');
+    expect(router.state.uri.path, '/course');
   });
 
   testWidgets('listening to the story, then Done, is listening evidence', (
@@ -277,13 +277,13 @@ void main() {
     expect((await db.collection('users/u1/skills').get()).docs, isEmpty);
   });
 
-  testWidgets('opened without history, the back arrow goes to Today', (
+  testWidgets('opened without history, the back arrow goes to Course', (
     t,
   ) async {
     await pump(t);
     await t.tap(find.byKey(const ValueKey('story-back')));
     await t.pumpAndSettle();
-    expect(router.state.uri.path, '/today');
+    expect(router.state.uri.path, '/course');
   });
 
   testWidgets('Done logs the story step once, not again on a revisit', (

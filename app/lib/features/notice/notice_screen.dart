@@ -26,7 +26,7 @@ class NoticeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = parseDayId(dayId);
-    void toToday() => context.go('/today');
+    void toCourse() => context.go('/course');
     return Scaffold(
       key: const ValueKey('screen-notice'),
       appBar: AppBar(title: const Text('Notice')),
@@ -34,7 +34,7 @@ class NoticeScreen extends ConsumerWidget {
           ? GattoStateView(
               title: 'This lesson does not exist.',
               actionLabel: 'Back to today',
-              onAction: toToday,
+              onAction: toCourse,
             )
           : ref
                 .watch(dayContentProvider(key))
@@ -53,7 +53,7 @@ class NoticeScreen extends ConsumerWidget {
                       return GattoStateView(
                         title: 'Nothing to notice today.',
                         actionLabel: 'Back to today',
-                        onAction: toToday,
+                        onAction: toCourse,
                       );
                     }
                     return _NoticeView(dayId: dayId, day: day, notice: notice);
@@ -98,7 +98,7 @@ class _NoticeViewState extends ConsumerState<_NoticeView> {
           .read(userRepositoryProvider)
           .markStepDone(widget.dayId, FlowStep.notice),
     );
-    context.go('/today');
+    context.go('/course');
   }
 
   @override

@@ -11,7 +11,7 @@ final _cardsProvider = StreamProvider<List<StoredCard>>(
   (ref) => ref.watch(userRepositoryProvider).watchCards(),
 );
 
-/// The Cards tab: a review button and the list of every word learned.
+/// The Keep tab: a review button and the list of every word learned.
 class CardsScreen extends ConsumerWidget {
   const CardsScreen({super.key});
 
@@ -78,7 +78,7 @@ class CardsScreen extends ConsumerWidget {
 
     return Scaffold(
       key: const ValueKey('screen-cards'),
-      appBar: AppBar(title: const Text('Cards')),
+      appBar: AppBar(title: const Text('Keep')),
       body: body,
     );
   }

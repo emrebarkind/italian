@@ -125,7 +125,7 @@ class _ChatSummaryScreenState extends ConsumerState<ChatSummaryScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: () => context.go('/today'),
+                  onPressed: () => context.go('/speak'),
                   child: const Text('Continue'),
                 ),
               ),

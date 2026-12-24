@@ -1,9 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:viaggio/app/gatto_colors.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
@@ -22,12 +25,21 @@ void main() {
   late UserRepository repo;
   late RecordingAnalytics analytics;
   late GoRouter router;
-  late FakeReminderScheduler scheduler;
   final now = DateTime(2026, 12, 22, 9);
+
+  // Real glyph widths: the test font is far wider than Inter.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    for (final (family, asset) in [
+      ('Inter', 'assets/fonts/Inter.ttf'),
+      (gattoDisplayFont, 'assets/fonts/PlusJakartaSans.ttf'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
+    }
+  });
 
   setUp(() {
     db = FakeFirebaseFirestore();
-    scheduler = FakeReminderScheduler();
     repo = UserRepository(firestore: db, uid: 'u1');
     analytics = RecordingAnalytics();
   });
@@ -59,8 +71,7 @@ void main() {
           builder: (_, s) => Text('at ${s.uri.path}'),
         ),
         GoRoute(path: '/review', builder: (_, _) => const Text('at /review')),
-        GoRoute(path: '/journey', builder: (_, _) => const Text('at /journey')),
-        GoRoute(path: '/chat', builder: (_, _) => const Text('at /chat')),
+        GoRoute(path: '/me', builder: (_, _) => const Text('at /me')),
         GoRoute(path: '/writing', builder: (_, _) => const Text('at /writing')),
       ],
     );
@@ -73,7 +84,6 @@ void main() {
             content ?? FakeContentRepository(),
           ),
           nowProvider.overrideWithValue(clock ?? () => now),
-          reminderSchedulerProvider.overrideWithValue(scheduler),
         ],
         child: MaterialApp.router(
           theme: buildTheme(RegionPalette.rome),
@@ -199,41 +209,6 @@ void main() {
     expect(location(), '/review');
   });
 
-  testWidgets('reconciles a missed day once on load (freeze consumed)', (
-    t,
-  ) async {
-    await db.collection('users').doc('u1').set({
-      'name': 'Emre',
-      'reason': 'travel',
-      'interests': <String>[],
-      'measuredLevel': 'a0',
-      'dailyMinutes': 10,
-      'reminderTime': '08:00',
-      'timezone': 'UTC',
-      'streak': {
-        'current': 3,
-        'longest': 3,
-        'freezes': 1,
-        'lastActiveDate': '2026-12-20',
-      },
-    });
-    await pump(t);
-    final s = (await db.doc('users/u1').get()).data()!['streak'] as Map;
-    expect(s['freezes'], 0);
-    expect(s['current'], 3);
-    expect(s['lastActiveDate'], '2026-12-21');
-  });
-
-  testWidgets('re-applies the reminder once on load and stores IANA tz', (
-    t,
-  ) async {
-    await saveProfile();
-    await pump(t);
-    await settle(t);
-    expect(scheduler.scheduled, ['08:00']);
-    expect((await db.doc('users/u1').get()).data()!['timezone'], 'Europe/Rome');
-  });
-
   testWidgets('review step opens the review session for its day', (t) async {
     await saveProfile();
     await repo.markStepDone('rome-1', FlowStep.say);
@@ -311,22 +286,41 @@ void main() {
     expect(find.text('Day 2'), findsOneWidget);
   });
 
-  testWidgets('come back tomorrow offers free chat with Gatto', (t) async {
+  testWidgets('a finished day is labelled Course and leaves chat to Speak', (
+    t,
+  ) async {
     await saveProfile();
     await repo.completeDay('rome-1', DateTime(2026, 12, 22, 8));
     await pump(t);
-    await t.tap(find.byKey(const ValueKey('free-chat-entry')));
-    await t.pumpAndSettle();
-    expect(location(), '/chat');
+    expect(find.text('Course'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
+    expect(find.byKey(const ValueKey('free-chat-entry')), findsNothing);
+    expect(find.text('Chat with Gatto'), findsNothing);
   });
 
-  testWidgets('all days done also offers free chat with Gatto', (t) async {
-    await saveProfile();
-    for (var n = 1; n <= 7; n++) {
-      await repo.completeDay('rome-$n', DateTime(2026, 12, n));
-    }
+  testWidgets('the profile button is in the top row of Course', (t) async {
+    await saveProfile(streak: 3);
     await pump(t);
-    expect(find.text('Chat with Gatto'), findsOneWidget);
+    final button = find.byKey(const ValueKey('open-profile'));
+    expect(t.getSize(button), const Size(44, 44));
+    expect(find.bySemanticsLabel('Profile'), findsOneWidget);
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(location(), '/me');
+  });
+
+  testWidgets('a narrow screen shows the whole character name', (t) async {
+    await saveProfile(streak: 12);
+    await pump(t);
+    await t.binding.setSurfaceSize(const Size(375, 1600));
+    await t.pumpAndSettle();
+    final name = t.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byKey(const ValueKey('today-with')),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(name.didExceedMaxLines, isFalse);
   });
 
   testWidgets('all seven days done: Tuscany is coming soon', (t) async {

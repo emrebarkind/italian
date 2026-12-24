@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +13,7 @@ import '../exam/level_certificate.dart';
 import 'region_stamp.dart';
 import 'skill_panel.dart';
 
-/// The Me tab: profile, streak, Rome progress, stamps, memories.
+/// The profile: name, streak, Rome progress, stamps, memories.
 class MeScreen extends ConsumerWidget {
   const MeScreen({super.key});
 
@@ -40,6 +41,13 @@ class MeScreen extends ConsumerWidget {
     return Scaffold(
       key: const ValueKey('screen-me'),
       appBar: AppBar(
+        leading: IconButton(
+          key: const ValueKey('me-back'),
+          tooltip: 'Back',
+          icon: const Icon(CupertinoIcons.back),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/course'),
+        ),
         title: const Text('Me'),
         actions: [
           IconButton(
@@ -73,13 +81,6 @@ class MeScreen extends ConsumerWidget {
                 'Freezes',
               ),
             ],
-          ),
-          const SizedBox(height: 20),
-          OutlinedButton.icon(
-            key: const ValueKey('me-free-chat'),
-            onPressed: () => context.push('/chat'),
-            icon: const Icon(Icons.chat_bubble_outline),
-            label: const Text('Chat with Gatto'),
           ),
           const SizedBox(height: 24),
           Text('Your skills', style: text.titleLarge),

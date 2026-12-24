@@ -42,7 +42,7 @@ void main() {
           path: '/day/:dayId/notice',
           builder: (_, s) => NoticeScreen(dayId: s.pathParameters['dayId']!),
         ),
-        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
       ],
     );
     await t.pumpWidget(
@@ -98,7 +98,7 @@ void main() {
     final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
     expect(day['doneSteps'], ['listen', 'notice']);
     expect(analytics.named('flow_step_complete').single['step'], 'notice');
-    expect(find.text('at /today'), findsOneWidget);
+    expect(find.text('at /course'), findsOneWidget);
   });
 
   testWidgets('Gatto says the bridge at the top when the day has one', (

@@ -94,8 +94,8 @@ void main() {
           builder: (_, s) =>
               ReviewSession(dayId: s.uri.queryParameters['dayId']),
         ),
-        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
-        GoRoute(path: '/cards', builder: (_, _) => const Text('at /cards')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
+        GoRoute(path: '/keep', builder: (_, _) => const Text('at /keep')),
       ],
     );
     await t.pumpWidget(
@@ -662,7 +662,7 @@ void main() {
     expect(find.byKey(const ValueKey('rome-stamp')), findsNothing);
     await t.tap(find.byKey(const ValueKey('celebration-continue')));
     await settle(t);
-    expect(router.state.uri.path, '/today');
+    expect(router.state.uri.path, '/course');
   });
 
   testWidgets('daily flow with nothing due completes straight away', (t) async {

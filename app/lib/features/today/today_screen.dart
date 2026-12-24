@@ -9,15 +9,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/gatto_colors.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
-import '../../data/analytics.dart';
 import '../../data/user_repository.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/user/gatto_opener.dart';
 import '../../domain/progress/day_unlock_policy.dart';
-import '../../domain/progress/streak.dart';
 import '../../domain/progress/writing_schedule.dart';
-import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import '../../ui/gatto_bubble.dart';
 import '../../ui/gatto_button.dart';
@@ -26,70 +23,17 @@ import '../../ui/gatto_state_view.dart';
 import '../../ui/scene_art.dart';
 import '../../ui/voice_dots.dart';
 import '../gatto/gatto_mood.dart';
-import '../reminders/reminder_scheduler.dart';
 import 'step_card.dart';
 import 'streak_badge.dart';
 
 const String _regionId = 'rome';
 
 /// The daily flow: today's lesson steps, or what to do instead.
-class TodayScreen extends ConsumerStatefulWidget {
+class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
   @override
-  ConsumerState<TodayScreen> createState() => _TodayScreenState();
-}
-
-class _TodayScreenState extends ConsumerState<TodayScreen> {
-  DateTime? _reconciledOn;
-
-  /// Covers a missed day with a freeze (or resets the streak), once per
-  /// calendar day.
-  void _reconcile(UserProfile? profile) {
-    if (profile == null) return;
-    final today = ref.read(currentDateProvider);
-    if (_reconciledOn == today) return;
-    _reconciledOn = today;
-    final next = reconcile(profile.streak, today);
-    final repo = ref.read(userRepositoryProvider);
-    if (next != profile.streak) {
-      unawaited(repo.saveProfile(profile.copyWith(streak: next)));
-    }
-    unawaited(_resyncReminder(profile));
-  }
-
-  /// Re-applies the reminder schedule (survives reinstalls and OS resets) and
-  /// keeps the stored IANA timezone current.
-  Future<void> _resyncReminder(UserProfile profile) async {
-    final repo = ref.read(userRepositoryProvider);
-    final scheduler = ref.read(reminderSchedulerProvider);
-    var due = const <String>[];
-    try {
-      due = await repo.dueConceptNames(ref.read(nowProvider)());
-    } catch (_) {}
-    ref.read(analyticsProvider).setUserProperties({'concepts_due': due.length});
-    final result = await applyReminder(
-      scheduler,
-      profile.reminderTime,
-      lines: progressReminderLines(due),
-    );
-    final tz = result.timezone;
-    if (tz == null || tz == profile.timezone) return;
-    final latest = await repo.watchProfile().first;
-    if (latest == null || latest.timezone == tz) return;
-    unawaited(repo.saveProfile(latest.copyWith(timezone: tz)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen(profileProvider, (_, next) => _reconcile(next.value));
-    // A new calendar day (midnight or app resume) reconciles the streak and
-    // resyncs the reminder again.
-    ref.listen(
-      currentDateProvider,
-      (_, _) => _reconcile(ref.read(profileProvider).value),
-    );
-    _reconcile(ref.read(profileProvider).value);
+  Widget build(BuildContext context, WidgetRef ref) {
     final progress = ref.watch(daysProgressProvider);
     final now = ref.watch(currentDateProvider);
 
@@ -132,12 +76,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     // No top safe area: the stage runs under the status bar.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: Scaffold(key: const ValueKey('screen-today'), body: body),
+      child: Scaffold(key: const ValueKey('screen-course'), body: body),
     );
   }
 }
 
-/// Today, as a scene: Gatto fills the top of the screen and says one
+/// Today's lesson, as a scene: Gatto fills the top of the screen and says one
 /// thing; below it are today's path and one button.
 class _Scene extends StatelessWidget {
   const _Scene({
@@ -178,7 +122,7 @@ class _Scene extends StatelessWidget {
   }
 }
 
-/// The labels over the stage: where we are, and the streak.
+/// The top row over the stage: where we are, the streak and the profile.
 class _StageTop extends StatelessWidget {
   const _StageTop({required this.label, this.streak = 0, this.withWhom});
 
@@ -202,22 +146,21 @@ class _StageTop extends StatelessWidget {
             color: c.onStage,
           ),
         ),
-        if (withWhom != null) ...[
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              'with $withWhom',
-              key: const ValueKey('today-with'),
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: c.onStageMuted,
-              ),
-            ),
-          ),
-        ],
-        const Spacer(),
+        const SizedBox(width: 8),
+        Expanded(
+          child: withWhom == null
+              ? const SizedBox.shrink()
+              : Text(
+                  'with $withWhom',
+                  key: const ValueKey('today-with'),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: c.onStageMuted,
+                  ),
+                ),
+        ),
         if (streak > 0)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -242,7 +185,40 @@ class _StageTop extends StatelessWidget {
               ],
             ),
           ),
+        const SizedBox(width: 8),
+        const _ProfileButton(),
       ],
+    );
+  }
+}
+
+/// Opens the profile: a 44 pt round target over the stage.
+class _ProfileButton extends StatelessWidget {
+  const _ProfileButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GattoColors.of(context);
+    return Semantics(
+      button: true,
+      label: 'Profile',
+      child: GestureDetector(
+        key: const ValueKey('open-profile'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          context.push('/me');
+        },
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: c.onStage.withValues(alpha: 0.12),
+          ),
+          child: Icon(CupertinoIcons.person_fill, size: 20, color: c.onStage),
+        ),
+      ),
     );
   }
 }
@@ -518,7 +494,7 @@ class _Finished extends StatelessWidget {
     return _Scene(
       mood: GattoMood.happy,
       stage: _StageOverlay(
-        top: const _StageTop(label: 'Today'),
+        top: const _StageTop(label: 'Course'),
         line: streak > 0 ? null : 'Bravo. That is today done.',
       ),
       children: [
@@ -539,27 +515,6 @@ class _Finished extends StatelessWidget {
           key: const ValueKey('review-entry'),
           label: 'Review your cards',
           onPressed: () => context.push('/review'),
-        ),
-        const SizedBox(height: GattoSpace.sm),
-        Row(
-          children: [
-            Expanded(
-              child: GattoButton(
-                key: const ValueKey('free-chat-entry'),
-                label: 'Chat with Gatto',
-                icon: CupertinoIcons.mic,
-                kind: GattoButtonKind.quiet,
-                onPressed: () => context.push('/chat'),
-              ),
-            ),
-            const SizedBox(width: GattoSpace.sm),
-            GattoButton(
-              label: 'Course',
-              kind: GattoButtonKind.quiet,
-              expand: false,
-              onPressed: () => context.go('/journey'),
-            ),
-          ],
         ),
       ],
     );
