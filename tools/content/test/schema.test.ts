@@ -100,6 +100,12 @@ describe('parseDraft', () => {
     expect(parse(d).ok).toBe(false)
   })
 
+  it('rejects a blank notice', () => {
+    const d = day2Draft()
+    d.notice = { question: '  ', rule: ' ' }
+    expect(parse(d).ok).toBe(false)
+  })
+
   it('requires at least two patterns', () => {
     const d = day2Draft()
     d.patterns = d.patterns.slice(0, 1)
