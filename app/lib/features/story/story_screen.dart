@@ -379,24 +379,23 @@ class _StoryViewState extends ConsumerState<_StoryView> {
   }
 
   void _done() {
-    final alreadyDone =
+    final replay =
         ref
             .read(daysProgressProvider)
             .value?[widget.dayId]
-            ?.doneSteps
-            .contains(FlowStep.listen) ??
+            ?.isReplay(FlowStep.listen) ??
         false;
-    if (!alreadyDone) {
+    if (!replay) {
       ref
           .read(flowTrackerProvider)
           .stepCompleted(widget.dayId, FlowStep.listen);
+      unawaited(
+        ref
+            .read(userRepositoryProvider)
+            .markStepDone(widget.dayId, FlowStep.listen),
+      );
     }
-    unawaited(
-      ref
-          .read(userRepositoryProvider)
-          .markStepDone(widget.dayId, FlowStep.listen),
-    );
-    if (_listened) {
+    if (_listened && !replay) {
       unawaited(
         recordSkillEvidence(
           ref,

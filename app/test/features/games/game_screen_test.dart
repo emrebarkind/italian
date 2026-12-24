@@ -8,6 +8,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/assessment/skill.dart';
 import 'package:viaggio/domain/cards/card_schedule.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
@@ -94,6 +95,25 @@ void main() {
         await t.pump(anticipateCountdown);
         await t.pumpAndSettle();
         await t.tap(find.byKey(const ValueKey('ladder-reveal')));
+        await t.pumpAndSettle();
+        await next(t);
+      }
+    }
+  }
+
+  /// With a voice: shadow, then answer the two spoken rungs out loud.
+  Future<void> speakLadder(WidgetTester t, int patterns) async {
+    for (var i = 0; i < patterns; i++) {
+      await next(t);
+      await t.tap(find.byKey(const ValueKey('ladder-speak-along')));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      await next(t);
+      for (var j = 0; j < 2; j++) {
+        await t.pump(anticipateCountdown);
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('ladder-hold')));
         await t.pumpAndSettle();
         await next(t);
       }
@@ -271,15 +291,110 @@ void main() {
     expect(find.byKey(const ValueKey('match-image-w_ciao')), findsOneWidget);
   });
 
-  testWidgets('already played shows a link to the cards', (t) async {
-    await repo.markStepDone('rome-1', FlowStep.say);
-    await pump(t);
-    expect(find.text('Already played — on to your cards!'), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
-    expect(find.byKey(const ValueKey('match-image-w_ciao')), findsNothing);
-    await t.tap(find.byKey(const ValueKey('game-to-keep')));
-    await t.pumpAndSettle();
-    expect(find.text('at /review?dayId=rome-1'), findsOneWidget);
+  group('a replay', () {
+    Future<Map<String, dynamic>> doc(String path) async =>
+        (await db.doc(path).get()).data()!;
+
+    /// Seeds what the first play stored, plays Say to the end again with
+    /// spoken answers, and checks that none of it changed.
+    Future<void> replay(WidgetTester t) async {
+      await db.doc('users/u1').set({
+        'name': 'Emre',
+        'streak': {
+          'current': 3,
+          'longest': 3,
+          'freezes': 1,
+          'lastActiveDate': '2026-12-20',
+        },
+      });
+      for (final (skill, source) in [
+        (Skill.reading, 'game:rome-1'),
+        (Skill.speaking, 'say:rome-1'),
+      ]) {
+        await repo.addSkillEvidence(
+          SkillEvidence(
+            skill: skill,
+            score: .4,
+            at: DateTime.utc(2026, 12, 20),
+            source: source,
+          ),
+        );
+      }
+      final learned = CardSchedule.fromSm2(
+        cardId: 'w_ciao',
+        ease: 2.9,
+        intervalDays: 12,
+        repetitions: 4,
+        due: DateTime.utc(2027, 1, 3),
+      );
+      await repo.upsertCard(learned, CardSource.game);
+      Future<List<Object?>> stored() async => [
+        await doc('users/u1'),
+        await doc('users/u1/days/rome-1'),
+        await doc('users/u1/cards/w_ciao'),
+        for (final d in (await db.collection('users/u1/skills').get()).docs)
+          d.data(),
+      ];
+      final before = await stored();
+
+      final base = await FakeContentRepository(withNotice: true).day('rome', 1);
+      final g = base.game! as WordMatchGame;
+      await pump(
+        t,
+        voice: FakePatternVoice(
+          heard: [
+            'Ciao, mi chiamo Sam',
+            'ciao mi chiamo sam',
+            'piacere',
+            'ciao',
+          ],
+        ),
+        content: FakeContentRepository(
+          withNotice: true,
+          gameOverride: WordMatchGame(items: g.items, listenRound: false),
+        ),
+      );
+      await playWords(t, base);
+      await speakLadder(t, base.patterns.length);
+      await playProduction(t);
+      expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
+      expect(await stored(), before);
+      expect(analytics.named('flow_step_complete'), isEmpty);
+      expect(analytics.named('day_complete'), isEmpty);
+
+      await t.tap(find.byKey(const ValueKey('game-continue')));
+      await t.pumpAndSettle();
+      expect(find.text('at /review?dayId=rome-1'), findsOneWidget);
+    }
+
+    testWidgets('on a finished day changes nothing stored and logs nothing', (
+      t,
+    ) async {
+      for (final s in lessonSteps(hasNotice: true)) {
+        await repo.markStepDone('rome-1', s);
+      }
+      await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+      await replay(t);
+      expect(analytics.named('flow_step_start'), isEmpty);
+    });
+
+    testWidgets('on an old finished day with no steps stored, the same', (
+      t,
+    ) async {
+      await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+      await replay(t);
+      expect(analytics.named('flow_step_start'), isEmpty);
+    });
+
+    testWidgets('in an unfinished lesson leads on to Keep', (t) async {
+      await repo.markStepDone('rome-1', FlowStep.listen);
+      await repo.markStepDone('rome-1', FlowStep.say);
+      await replay(t);
+      // Keep itself is a first attempt.
+      expect(analytics.named('flow_step_start'), [
+        {'day': 'rome-1', 'step': 'keep'},
+      ]);
+    });
   });
 
   testWidgets('missing game shows not-ready message', (t) async {
@@ -395,21 +510,7 @@ void main() {
       ),
     );
     await playWords(t, base);
-    for (var i = 0; i < base.patterns.length; i++) {
-      await next(t);
-      await t.tap(find.byKey(const ValueKey('ladder-speak-along')));
-      await t.pump();
-      await t.pump(const Duration(seconds: 1));
-      await t.pumpAndSettle();
-      await next(t);
-      for (var j = 0; j < 2; j++) {
-        await t.pump(anticipateCountdown);
-        await t.pumpAndSettle();
-        await t.tap(find.byKey(const ValueKey('ladder-hold')));
-        await t.pumpAndSettle();
-        await next(t);
-      }
-    }
+    await speakLadder(t, base.patterns.length);
     // Shadowing is never sent: four scored answers, four transcriptions.
     expect(voice.transcribed, 4);
     await playProduction(t);

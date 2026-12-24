@@ -50,10 +50,15 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     super.dispose();
   }
 
-  /// Scored spoken answers from the ladder are speaking evidence.
+  bool _isReplay(FlowStep step) =>
+      ref.read(daysProgressProvider).value?[widget.dayId]?.isReplay(step) ??
+      false;
+
+  /// Scored spoken answers from the ladder are speaking evidence. A replay
+  /// keeps the first play's.
   void _spoken(SpeakingTally tally) {
     final score = tally.score;
-    if (score == null) return;
+    if (score == null || _isReplay(FlowStep.say)) return;
     unawaited(
       recordSkillEvidence(
         ref,
@@ -72,14 +77,17 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     List<LessonPattern> patterns = const [],
   ]) async {
     if (_result != null) return;
-    // Show the result first: markStepDone flips progress to "already played".
+    // Read before markStepDone, which makes this very play look like one.
+    final replay = _isReplay(FlowStep.say);
     setState(() => _result = result);
     final repo = ref.read(userRepositoryProvider);
     final now = ref.read(nowProvider)();
     // Complete the step first, so a card failure can never lose it.
-    unawaited(repo.markStepDone(widget.dayId, FlowStep.say));
-    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.say);
-    final reading = gameAccuracy(result);
+    if (!replay) {
+      unawaited(repo.markStepDone(widget.dayId, FlowStep.say));
+      ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.say);
+    }
+    final reading = replay ? null : gameAccuracy(result);
     if (reading != null) {
       unawaited(
         recordSkillEvidence(
@@ -93,6 +101,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         ),
       );
     }
+    // Cards are only ever added when missing, on a replay too.
     for (final id in result.introducedWordIds) {
       try {
         await addCardIfAbsent(repo, id, now, CardSource.game);
@@ -113,8 +122,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   /// On to the lesson's last step. The finished game is replaced, so the
   /// cards' back arrow returns to the screen that opened the game.
-  void _toKeep(Set<FlowStep> done) {
-    if (!done.contains(FlowStep.keep)) {
+  void _toKeep() {
+    if (!_isReplay(FlowStep.keep)) {
       ref.read(flowTrackerProvider).stepStarted(widget.dayId, FlowStep.keep);
     }
     context.pushReplacement('/review?dayId=${widget.dayId}');
@@ -162,7 +171,6 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                       )
                     : const Center(child: CircularProgressIndicator());
               }
-              final done = progress.value![widget.dayId]?.doneSteps ?? const {};
               final practising = _practising;
               if (practising != null) {
                 return PatternPractice(
@@ -183,11 +191,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                 return _ResultView(
                   day: day,
                   result: result,
-                  onContinue: () => _toKeep(done),
+                  onContinue: _toKeep,
                 );
-              }
-              if (done.contains(FlowStep.say)) {
-                return _AlreadyPlayed(onContinue: () => _toKeep(done));
               }
               // Days with patterns practise them before the step is done.
               void wordGameDone(GameResult r) => day.patterns.isEmpty
@@ -212,36 +217,6 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       key: const ValueKey('screen-game'),
       appBar: AppBar(title: Text(title)),
       body: body,
-    );
-  }
-}
-
-class _AlreadyPlayed extends StatelessWidget {
-  const _AlreadyPlayed({required this.onContinue});
-
-  final VoidCallback onContinue;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Already played — on to your cards!',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const ValueKey('game-to-keep'),
-              onPressed: onContinue,
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

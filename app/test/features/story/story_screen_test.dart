@@ -9,6 +9,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/assessment/skill.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/story/story_screen.dart';
@@ -314,6 +315,35 @@ void main() {
     await t.tap(find.byKey(const ValueKey('story-done')));
     await t.pumpAndSettle();
     expect(analytics.named('flow_step_complete'), isEmpty);
+  });
+
+  testWidgets('replaying the story of a finished day logs and stores nothing', (
+    t,
+  ) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+    await repo.addSkillEvidence(
+      SkillEvidence(
+        skill: Skill.listening,
+        score: 1,
+        at: DateTime.utc(2026, 12, 20),
+        source: 'story:rome-1',
+      ),
+    );
+    Future<List<Object?>> stored() async => [
+      (await db.doc('users/u1/days/rome-1').get()).data(),
+      for (final d in (await db.collection('users/u1/skills').get()).docs)
+        d.data(),
+    ];
+    final before = await stored();
+    await pump(t, gameDone: false);
+    await t.tap(find.byKey(const ValueKey('narration-play')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    expect(router.state.uri.path, '/course');
+    expect(analytics.named('flow_step_complete'), isEmpty);
+    expect(await stored(), before);
   });
 
   testWidgets('the story is the first step: open with nothing done', (t) async {

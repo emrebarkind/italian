@@ -19,14 +19,12 @@ void openLessonStep(
   required FlowStep step,
   required DayProgress progress,
 }) {
-  if (progress.completedAtLocal == null) {
+  if (!progress.isReplay(step)) {
     // startDay overwrites startedAt, so only the very first open calls it.
     if (!progress.started && progress.doneSteps.isEmpty) {
       unawaited(ref.read(userRepositoryProvider).startDay(dayId));
     }
-    if (!progress.doneSteps.contains(step)) {
-      ref.read(flowTrackerProvider).stepStarted(dayId, step);
-    }
+    ref.read(flowTrackerProvider).stepStarted(dayId, step);
   }
   context.push(switch (step) {
     FlowStep.listen => '/day/$dayId/story',

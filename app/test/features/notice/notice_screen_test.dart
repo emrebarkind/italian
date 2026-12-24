@@ -114,6 +114,20 @@ void main() {
     expect(find.text('at /course'), findsOneWidget);
   });
 
+  testWidgets('a day finished before Notice existed: Got it logs and stores '
+      'nothing', (t) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+    await pump(t);
+    final before = (await db.doc('users/u1/days/rome-1').get()).data();
+    await t.tap(find.text('Show the rule'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Got it'));
+    await t.pumpAndSettle();
+    expect(find.text('at /course'), findsOneWidget);
+    expect(analytics.named('flow_step_complete'), isEmpty);
+    expect((await db.doc('users/u1/days/rome-1').get()).data(), before);
+  });
+
   testWidgets('Gatto says the bridge at the top when the day has one', (
     t,
   ) async {

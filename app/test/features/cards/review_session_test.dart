@@ -138,6 +138,17 @@ void main() {
     expect(find.text('All caught up'), findsOneWidget);
   });
 
+  testWidgets('Keep already stored but the day not closed: closes the day, '
+      'logs no second Keep', (t) async {
+    await saveProfile();
+    await repo.markStepDone('rome-1', FlowStep.keep);
+    await pump(t, dayId: 'rome-1');
+    final day = (await repo.watchDays().first)['rome-1']!;
+    expect(day.completedAtLocal, now);
+    expect(analytics.named('flow_step_complete'), isEmpty);
+    expect(analytics.named('day_complete'), hasLength(1));
+  });
+
   testWidgets('a pattern card shows the mistake, then the better version', (
     t,
   ) async {

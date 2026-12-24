@@ -18,6 +18,8 @@ import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/course/course_screen.dart';
 import 'package:viaggio/features/course/step_card.dart';
+import 'package:viaggio/features/games/game_screen.dart';
+import 'package:viaggio/features/games/pattern_voice.dart';
 import 'package:viaggio/ui/gatto_button.dart';
 import 'package:viaggio/ui/gatto_state_view.dart';
 
@@ -144,6 +146,7 @@ void main() {
     double textScale = 1,
     UserRepository? users,
     bool settles = true,
+    bool realGame = false,
   }) async {
     await t.binding.setSurfaceSize(size);
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -151,6 +154,11 @@ void main() {
     router = GoRouter(
       routes: [
         GoRoute(path: '/', builder: (_, _) => const CourseScreen()),
+        if (realGame)
+          GoRoute(
+            path: '/day/:dayId/game',
+            builder: (_, s) => GameScreen(dayId: s.pathParameters['dayId']!),
+          ),
         for (final path in [
           '/day/:dayId/:step',
           '/review',
@@ -172,6 +180,7 @@ void main() {
             content ?? FakeContentRepository(stops: _stops()),
           ),
           nowProvider.overrideWithValue(clock ?? () => now),
+          patternVoiceFactoryProvider.overrideWithValue(() => null),
         ],
         child: MaterialApp.router(
           theme: buildTheme(RegionPalette.rome),
@@ -243,6 +252,8 @@ void main() {
       expect(painted, hasLength(1));
       expect(ctaLabel(t), 'Start lesson');
       expect(find.text('Today'), findsNothing);
+      expect(inStop(1, find.text('TODAY')), findsOneWidget);
+      expect(find.text('TODAY'), findsOneWidget);
       await tap(t, key('course-cta'));
       expect(location(), '/day/rome-1/story');
     });
@@ -362,7 +373,7 @@ void main() {
       expect(find.text('1 / 7'), findsOneWidget);
       expect(inStop(2, find.text('Tomorrow')), findsOneWidget);
       expect(find.text('Tomorrow'), findsOneWidget);
-      expect(find.text('Today'), findsNothing);
+      expect(find.text('TODAY'), findsNothing);
       expect(inStop(1, key('course-cta')), findsOneWidget);
       expect(cobalt(t), hasLength(1));
       expect(ctaLabel(t), 'Go to Speak');
@@ -436,6 +447,38 @@ void main() {
       final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
       expect(day.containsKey('startedAt'), isFalse);
     });
+
+    for (final finished in [true, false]) {
+      testWidgets('Say plays again on a ${finished ? 'finished' : 'started'} '
+          'stop, in the real game', (t) async {
+        await saveProfile();
+        for (final s in [FlowStep.listen, FlowStep.notice, FlowStep.say]) {
+          await repo.markStepDone('rome-1', s);
+        }
+        if (finished) await finish(1);
+        final day = await FakeContentRepository().day('rome', 1);
+        await pump(
+          t,
+          realGame: true,
+          content: FakeContentRepository(
+            stops: _stops(),
+            gameOverride: WordMatchGame(
+              items: (day.game! as WordMatchGame).items,
+              listenRound: false,
+            ),
+          ),
+        );
+        if (finished) await tap(t, find.text(_themes[0]));
+        await tap(t, inStop(1, step('say')));
+        for (final w in day.words) {
+          await tap(t, key('match-image-${w.id}'));
+          await tap(t, key('match-word-${w.id}'));
+        }
+        expect(key('game-result'), findsOneWidget);
+        expect(analytics.named('flow_step_start'), isEmpty);
+        expect(analytics.named('flow_step_complete'), isEmpty);
+      });
+    }
 
     testWidgets('a finished stop from before some steps existed plays all', (
       t,
@@ -804,6 +847,7 @@ void main() {
       ]) {
         expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
       }
+      expect(find.bySemanticsLabel(RegExp('TODAY')), findsNothing);
       // The goal is read too, as its own line.
       expect(find.bySemanticsLabel(_goals[2]), findsOneWidget);
       semantics.dispose();

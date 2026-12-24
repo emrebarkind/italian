@@ -243,7 +243,9 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       record = true;
       unawaited(repo.markStepDone(dayId, FlowStep.keep));
       unawaited(repo.completeDay(dayId, now));
-      tracker.stepCompleted(dayId, FlowStep.keep);
+      if (!(days[dayId]?.isReplay(FlowStep.keep) ?? false)) {
+        tracker.stepCompleted(dayId, FlowStep.keep);
+      }
       tracker.dayCompleted(dayId);
     } else if (dayId != null || _reviewed > 0) {
       // A repeated day or a free review keeps the streak alive only when

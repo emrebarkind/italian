@@ -85,24 +85,29 @@ class _NoticeViewState extends ConsumerState<_NoticeView> {
   void _done() {
     if (_finished) return;
     _finished = true;
-    final done =
-        ref.read(daysProgressProvider).value?[widget.dayId]?.doneSteps ??
-        const <FlowStep>{};
-    if (!done.contains(FlowStep.notice)) {
+    final replay =
+        ref
+            .read(daysProgressProvider)
+            .value?[widget.dayId]
+            ?.isReplay(FlowStep.notice) ??
+        false;
+    if (!replay) {
       ref
           .read(flowTrackerProvider)
           .stepCompleted(widget.dayId, FlowStep.notice);
+      unawaited(
+        ref
+            .read(userRepositoryProvider)
+            .markStepDone(widget.dayId, FlowStep.notice),
+      );
     }
-    unawaited(
-      ref
-          .read(userRepositoryProvider)
-          .markStepDone(widget.dayId, FlowStep.notice),
-    );
     context.go('/course');
   }
 
   @override
   Widget build(BuildContext context) {
+    // Keeps the progress loaded for _done.
+    ref.watch(daysProgressProvider);
     final c = GattoColors.of(context);
     final text = Theme.of(context).textTheme;
     final examples = noticeExamples(widget.day.story?.body ?? '');

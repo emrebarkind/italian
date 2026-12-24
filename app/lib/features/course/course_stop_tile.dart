@@ -139,6 +139,13 @@ class CourseStopTile extends ConsumerWidget {
       color: _done || current ? c.text : c.textMuted,
     );
 
+    // Sighted cue only: the semantics label already says the state.
+    final marker = switch (availability) {
+      DayAvailability.available || DayAvailability.inProgress => 'TODAY',
+      DayAvailability.comingTomorrow => 'Tomorrow',
+      _ => null,
+    };
+
     final title = Semantics(
       container: true,
       button: onTap != null,
@@ -157,9 +164,9 @@ class CourseStopTile extends ConsumerWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(_theme, style: titleStyle),
-                  if (availability == DayAvailability.comingTomorrow)
+                  if (marker != null)
                     Text(
-                      'Tomorrow',
+                      marker,
                       style: text.bodySmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),

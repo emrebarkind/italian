@@ -58,6 +58,12 @@ class DayProgress {
 
   /// Local calendar time the day was finished, as stored by `completeDay`.
   final DateTime? completedAtLocal;
+
+  /// Whether playing [step] now repeats it: it is stored as done, or the
+  /// whole day is finished (an old record may not name every step). A replay
+  /// is never a new start or completion.
+  bool isReplay(FlowStep step) =>
+      completedAtLocal != null || doneSteps.contains(step);
 }
 
 /// Reads and writes one user's tree under `users/{uid}`.
