@@ -8,6 +8,8 @@ const BASE = 'https://openrouter.ai/api/v1'
 
 /** Whisper keeps the learner's own words; the evaluator needs their real errors. */
 export const STT_MODEL = 'openai/whisper-large-v3'
+/** Second, independent ASR: disagreement with Whisper flags unreliable transcripts (E5). */
+export const ALT_STT_MODEL = 'openai/gpt-4o-mini-transcribe'
 /** Low-latency, 23 languages including Italian and English. */
 export const TTS_MODEL = 'microsoft/mai-voice-2.1-flash'
 /** Italian male voice for Gatto; it also reads English lines. */
@@ -29,14 +31,14 @@ type Fetch = (
 const headers = (apiKey: string) => ({ Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' })
 
 export async function transcribe(
-  input: { audioBase64: string; format: AudioFormat; apiKey: string },
+  input: { audioBase64: string; format: AudioFormat; apiKey: string; model?: string },
   fetchImpl: Fetch = fetch,
 ): Promise<{ text: string; seconds: number; costUsd: number }> {
   const res = await fetchImpl(`${BASE}/audio/transcriptions`, {
     method: 'POST',
     headers: headers(input.apiKey),
     body: JSON.stringify({
-      model: STT_MODEL,
+      model: input.model ?? STT_MODEL,
       input_audio: { data: input.audioBase64, format: input.format },
       prompt: VERBATIM_PROMPT,
       temperature: 0,

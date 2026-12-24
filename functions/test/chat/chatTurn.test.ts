@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CHAT_MODEL, MAX_USER_TURNS, chatTurn, endChat, type ChatTurnDeps } from '../../src/chat/chatTurn.js'
+import { CHAT_MODEL, MAX_USER_TURNS, asrDisagreement, chatTurn, endChat, type ChatTurnDeps } from '../../src/chat/chatTurn.js'
 import type { MessagesClient } from '../../src/chat/summarize.js'
 import { testDb, uniqueUid } from '../support/emulator.js'
 
@@ -151,6 +151,22 @@ describe('chatTurn', () => {
     await expect(chatTurn(deps, uid, { sessionId: 's1', text: 'Ciao' })).rejects.toMatchObject({
       code: 'failed-precondition',
     })
+  })
+})
+
+describe('second ASR (E5)', () => {
+  it('stores how much a second transcript disagrees, without using it', async () => {
+    deps.speech.transcribeAlt = vi.fn(async () => ({ text: 'Io voglio un caffè', seconds: 2, costUsd: 0.0001 }))
+    const r = await chatTurn(deps, uid, { sessionId: 's1', audioBase64: 'QUJD', format: 'm4a' })
+    expect(r.userText).toBe('Io volere un caffè')
+    const ev = (await sessionRef().get()).get('turnEvals')[0]
+    expect(ev.asr).toEqual({ alt: 'Io voglio un caffè', disagreement: 0.25 })
+  })
+
+  it('asrDisagreement is a word error rate', () => {
+    expect(asrDisagreement('Io sono qui', 'io sono qui!')).toBe(0)
+    expect(asrDisagreement('a b c d', 'a x c d')).toBe(0.25)
+    expect(asrDisagreement('', '')).toBe(0)
   })
 })
 

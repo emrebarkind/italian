@@ -15,7 +15,7 @@ import { DEFAULT_MAX_CALL_SECONDS } from './chat/agentConfig.js'
 import { handlePostCall } from './chat/postCallWebhook.js'
 import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
-import { speak, transcribe } from './voice/openrouter.js'
+import { ALT_STT_MODEL, speak, transcribe } from './voice/openrouter.js'
 import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
 import { cachedSpeak } from './voice/ttsCache.js'
 import { createLlmClient, DEFAULT_AWS_REGION, llmProviderFromEnv, llmSecretNames } from './llm/client.js'
@@ -123,6 +123,8 @@ const chatTurnDeps = (): ChatTurnDeps => ({
   anthropic: llmClient(),
   speech: {
     transcribe: (audioBase64, format) => transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value() }),
+    transcribeAlt: (audioBase64, format) =>
+      transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value(), model: ALT_STT_MODEL }),
     speak: (text) => cachedSpeak({ db: getFirestore(), speak: (t) => speak({ text: t, apiKey: OPENROUTER_API_KEY.value() }) }, text),
   },
   now: () => new Date(),

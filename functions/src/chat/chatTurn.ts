@@ -30,6 +30,8 @@ const UNAVAILABLE = 'Gatto is not reachable right now.'
 
 export interface Speech {
   transcribe(audioBase64: string, format: AudioFormat): Promise<{ text: string; seconds: number; costUsd: number }>
+  /** Optional second ASR, only to measure disagreement (never shown). */
+  transcribeAlt?(audioBase64: string, format: AudioFormat): Promise<{ text: string; seconds: number; costUsd: number }>
   speak(text: string): Promise<{ audio: Uint8Array; costUsd: number }>
 }
 
@@ -102,6 +104,28 @@ export function claudeMessages(turns: TranscriptTurn[]): { role: 'user' | 'assis
 
 const toBase64 = (audio: Uint8Array) => Buffer.from(audio).toString('base64')
 
+const asrWords = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9' ]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+
+/** Word error rate of [b] against [a] (0 = same words, 1 = nothing shared). */
+export function asrDisagreement(a: string, b: string): number {
+  const x = asrWords(a)
+  const y = asrWords(b)
+  if (!x.length && !y.length) return 0
+  const d = Array.from({ length: x.length + 1 }, (_, i) => [i, ...Array(y.length).fill(0)])
+  for (let j = 1; j <= y.length; j++) d[0][j] = j
+  for (let i = 1; i <= x.length; i++)
+    for (let j = 1; j <= y.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1))
+  return Math.min(1, d[x.length][y.length] / Math.max(x.length, y.length))
+}
+
 /**
  * One push-to-talk turn: the learner's audio (or typed text) -> verbatim
  * transcript -> Gatto's reply from Claude with the session's stored prompt
@@ -150,6 +174,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
   }
 
   let userText: string
+  let asr: { alt: string; disagreement: number } | null = null
   if (hasAudio) {
     const audio = d.audioBase64
     const format = d.format as AudioFormat
@@ -158,6 +183,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
     }
     if (!FORMATS.includes(format)) throw new HttpsError('invalid-argument', 'Unsupported audio format.')
     let heard
+    const altPromise = deps.speech.transcribeAlt?.(audio, format).catch(() => null) ?? Promise.resolve(null)
     try {
       heard = await deps.speech.transcribe(audio, format)
     } catch (e) {
@@ -165,6 +191,11 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
       throw new HttpsError('unavailable', UNAVAILABLE)
     }
     await log({ kind: 'stt_seconds', amount: heard.seconds, usd: heard.costUsd })
+    const alt = await altPromise
+    if (alt) {
+      await log({ kind: 'stt_seconds', amount: alt.seconds, usd: alt.costUsd })
+      asr = { alt: alt.text.trim().slice(0, 500), disagreement: asrDisagreement(heard.text, alt.text) }
+    }
     userText = heard.text.trim()
     if (!userText) return { userText: '', replyText: null, replyAudioBase64: null, ended: false }
   } else {
@@ -235,7 +266,12 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
       turns: [...history, { role: 'gatto', text: replyText }],
       ...(turnEval.errors.length ? { turnErrorTags: FieldValue.arrayUnion(...turnEval.errors.map((e) => e.tag)) } : {}),
       ...(correction ? { liveCorrections: FieldValue.increment(1) } : {}),
-      turnEvals: FieldValue.arrayUnion({ turn: history.length - 1, errors: turnEval.errors, correction }),
+      turnEvals: FieldValue.arrayUnion({
+        turn: history.length - 1,
+        errors: turnEval.errors,
+        correction,
+        ...(asr ? { asr } : {}),
+      }),
     })
   })
 
