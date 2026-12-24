@@ -13,6 +13,32 @@ export function ttsCacheKey(text: string, model = TTS_MODEL, voice = TTS_VOICE):
   return createHash('sha1').update(`${model}\n${voice}\n${text}`).digest('hex')
 }
 
+/** The cached mp3 for [text], or null. Never throws. */
+export async function readCachedSpeech(db: Pick<Firestore, 'doc'>, text: string): Promise<Uint8Array | null> {
+  try {
+    const b64 = (await db.doc(`ttsCache/${ttsCacheKey(text)}`).get()).get('mp3')
+    return typeof b64 === 'string' && b64 ? new Uint8Array(Buffer.from(b64, 'base64')) : null
+  } catch {
+    return null
+  }
+}
+
+/** Stores [audio] for [text] when small enough. Best effort. */
+export async function storeCachedSpeech(db: Pick<Firestore, 'doc'>, text: string, audio: Uint8Array): Promise<void> {
+  if (audio.length > MAX_CACHED_BYTES) return
+  try {
+    await db.doc(`ttsCache/${ttsCacheKey(text)}`).set({
+      mp3: Buffer.from(audio).toString('base64'),
+      text: text.slice(0, 500),
+      model: TTS_MODEL,
+      voice: TTS_VOICE,
+      createdAt: FieldValue.serverTimestamp(),
+    })
+  } catch {
+    // Best effort.
+  }
+}
+
 export async function cachedSpeak(
   deps: { db: Pick<Firestore, 'doc'>; speak(text: string): Promise<{ audio: Uint8Array; costUsd: number }> },
   text: string,

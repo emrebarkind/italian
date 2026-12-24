@@ -69,3 +69,28 @@ export async function speak(
   if (!res.ok) throw new Error(`OpenRouter speech failed: ${res.status}`)
   return { audio: new Uint8Array(await res.arrayBuffer()), costUsd: text.length * TTS_USD_PER_CHAR }
 }
+
+/** Streamed TTS: mp3 chunks as OpenRouter produces them (first bytes in about 0.5 s). */
+export async function speakStream(
+  input: { text: string; apiKey: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<AsyncIterable<Uint8Array>> {
+  const text = input.text.trim()
+  if (text.length === 0) throw new Error('Cannot speak empty text')
+  const res = await fetchImpl(`${BASE}/audio/speech`, {
+    method: 'POST',
+    headers: headers(input.apiKey),
+    body: JSON.stringify({ model: TTS_MODEL, input: text, voice: TTS_VOICE, response_format: 'mp3' }),
+  })
+  if (!res.ok || !res.body) throw new Error(`OpenRouter speech failed: ${res.status}`)
+  const reader = res.body.getReader()
+  return {
+    async *[Symbol.asyncIterator]() {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) return
+        if (value) yield value
+      }
+    },
+  }
+}

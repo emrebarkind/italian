@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart'
     show BuildContext, TimeOfDay, showTimePicker;
@@ -111,7 +113,14 @@ final chatApiProvider = Provider<ChatApi>(
 final chatTransportFactoryProvider = Provider<ChatTransport Function()>(
   (ref) =>
       () => PushToTalkTransport(
-        api: FirebaseTurnApi(FirebaseFunctions.instance),
+        api: FirebaseTurnApi(
+          FirebaseFunctions.instance,
+          speakTurnUrl: Uri.parse(
+            'https://us-central1-${Firebase.app().options.projectId}'
+            '.cloudfunctions.net/speakTurn',
+          ),
+          idToken: () async => FirebaseAuth.instance.currentUser?.getIdToken(),
+        ),
         recorder: RecordVoiceRecorder(),
         player: JustAudioVoicePlayer(),
       ),

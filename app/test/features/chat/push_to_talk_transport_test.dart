@@ -70,6 +70,10 @@ class FakePlayer implements VoicePlayer {
   int stops = 0;
   @override
   Future<void> play(Uint8List mp3) async => played.add(mp3);
+  final streamed = <AudioStream>[];
+  @override
+  Future<void> playStream(AudioStream stream) async => streamed.add(stream);
+
   @override
   Future<void> stop() async => stops++;
   @override
@@ -183,6 +187,18 @@ void main() {
       ).label,
       'Try again: "io è"',
     );
+  });
+
+  test('a streamed reply plays from its URL with the token', () async {
+    await begin();
+    final s = AudioStream(Uri.parse('https://x/speakTurn?turn=2'), const {
+      'Authorization': 'Bearer t',
+    });
+    api.replies.add(TurnReply(userText: 'Ciao', replyText: 'Ciao!', stream: s));
+    await transport.sendText('Ciao');
+    await pumpEventQueue();
+    expect(player.streamed.single, s);
+    expect(events.last, isA<GattoSpeaking>());
   });
 
   test('a very short press sends nothing', () async {
