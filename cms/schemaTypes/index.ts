@@ -1,4 +1,5 @@
 import {chatScenario} from './chatScenario'
+import {concept} from './concept'
 import {cultureNote} from './cultureNote'
 import {day} from './day'
 import {paintingWordGame, wordMatchGame} from './game'
@@ -15,4 +16,5 @@ export const schemaTypes = [
   paintingWordGame,
   chatScenario,
   cultureNote,
+  concept,
 ]

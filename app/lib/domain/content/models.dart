@@ -304,6 +304,7 @@ class Day {
     this.grammarFocus,
     this.notice,
     this.patterns = const [],
+    this.conceptIds = const [],
   });
 
   factory Day.fromJson(Map<String, dynamic> json) => Day(
@@ -324,6 +325,7 @@ class Day {
         ? null
         : ChatScenario.fromJson(json['chat'] as Map<String, dynamic>),
     grammarFocus: json['grammarFocus'] as String?,
+    conceptIds: _strings(json['conceptIds']),
     notice: _notice(json),
     patterns: [
       for (final p in (json['patterns'] as List?) ?? const [])
@@ -361,4 +363,7 @@ class Day {
   final String? grammarFocus;
   final Notice? notice;
   final List<LessonPattern> patterns;
+
+  /// Approved concepts the day teaches (knowledge-graph ids).
+  final List<String> conceptIds;
 }

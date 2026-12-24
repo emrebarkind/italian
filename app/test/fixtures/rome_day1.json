@@ -5,6 +5,7 @@
     "number": 1,
     "theme": "Ciao, Roma!",
     "grammarFocus": "essere: io sono, tu sei",
+    "conceptIds": ["it.essere.presente", null],
     "noticeQuestion": "How do people in the story say who they are? Find two ways.",
     "noticeRule": "\"Mi chiamo\" and \"sono\" both tell your name. \"Sono\" comes from essere, to be.",
     "patterns": [
