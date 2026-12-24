@@ -21,7 +21,20 @@ export const DAILY_SCENARIO_QUERY = `*[_type == "day" && ${APPROVED} && region->
   })
 }`.replace(/\s+/g, ' ')
 
-export const WORD_QUERY = `*[_type == "word" && ${APPROVED} && wordId == $id][0]{ "id": wordId, italian, english }`
+/**
+ * True when an approved day teaches `$text` as a pattern (or as a pattern's
+ * variant), exactly as stored. Used to voice lesson patterns: the server
+ * never voices text that is not approved content.
+ */
+export const APPROVED_PATTERN_QUERY =
+  `count(*[_type == "day" && ${APPROVED} && ($text in patterns[].italian || $text in patterns[].variantItalian)]) > 0`
+
+/** Approved lesson patterns, for voicing them (see `lesson/voicePattern.ts`). */
+export interface PatternSource {
+  isApprovedPattern(text: string): Promise<boolean>
+}
+
+export const WORD_QUERY =`*[_type == "word" && ${APPROVED} && wordId == $id][0]{ "id": wordId, italian, english }`
 
 export function parseDayId(dayId: string): { region: string; number: number } | null {
   const m = /^([a-z0-9-]+)-(\d+)$/.exec(dayId)
@@ -30,7 +43,7 @@ export function parseDayId(dayId: string): { region: string; number: number } | 
 
 type Fetch = (url: string) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
 
-export class SanityContentSource implements ContentSource {
+export class SanityContentSource implements ContentSource, PatternSource {
   constructor(
     private readonly projectId: string,
     private readonly dataset: string,
@@ -74,6 +87,10 @@ export class SanityContentSource implements ContentSource {
           typeof k?.id === 'string' && typeof k?.name === 'string' && typeof k?.ruleEn === 'string',
       ),
     }
+  }
+
+  async isApprovedPattern(text: string): Promise<boolean> {
+    return (await this.query(APPROVED_PATTERN_QUERY, { text })) === true
   }
 
   async word(wordId: string): Promise<TargetWord | null> {

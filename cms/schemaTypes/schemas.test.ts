@@ -58,6 +58,18 @@ describe('schemas', () => {
     }
   })
 
+  it('a day pattern may carry an optional variant for "Make it yours"', () => {
+    const day = documents.find((d) => d.name === 'day') as any
+    const pattern = day.fields.find((f: any) => f.name === 'patterns').of[0]
+    const field = (n: string) => pattern.fields.find((f: any) => f.name === n)
+    expect(requires(field('italian'))).toBe(true)
+    expect(requires(field('english'))).toBe(true)
+    for (const n of ['variantItalian', 'variantEnglish']) {
+      expect(field(n)?.type).toBe('string')
+      expect(requires(field(n))).toBe(false)
+    }
+  })
+
   it('day has an optional Notice bridge of at most 240 characters', () => {
     const day = documents.find((d) => d.name === 'day') as any
     const bridge = day.fields.find((f: any) => f.name === 'bridge')

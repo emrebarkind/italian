@@ -23,6 +23,7 @@ import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
 import { ALT_STT_MODEL, speak, transcribe } from './voice/openrouter.js'
 import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
 import { cachedSpeak } from './voice/ttsCache.js'
+import { voicePattern as voicePatternCore } from './lesson/voicePattern.js'
 import { assessPronunciation, warmUp } from './voice/pronunciation.js'
 import { writingFeedback as writingFeedbackCore } from './writing/writingFeedback.js'
 import {
@@ -188,4 +189,19 @@ export const transcribeSpeech = onCall({ secrets: [OPENROUTER_API_KEY], timeoutS
 
 export const scoreTurnPronunciation = onCall({ secrets: llmSecrets, timeoutSeconds: 120, invoker: 'public' }, (request) =>
   scoreTurnPronunciationCore(chatTurnDeps(), request.auth?.uid, request.data),
+)
+
+/** Voices one approved lesson pattern through the TTS cache (Say ladder, chunk review, day win). */
+export const voicePattern = onCall({ secrets: [OPENROUTER_API_KEY], timeoutSeconds: 30, invoker: 'public' }, (request) =>
+  voicePatternCore(
+    {
+      db: getFirestore(),
+      patterns: new SanityContentSource(SANITY_PROJECT_ID.value(), SANITY_DATASET.value()),
+      speak: (text) =>
+        cachedSpeak({ db: getFirestore(), speak: (t) => speak({ text: t, apiKey: OPENROUTER_API_KEY.value() }) }, text),
+      now: () => new Date(),
+    },
+    request.auth?.uid,
+    request.data,
+  ),
 )
