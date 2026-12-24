@@ -13,6 +13,7 @@ import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import 'game_result.dart';
 import 'painting_word_game.dart';
+import 'pattern_practice.dart';
 import 'word_match_game.dart';
 
 /// Step 1 of the day (`/day/:dayId/game`): picks the game from `day.game`.
@@ -27,6 +28,9 @@ class GameScreen extends ConsumerStatefulWidget {
 
 class _GameScreenState extends ConsumerState<GameScreen> {
   GameResult? _result;
+
+  /// The word game is over but the pattern practice is not.
+  GameResult? _practising;
 
   Future<void> _finish(GameResult result) async {
     if (_result != null) return;
@@ -90,6 +94,17 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                     : const Center(child: CircularProgressIndicator());
               }
               final done = progress.value![widget.dayId]?.doneSteps ?? const {};
+              final practising = _practising;
+              if (practising != null) {
+                return PatternPractice(
+                  patterns: day.patterns,
+                  distractorPool: [for (final w in day.words) w.italian],
+                  onDone: () {
+                    setState(() => _practising = null);
+                    _finish(practising);
+                  },
+                );
+              }
               final result = _result;
               if (result != null) {
                 return _ResultView(
@@ -101,16 +116,20 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               if (done.contains(FlowStep.say)) {
                 return _AlreadyPlayed(dayId: widget.dayId);
               }
+              // Days with patterns practise them before the step is done.
+              void wordGameDone(GameResult r) => day.patterns.isEmpty
+                  ? _finish(r)
+                  : setState(() => _practising = r);
               return switch (game) {
                 WordMatchGame() => WordMatchGameView(
                   words: day.words,
                   game: game,
-                  onFinished: _finish,
+                  onFinished: wordGameDone,
                 ),
                 PaintingWordGame() => PaintingWordGameView(
                   words: day.words,
                   game: game,
-                  onFinished: _finish,
+                  onFinished: wordGameDone,
                 ),
               };
             },

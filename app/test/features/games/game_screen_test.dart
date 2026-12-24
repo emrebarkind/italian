@@ -253,4 +253,82 @@ void main() {
     expect(done.single['step'], 'say');
     expect(done.single['seconds'], isA<int>());
   });
+
+  testWidgets('with patterns: drill and production games come before the '
+      'result; then the step is done', (t) async {
+    final base = await FakeContentRepository(withNotice: true).day('rome', 1);
+    final g = base.game! as WordMatchGame;
+    await pump(
+      t,
+      content: FakeContentRepository(
+        withNotice: true,
+        gameOverride: WordMatchGame(items: g.items, listenRound: false),
+      ),
+    );
+    for (final w in base.words) {
+      await t.tap(find.byKey(ValueKey('match-image-${w.id}')));
+      await t.pump();
+      await t.tap(find.byKey(ValueKey('match-word-${w.id}')));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('game-result')), findsNothing);
+    expect(analytics.named('flow_step_complete'), isEmpty);
+
+    // Drill: repeat, then your turn, for each pattern (typing mode).
+    for (final p in base.patterns) {
+      for (var i = 0; i < 2; i++) {
+        await t.enterText(find.byKey(const ValueKey('drill-input')), p.italian);
+        await t.tap(find.text('Check'));
+        await t.pumpAndSettle();
+      }
+    }
+    // Production: fill the gap in the first pattern ("chiamo" is longest).
+    expect(find.text('Fill the gap'), findsOneWidget);
+    await t.tap(find.widgetWithText(OutlinedButton, 'chiamo'));
+    await t.pumpAndSettle();
+    // Then build the second one ("Piacere!").
+    expect(find.text('Build the sentence'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('tile-Piacere!')));
+    await t.pump();
+    await t.tap(find.text('Check'));
+    await t.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
+    expect(analytics.named('flow_step_complete').single['step'], 'say');
+  });
+
+  testWidgets('a wrong production answer nudges and lets you retry', (t) async {
+    final base = await FakeContentRepository(withNotice: true).day('rome', 1);
+    final g = base.game! as WordMatchGame;
+    await pump(
+      t,
+      content: FakeContentRepository(
+        withNotice: true,
+        gameOverride: WordMatchGame(items: g.items, listenRound: false),
+      ),
+    );
+    for (final w in base.words) {
+      await t.tap(find.byKey(ValueKey('match-image-${w.id}')));
+      await t.pump();
+      await t.tap(find.byKey(ValueKey('match-word-${w.id}')));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    for (final p in base.patterns) {
+      for (var i = 0; i < 2; i++) {
+        await t.enterText(find.byKey(const ValueKey('drill-input')), p.italian);
+        await t.tap(find.text('Check'));
+        await t.pumpAndSettle();
+      }
+    }
+    final wrong = t
+        .widgetList<OutlinedButton>(find.byType(OutlinedButton))
+        .map((b) => (b.child! as Text).data!)
+        .firstWhere((o) => o != 'chiamo');
+    await t.tap(find.widgetWithText(OutlinedButton, wrong));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('practice-wrong')), findsOneWidget);
+    expect(find.text('Fill the gap'), findsOneWidget);
+  });
 }
