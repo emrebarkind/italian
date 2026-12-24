@@ -4,11 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/progress_retry.dart';
+import '../../app/gatto_colors.dart';
 import '../../app/providers.dart';
 import '../../domain/content/models.dart';
 import '../../domain/content/notice_examples.dart';
 import '../../domain/progress/daily_flow.dart';
+import '../../ui/gatto_bubble.dart';
+import '../../ui/gatto_button.dart';
+import '../../ui/gatto_card.dart';
+import '../../ui/gatto_stage.dart';
+import '../../ui/gatto_state_view.dart';
 import '../journey/journey_progress.dart';
 
 /// The Notice step: a question about the story, a few example sentences
@@ -21,24 +26,34 @@ class NoticeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = parseDayId(dayId);
+    void toToday() => context.go('/today');
     return Scaffold(
       key: const ValueKey('screen-notice'),
       appBar: AppBar(title: const Text('Notice')),
       body: key == null
-          ? const Center(child: Text('This lesson does not exist.'))
+          ? GattoStateView(
+              title: 'This lesson does not exist.',
+              actionLabel: 'Back to today',
+              onAction: toToday,
+            )
           : ref
                 .watch(dayContentProvider(key))
                 .when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (_, _) => ProgressRetry(
-                    onRetry: () => ref.invalidate(dayContentProvider(key)),
+                  loading: GattoStateView.loading,
+                  error: (_, _) => GattoStateView(
+                    title: 'I could not load this lesson.',
+                    message: 'Check your connection and try again.',
+                    actionLabel: 'Try again',
+                    actionKey: const ValueKey('progress-retry'),
+                    onAction: () => ref.invalidate(dayContentProvider(key)),
                   ),
                   data: (day) {
                     final notice = day.notice;
                     if (notice == null) {
-                      return const Center(
-                        child: Text('Nothing to notice today.'),
+                      return GattoStateView(
+                        title: 'Nothing to notice today.',
+                        actionLabel: 'Back to today',
+                        onAction: toToday,
                       );
                     }
                     return _NoticeView(dayId: dayId, day: day, notice: notice);
@@ -88,46 +103,91 @@ class _NoticeViewState extends ConsumerState<_NoticeView> {
 
   @override
   Widget build(BuildContext context) {
+    final c = GattoColors.of(context);
     final text = Theme.of(context).textTheme;
     final examples = noticeExamples(widget.day.story?.body ?? '');
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+    final bridge = widget.day.bridge;
+    return Column(
       children: [
-        if (widget.day.grammarFocus != null) ...[
-          Text(widget.day.grammarFocus!, style: text.labelLarge),
-          const SizedBox(height: 8),
-        ],
-        Text(widget.notice.question, style: text.titleLarge),
-        const SizedBox(height: 16),
-        for (final (i, e) in examples.indexed)
-          Card(
-            key: ValueKey('notice-example-$i'),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Text(e, style: text.bodyLarge),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              GattoSpace.page,
+              GattoSpace.lg,
+              GattoSpace.page,
+              GattoSpace.xl,
             ),
+            children: [
+              if (bridge != null) ...[
+                _Bridge(text: bridge),
+                const SizedBox(height: GattoSpace.xl),
+              ],
+              if (widget.day.grammarFocus != null) ...[
+                Text(
+                  widget.day.grammarFocus!,
+                  style: text.labelLarge?.copyWith(color: c.textMuted),
+                ),
+                const SizedBox(height: GattoSpace.sm),
+              ],
+              Text(widget.notice.question, style: text.headlineSmall),
+              const SizedBox(height: GattoSpace.lg),
+              for (final (i, e) in examples.indexed) ...[
+                GattoCard(
+                  key: ValueKey('notice-example-$i'),
+                  padding: const EdgeInsets.all(GattoSpace.lg),
+                  child: Text(e, style: text.bodyLarge),
+                ),
+                const SizedBox(height: GattoSpace.sm),
+              ],
+              const SizedBox(height: GattoSpace.md),
+              if (_showRule)
+                GattoCard(
+                  key: const ValueKey('notice-rule'),
+                  padding: const EdgeInsets.all(GattoSpace.lg),
+                  child: Text(widget.notice.rule, style: text.bodyLarge),
+                )
+              else
+                GattoButton(
+                  label: 'Show the rule',
+                  kind: GattoButtonKind.quiet,
+                  onPressed: () => setState(() => _showRule = true),
+                ),
+            ],
           ),
-        const SizedBox(height: 20),
-        if (_showRule)
-          Card(
-            key: const ValueKey('notice-rule'),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(widget.notice.rule, style: text.bodyLarge),
-            ),
-          )
-        else
-          OutlinedButton(
-            onPressed: () => setState(() => _showRule = true),
-            child: const Text('Show the rule'),
+        ),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(
+            GattoSpace.page,
+            GattoSpace.sm,
+            GattoSpace.page,
+            GattoSpace.page,
           ),
-        const SizedBox(height: 12),
-        FilledButton(
-          key: const ValueKey('notice-done'),
-          onPressed: _done,
-          child: const Text('Got it'),
+          child: GattoButton(
+            key: const ValueKey('notice-done'),
+            label: 'Got it',
+            onPressed: _done,
+          ),
         ),
       ],
     );
   }
+}
+
+/// Gatto, as the speaker, links today's grammar to English.
+class _Bridge extends StatelessWidget {
+  const _Bridge({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    key: const ValueKey('notice-bridge'),
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      const GattoPortrait(size: 48, ring: true),
+      const SizedBox(width: GattoSpace.sm),
+      Expanded(child: GattoBubble.text(text, fontSize: 16)),
+    ],
+  );
 }

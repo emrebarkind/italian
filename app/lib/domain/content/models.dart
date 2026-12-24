@@ -303,6 +303,7 @@ class Day {
     this.explanationLang = 'en',
     this.grammarFocus,
     this.notice,
+    this.bridge,
     this.patterns = const [],
     this.conceptIds = const [],
   });
@@ -327,6 +328,10 @@ class Day {
     grammarFocus: json['grammarFocus'] as String?,
     conceptIds: _strings(json['conceptIds']),
     notice: _notice(json),
+    bridge: switch (json['bridge']) {
+      final String b when b.trim().isNotEmpty => b.trim(),
+      _ => null,
+    },
     patterns: [
       for (final p in (json['patterns'] as List?) ?? const [])
         if (p is Map<String, dynamic> &&
@@ -362,6 +367,10 @@ class Day {
   /// The day's one grammar point; null for content made before it existed.
   final String? grammarFocus;
   final Notice? notice;
+
+  /// What Gatto says at the top of Notice: today's grammar linked to
+  /// something the learner knows in English. Null when the editor wrote none.
+  final String? bridge;
   final List<LessonPattern> patterns;
 
   /// Approved concepts the day teaches (knowledge-graph ids).

@@ -135,12 +135,21 @@ void main() {
     expect(approvedDayQuery('rome', 1), contains('"conceptIds"'));
   });
 
+  test('Day.fromJson reads the Notice bridge; blank or absent is null', () {
+    final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
+    final json = raw['result'] as Map<String, dynamic>;
+    expect(Day.fromJson(json).bridge, startsWith('In English you say'));
+    expect(Day.fromJson({...json}..remove('bridge')).bridge, isNull);
+    expect(Day.fromJson({...json, 'bridge': '  '}).bridge, isNull);
+  });
+
   test('the day query asks for the notice and patterns', () {
     final q = approvedDayQuery('rome', 1);
     for (final field in [
       'grammarFocus',
       'noticeQuestion',
       'noticeRule',
+      'bridge',
       'patterns',
     ]) {
       expect(q, contains(field));

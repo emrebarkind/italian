@@ -58,6 +58,25 @@ describe('schemas', () => {
     }
   })
 
+  it('day has an optional Notice bridge of at most 240 characters', () => {
+    const day = documents.find((d) => d.name === 'day') as any
+    const bridge = day.fields.find((f: any) => f.name === 'bridge')
+    expect(bridge?.type).toBe('text')
+    expect(requires(bridge)).toBe(false)
+    let max: number | undefined
+    const rule: any = new Proxy(
+      {},
+      {
+        get: (_t, prop) => (n?: number) => {
+          if (prop === 'max') max = n
+          return rule
+        },
+      },
+    )
+    bridge.validation(rule)
+    expect(max).toBe(240)
+  })
+
   it('region has grammar, communication and dialect notes', () => {
     const region = documents.find((d) => d.name === 'region') as any
     for (const n of ['grammarGoal', 'communicationGoal', 'dialectNote']) {
