@@ -122,6 +122,14 @@ void main() {
     t,
   ) async {
     await finishDays();
+    await db.doc('users/u1').set({
+      'name': 'Emre',
+      'interests': <String>[],
+      'measuredLevel': 'a0',
+      'dailyMinutes': 10,
+      'reminderTime': '08:00',
+      'timezone': 'UTC',
+    });
     await pump(t);
     await tapKey(t, 'exam-start');
 
@@ -165,6 +173,9 @@ void main() {
     final skills = await db.collection('users/u1/skills').get();
     expect(skills.docs, hasLength(4));
     expect(skills.docs.map((d) => d.data()['source']).toSet(), {'exam:rome'});
+    // Only a level exam raises the level.
+    final profile = (await db.doc('users/u1').get()).data()!;
+    expect(profile['measuredLevel'], 'a0');
   });
 
   testWidgets('failing: review pack ready, weak topics, no stamp', (t) async {

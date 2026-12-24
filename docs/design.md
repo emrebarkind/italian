@@ -16,26 +16,28 @@ Gatto is a 3D render with a transparent background (`app/assets/gatto/gatto.png`
 
 | Screen | Stage |
 |---|---|
-| Today | About 60% of the screen. Gatto's line sits in a bubble over it. |
+| Speak | At least 46%, and all the free space when no scene is listed. Gatto's greeting sits in a bubble over it. |
 | Onboarding question | About 40%. The question is the headline under it. |
 | Chat | About 36%. The voice dots are centred at its bottom edge. |
 | Win | About 45%, and Gatto springs up. |
 | Empty, error, locked | Fills the space above the message and buttons. |
 
+Course has no stage: its header is an obsidian band, and Gatto's portrait marks the current stop on the path.
+
 Small Gatto moments (rows, snack bars, state views) use `GattoPortrait`, a circle crop on obsidian, at 36 pt or more. In onboarding Gatto is never smaller than 100 pt.
 
 **The voice is four dots** (`VoiceDots`), in giallo: still when idle, a moving wave when Gatto speaks, breathing together when Gatto listens, fading in turn when Gatto thinks.
 
-**The cast.** Each unit has one character the learner talks to, in course order (`SceneCharacter` in `app/lib/ui/scene_art.dart`, art in `app/assets/characters/`):
+**The cast.** Four characters live together in the Rome neighbourhood (`SceneCharacter` in `app/lib/ui/scene_art.dart`, art in `app/assets/characters/`). A unit does not have a character of its own.
 
-| Unit | Character | Who |
-|---|---|---|
-| Rome (onboarding and the start) | Signor Paolo | A warm barista at his morning bar |
-| Florence (`tuscany`) | Giulia | A bookshop and gallery owner |
-| Naples | Enzo | A big-hearted trattoria chef |
-| Milan | Matteo | A modern designer |
+| Character | Who |
+|---|---|
+| Signor Paolo | A warm barista at his morning bar |
+| Giulia | A bookshop and gallery owner |
+| Enzo | A big-hearted trattoria chef |
+| Matteo | A modern designer |
 
-The cast change as the learner moves up through the units. Gatto stays the guide in all of them; the cast never replace Gatto on the stage. Today names the unit's character next to the day. The chat's task card names no character while Gatto is the one speaking. Units without a character yet show none.
+In a neighbourhood scene the character is on the stage; Gatto is the prompter and owns the summary. Everywhere else Gatto is the guide and the one on the stage. The scenes do not have their characters yet: today a scene is a chat with Gatto on the stage. The chat's task card names no character while Gatto is the one speaking.
 
 Only one Gatto pose exists today. Mood is shown with motion (lean, spring, breathing) and the dots. More poses need new renders, which the owner supplies.
 
@@ -79,8 +81,11 @@ Every colour is a role in `GattoColors` (`app/lib/app/gatto_colors.dart`). Scree
 
 ## 6. One job per screen
 
-- Each screen has one main action, pinned at the bottom in the thumb zone.
-- Today shows Gatto, today's theme, the five steps as one line of nodes, and one button for the next step.
+- Each screen has one main action, in the thumb zone and pinned at the bottom unless its line below says otherwise.
+- The tabs are **Course**, **Speak** and **Keep**. Me is not a tab: it opens from the profile button in the Course header.
+- **Course** is the unit as a path of lessons, open at the current stop. The stop holds the lesson's steps as one line of nodes (Listen, Notice when the day has it, Say, Keep) and the one cobalt button, which sits inside the stop and is not pinned. Weekly writing, when due, is a quiet button under it. The exams and the next unit end the path.
+- **Speak** is Gatto on the stage, one cobalt **Talk with Gatto** button under it that no lesson locks, and below that the scenes "In the neighbourhood", which finished lessons open.
+- **Keep** shows how many cards are due, with its one Review button beside the count at the top, and then the words kept.
 - Onboarding asks one question per screen.
 - If a screen needs a second headline, it is two screens.
 

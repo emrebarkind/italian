@@ -95,7 +95,7 @@ Steps in `docs/aws-bedrock-setup.md`.
 - [ ] Mic denied: the chat starts as a text session and can be finished.
 - [ ] Mic granted: a full voice chat, then the summary screen.
 - [ ] Giulia unavailable (e.g. wrong agent id): error screen offers Try again
-      and, in the daily flow, "Finish this step".
+      and Continue by typing.
 - [ ] Reminder: pick a time a few minutes ahead in onboarding, background the
       app, and confirm the notification arrives; then change the time in
       Settings.

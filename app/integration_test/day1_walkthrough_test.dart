@@ -1,6 +1,6 @@
 // Day-1 walkthrough on a real simulator, against the real Firebase project
-// and Sanity dataset. It drives onboarding, Rome day 1 (story, game,
-// review), the chat fallback, the Speak / Keep / Course tabs and Me, printing a
+// and Sanity dataset. It drives onboarding, Rome day 1 (story, notice when
+// the day has one, game and pattern practice, review), the chat fallback, the Speak / Keep / Course tabs and Me, printing a
 // marker line `STEP NN name @<epoch ms>` after each screen so screenshots taken
 // from outside (`xcrun simctl io <udid> screenshot`) can be matched to it.
 //
@@ -20,6 +20,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/bootstrap.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
+import 'package:viaggio/features/games/build_sentence_game.dart';
+import 'package:viaggio/features/games/fill_blank_game.dart';
 import 'package:viaggio/features/reminders/reminder_scheduler.dart';
 import 'package:viaggio/features/shell/app_shell.dart';
 import 'package:viaggio/firebase_options.dart';
@@ -260,6 +262,20 @@ void main() {
     await must(find.byKey(const ValueKey('screen-course')));
     await step('course-after-story');
 
+    // ---------------- Notice ----------------
+    // Only days with notice content have the step; Say is locked until then.
+    final notice = find.byKey(const ValueKey('lesson-step-notice'));
+    if (notice.evaluate().isNotEmpty) {
+      await tap(notice);
+      await must(find.byKey(const ValueKey('notice-done')));
+      await step('notice');
+      await tap(find.text('Show the rule'));
+      await must(find.byKey(const ValueKey('notice-rule')));
+      await step('notice-rule');
+      await tap(find.byKey(const ValueKey('notice-done')));
+      await must(find.byKey(const ValueKey('screen-course')));
+    }
+
     // ---------------- Game ----------------
     await tap(find.byKey(const ValueKey('lesson-step-say')));
     await must(keyPrefix('match-image-'), timeout: const Duration(seconds: 30));
@@ -311,6 +327,41 @@ void main() {
           await frames(const Duration(milliseconds: 700));
           if (visibleTexts() != before) break;
         }
+      }
+    }
+    // Days with patterns go on to the speaking ladder, then one production
+    // game per pattern. The mic is denied, so the ladder asks for typing;
+    // an empty answer still moves on.
+    final ladder = find.byKey(const ValueKey('speaking-ladder'));
+    if (await waitFor(ladder, timeout: const Duration(seconds: 3))) {
+      await step('game-speaking-ladder');
+      for (var i = 0; i < 80 && ladder.evaluate().isNotEmpty; i++) {
+        final action = keyIn(const {
+          'ladder-next',
+          'ladder-check',
+          'ladder-reveal',
+        });
+        await must(action);
+        await tap(action);
+        await frames(const Duration(milliseconds: 300));
+      }
+      final fill = find.byType(FillBlankGame);
+      final build = find.byType(BuildSentenceGame);
+      for (var i = 0; i < 20; i++) {
+        if (fill.evaluate().isNotEmpty) {
+          final game = tester.widget<FillBlankGame>(fill);
+          final word = game.pattern.italian.split(' ')[game.blankIndex];
+          await tap(find.widgetWithText(OutlinedButton, splitWord(word).$2));
+        } else if (build.evaluate().isNotEmpty) {
+          final game = tester.widget<BuildSentenceGame>(build);
+          for (final word in game.pattern.italian.split(' ')) {
+            await tap(find.byKey(ValueKey('tile-$word')));
+          }
+          await tap(find.widgetWithText(FilledButton, 'Check'));
+        } else {
+          break;
+        }
+        await frames(const Duration(milliseconds: 300));
       }
     }
     await must(find.byKey(const ValueKey('game-result')));
