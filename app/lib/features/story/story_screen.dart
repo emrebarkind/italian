@@ -425,14 +425,22 @@ class _StoryViewState extends ConsumerState<_StoryView> {
     }
     final range = _sentences[i];
     final sentence = _text.substring(range.start, range.end).trim();
-    final translation = sentencePattern(sentence, widget.day.patterns);
+    final whole = sentencePattern(sentence, widget.day.patterns);
     final inside = [
       for (final c in _chunks)
-        if (c.start >= range.start &&
-            c.end <= range.end &&
-            c.pattern != translation)
+        if (c.start >= range.start && c.end <= range.end && c.pattern != whole)
           c.pattern,
     ];
+    // The editor's sentence English first, then a pattern that is the whole
+    // sentence. An "English" that is the sentence itself (an all-English
+    // line at A0) is no translation.
+    final english =
+        storySentenceEnglish(sentence, widget.story.sentences) ??
+        whole?.english;
+    final translation =
+        english == null || sentenceKey(english) == sentenceKey(sentence)
+        ? null
+        : english;
     // Without a chunk, the day's marked words in the sentence are the hint.
     final hints = inside.isNotEmpty
         ? [for (final p in inside) '“${p.italian}” means “${p.english}”']
@@ -440,11 +448,11 @@ class _StoryViewState extends ConsumerState<_StoryView> {
             for (final s in _markedWords(range.start, range.end))
               '“${s.italian}” means “${s.english}”',
           ];
-    final save = translation ?? (inside.isEmpty ? null : inside.first);
+    final save = whole ?? (inside.isEmpty ? null : inside.first);
     final narration = _narration;
     return _SentenceBar(
       hints: hints,
-      translation: translation?.english,
+      translation: translation,
       hintShown: _hintShown || hints.isEmpty,
       translationShown: _translationShown,
       onHint: () => setState(() => _hintShown = true),

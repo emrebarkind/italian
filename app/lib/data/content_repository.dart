@@ -112,7 +112,7 @@ const String _wordProjection = '''{
 
 const String _storyProjection = '''{
   "id": _id, explanationLang, title, category, "coverUrl": cover.asset->url, body, translationEn,
-  "audioUrl": audio.asset->url, alignment
+  sentences[]{italian, english}, "audioUrl": audio.asset->url, alignment
 }''';
 
 const String _gameProjection =

@@ -1,0 +1,19 @@
+{
+  "_comment": "Shared story-sentence cases. Checked by cms (storySentences, sentenceKey in storyBody.ts) and the app (sentenceRanges, sentenceKey in story_reading.dart). `sentences` are the body's sentences as read (markers resolved, trimmed); `keys` are what a sentence and its sentences[].italian entry are compared by.",
+  "cases": [
+    { "body": "Uno. Due due!\n\nTre", "sentences": ["Uno.", "Due due!", "Tre"] },
+    {
+      "body": "\"[[w_buongiorno|Buongiorno]]!\" she says. [[w_caffe|Un caffè]], per favore?",
+      "sentences": ["\"Buongiorno!", "\" she says.", "Un caffè, per favore?"]
+    },
+    { "body": "Wait... then go.", "sentences": ["Wait.", ".", ".", "then go."] },
+    { "body": "", "sentences": [] }
+  ],
+  "keys": [
+    { "text": "  C’è un CAFFÈ, per favore!  ", "key": "c'e un caffe per favore" },
+    { "text": "\" she says.", "key": "she says" },
+    { "text": "Perché  sì?\n Così è.", "key": "perche si cosi e" },
+    { "text": "Città, perù, NOËL, Ñandú", "key": "citta peru noel nandu" },
+    { "text": "\"", "key": "" }
+  ]
+}

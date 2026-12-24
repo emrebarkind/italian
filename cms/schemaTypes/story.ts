@@ -19,6 +19,24 @@ export const story = defineType({
       validation: (rule) => rule.required().custom((value) => validateStoryBody(value as string | undefined)),
     }),
     defineField({name: 'translationEn', title: 'English translation', type: 'text'}),
+    defineField({
+      name: 'sentences',
+      title: 'Sentence translations',
+      type: 'array',
+      description:
+        'One entry per sentence of the body, in order: the sentence exactly as read (markers stripped) and its natural English. The app shows it under "Translate" on that sentence.',
+      of: [
+        {
+          type: 'object',
+          name: 'storySentence',
+          fields: [
+            defineField({name: 'italian', title: 'Sentence', type: 'text', rows: 2}),
+            defineField({name: 'english', title: 'English', type: 'text', rows: 2}),
+          ],
+          preview: {select: {title: 'italian', subtitle: 'english'}},
+        },
+      ],
+    }),
     defineField({name: 'audio', type: 'file', options: {accept: 'audio/*'}}),
     defineField({
       name: 'alignment',

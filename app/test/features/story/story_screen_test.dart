@@ -491,6 +491,82 @@ void main() {
       );
     });
 
+    testWidgets('a sentence translates from the story sentence list', (
+      t,
+    ) async {
+      await pump(
+        t,
+        story: (s) => Story(
+          id: s.id,
+          title: s.title,
+          category: s.category,
+          body: bar,
+          sentences: const [
+            (
+              italian: 'At the bar you say: un caffè, per favore.',
+              english: 'At the bar you say: a coffee, please.',
+            ),
+            (
+              italian: 'The barista smiles and Grazie is the last word.',
+              english: 'The barista smiles and "thank you" is the last word.',
+            ),
+          ],
+        ),
+        patterns: const [caffe, piacere],
+      );
+      await pressStorySentence(t, 'barista');
+      final help = find.byKey(const ValueKey('story-sentence-bar'));
+      await t.tap(find.byKey(const ValueKey('sentence-hint')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('sentence-translate')));
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: help,
+          matching: find.text(
+            'The barista smiles and "thank you" is the last word.',
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      // The chunk sentence keeps its chunk hint and now translates too.
+      await pressStorySentence(t, 'bar');
+      await t.tap(find.byKey(const ValueKey('sentence-hint')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('sentence-translate')));
+      await t.pumpAndSettle();
+      expect(
+        find.text('At the bar you say: a coffee, please.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no Translate when the English is the sentence itself', (
+      t,
+    ) async {
+      await pump(
+        t,
+        story: (s) => Story(
+          id: s.id,
+          title: s.title,
+          category: s.category,
+          body: bar,
+          sentences: const [
+            (
+              italian: 'The barista smiles and grazie is the last word.',
+              english: 'The barista smiles and grazie is the last word.',
+            ),
+          ],
+        ),
+        patterns: const [caffe, piacere],
+      );
+      await pressStorySentence(t, 'barista');
+      await t.tap(find.byKey(const ValueKey('sentence-hint')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sentence-translate')), findsNothing);
+    });
+
     testWidgets('the selected sentence plays from its start', (t) async {
       await pumpBar(t);
       await pressStorySentence(t, 'Piacere');
