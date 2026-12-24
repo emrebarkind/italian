@@ -37,4 +37,29 @@ void main() {
       expect(legacy.savedPhrases, isEmpty);
     }
   });
+
+  test('reads the primary error; incomplete ones read as none', () {
+    ChatSummary parse(Map<String, dynamic> summary) =>
+        ChatSessionDoc.fromMap({'status': 'ended', 'summary': summary})
+            .summary!;
+    final s = parse({
+      'primaryError': {
+        'span': 'la conta',
+        'corrected': 'il conto',
+        'didYouMean': 'Vorrei il conto?',
+        'reasonEn': 'The bill is "il conto".',
+      },
+    });
+    expect(s.primaryError?.didYouMean, 'Vorrei il conto?');
+    expect(s.primaryError?.span, 'la conta');
+    expect(s.primaryError?.reasonEn, 'The bill is "il conto".');
+    expect(parse({}).primaryError, isNull);
+    expect(
+      parse({
+        'primaryError': {'span': 'x'},
+      }).primaryError,
+      isNull,
+    );
+    expect(parse({'primaryError': null}).primaryError, isNull);
+  });
 }

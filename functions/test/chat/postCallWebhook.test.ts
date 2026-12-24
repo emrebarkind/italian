@@ -61,6 +61,13 @@ beforeEach(async () => {
     usedWordIds: ['w_caffe'],
     corrections: [{ said: 'la conta', better: 'il conto', wordId: 'w_conto' }],
     memories: ['Drinks espresso every morning'],
+    errors: [{ span: 'la conta', type: 'vocabulary', tag: 'wrong_noun', severity: 'medium', confidence: 0.9 }],
+    primaryError: {
+      span: 'la conta',
+      corrected: 'il conto',
+      didYouMean: 'Vorrei il conto?',
+      reasonEn: 'The bill is "il conto".',
+    },
   }
   create = vi.fn(async () =>
     summaryReply === 'refusal'
@@ -175,6 +182,15 @@ describe('postCallWebhook', () => {
     expect(s.summary.usedWords).toEqual([{ id: 'w_caffe', italian: 'il caffè', english: 'coffee' }])
     expect(s.summary.corrections).toEqual([{ said: 'la conta', better: 'il conto', wordId: 'w_conto' }])
     expect(s.summary).not.toHaveProperty('memories')
+    expect(s.summary.errors).toEqual([
+      { span: 'la conta', type: 'vocabulary', tag: 'wrong_noun', severity: 'medium', confidence: 0.9 },
+    ])
+    expect(s.summary.primaryError).toEqual({
+      span: 'la conta',
+      corrected: 'il conto',
+      didYouMean: 'Vorrei il conto?',
+      reasonEn: 'The bill is "il conto".',
+    })
 
     const card = (await db.doc(`users/${uid}/cards/w_conto`).get()).data()!
     expect(card).toMatchObject({ cardId: 'w_conto', source: 'chat', ease: 2.5, intervalDays: 0, repetitions: 0 })

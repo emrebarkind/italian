@@ -37,6 +37,47 @@ class Correction {
   final String? wordId;
 }
 
+/// The evaluator's one error worth raising: shown as "Did you mean …?".
+@immutable
+class PrimaryError {
+  const PrimaryError({
+    required this.span,
+    required this.corrected,
+    required this.didYouMean,
+    required this.reasonEn,
+  });
+  final String span;
+  final String corrected;
+  final String didYouMean;
+  final String reasonEn;
+
+  /// Null unless every field is a non-empty string.
+  static PrimaryError? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    String? field(String k) {
+      final v = raw[k];
+      return v is String && v.trim().isNotEmpty ? v.trim() : null;
+    }
+
+    final span = field('span');
+    final corrected = field('corrected');
+    final didYouMean = field('didYouMean');
+    final reasonEn = field('reasonEn');
+    if (span == null ||
+        corrected == null ||
+        didYouMean == null ||
+        reasonEn == null) {
+      return null;
+    }
+    return PrimaryError(
+      span: span,
+      corrected: corrected,
+      didYouMean: didYouMean,
+      reasonEn: reasonEn,
+    );
+  }
+}
+
 /// The server-written summary of one conversation.
 @immutable
 class ChatSummary {
@@ -46,12 +87,14 @@ class ChatSummary {
     this.score,
     this.scoreReason,
     this.savedPhrases = const [],
+    this.primaryError,
   });
   final int? score;
   final String? scoreReason;
   final List<String> savedPhrases;
   final List<UsedWord> usedWords;
   final List<Correction> corrections;
+  final PrimaryError? primaryError;
 }
 
 /// `users/{uid}/chatSessions/{id}` as the client sees it.
@@ -82,6 +125,7 @@ class ChatSessionDoc {
       summary: s == null
           ? null
           : ChatSummary(
+              primaryError: PrimaryError.fromMap(s['primaryError']),
               score: score is int && score >= 0 && score <= 100 ? score : null,
               scoreReason: reason is String ? reason.trim() : null,
               savedPhrases: [

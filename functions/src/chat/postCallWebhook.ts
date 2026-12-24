@@ -180,6 +180,8 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
         score: summary.score,
         scoreReason: summary.scoreReason,
         savedPhrases: summary.savedPhrases,
+        errors: summary.errors,
+        primaryError: summary.primaryError,
       },
     })
   })
