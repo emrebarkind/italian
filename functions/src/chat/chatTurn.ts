@@ -8,6 +8,7 @@ import { anthropicUsd, costDate } from '../cost/constants.js'
 import { logCost, type CostEntry } from '../cost/logCost.js'
 import { claudeModel } from '../llm/models.js'
 import type { AudioFormat } from '../voice/openrouter.js'
+import type { PronunciationResult } from '../voice/pronunciation.js'
 import { finishSession } from './postCallWebhook.js'
 import { END_MARKER } from './pushToTalk.js'
 import type { MessagesClient, TranscriptTurn } from './summarize.js'
@@ -30,6 +31,8 @@ const UNAVAILABLE = 'Gatto is not reachable right now.'
 
 export interface Speech {
   transcribe(audioBase64: string, format: AudioFormat): Promise<{ text: string; seconds: number; costUsd: number }>
+  /** Optional pronunciation scoring of the learner's audio against its transcript (stored, not shown). */
+  pronounce?(audioBase64: string, format: AudioFormat, text: string): Promise<PronunciationResult | null>
   /** Optional second ASR, only to measure disagreement (never shown). */
   transcribeAlt?(audioBase64: string, format: AudioFormat): Promise<{ text: string; seconds: number; costUsd: number }>
   speak(text: string): Promise<{ audio: Uint8Array; costUsd: number }>
@@ -175,6 +178,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
 
   let userText: string
   let asr: { alt: string; disagreement: number } | null = null
+  let pronunciation: Promise<PronunciationResult | null> = Promise.resolve(null)
   if (hasAudio) {
     const audio = d.audioBase64
     const format = d.format as AudioFormat
@@ -197,6 +201,10 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
       asr = { alt: alt.text.trim().slice(0, 500), disagreement: asrDisagreement(heard.text, alt.text) }
     }
     userText = heard.text.trim()
+    // Scored alongside the reply; never blocks or fails the turn.
+    if (userText && deps.speech.pronounce) {
+      pronunciation = deps.speech.pronounce(audio, format, userText).catch(() => null)
+    }
     if (!userText) return { userText: '', replyText: null, replyAudioBase64: null, ended: false }
   } else {
     userText = typeof d.text === 'string' ? d.text.trim() : ''
@@ -257,6 +265,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
   const replyText = raw.split(END_MARKER).join('').trim() || (ended ? 'Ciao, a presto!' : '')
   if (!replyText) throw new HttpsError('unavailable', UNAVAILABLE)
 
+  const pron = await pronunciation
   await db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref)
     if (fresh.get('status') !== 'started' || turnsOf(fresh.data() ?? {}).length !== turns.length) {
@@ -271,6 +280,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
         errors: turnEval.errors,
         correction,
         ...(asr ? { asr } : {}),
+        ...(pron ? { pronunciation: pron } : {}),
       }),
     })
   })

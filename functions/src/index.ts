@@ -18,6 +18,7 @@ import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
 import { ALT_STT_MODEL, speak, transcribe } from './voice/openrouter.js'
 import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
 import { cachedSpeak } from './voice/ttsCache.js'
+import { assessPronunciation, warmUp } from './voice/pronunciation.js'
 import { writingFeedback as writingFeedbackCore } from './writing/writingFeedback.js'
 import {
   createLlmClient,
@@ -67,6 +68,8 @@ const ELEVENLABS_WEBHOOK_SECRET = defineSecret('ELEVENLABS_WEBHOOK_SECRET')
 const ELEVENLABS_AGENT_ID = defineString('ELEVENLABS_AGENT_ID')
 const SANITY_PROJECT_ID = defineString('SANITY_PROJECT_ID')
 const SANITY_DATASET = defineString('SANITY_DATASET', { default: 'production' })
+/** Private OpenPronounce Cloud Run URL; empty turns pronunciation scoring off. */
+const PRONUNCIATION_URL = defineString('PRONUNCIATION_URL', { default: '' })
 const VOICE_USD_PER_MIN = defineString('VOICE_USD_PER_MIN', { default: String(DEFAULT_VOICE_USD_PER_MIN) })
 /**
  * Before the Gatto migration:
@@ -78,8 +81,10 @@ const VOICE_USD_PER_MIN = defineString('VOICE_USD_PER_MIN', { default: String(DE
  */
 const MAX_CALL_SECONDS = defineInt('MAX_CALL_SECONDS', { default: DEFAULT_MAX_CALL_SECONDS })
 
-export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (request) =>
-  createChatSessionCore(
+export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (request) => {
+  // Wake the pronunciation service before the learner's first turn.
+  if (PRONUNCIATION_URL.value()) void warmUp(PRONUNCIATION_URL.value())
+  return createChatSessionCore(
     {
       db: getFirestore(),
       content: new SanityContentSource(SANITY_PROJECT_ID.value(), SANITY_DATASET.value()),
@@ -91,8 +96,8 @@ export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (requ
     },
     request.auth?.uid,
     request.data,
-  ),
-)
+  )
+})
 
 export const flagMessage = onCall((request) =>
   flagMessageCore({ db: getFirestore(), now: () => new Date() }, request.auth?.uid, request.data),
@@ -145,6 +150,10 @@ const chatTurnDeps = (): ChatTurnDeps => ({
     transcribe: (audioBase64, format) => transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value() }),
     transcribeAlt: (audioBase64, format) =>
       transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value(), model: ALT_STT_MODEL }),
+    pronounce: (audioBase64, format, text) =>
+      PRONUNCIATION_URL.value()
+        ? assessPronunciation({ url: PRONUNCIATION_URL.value(), audioBase64, format, text })
+        : Promise.resolve(null),
     speak: (text) => cachedSpeak({ db: getFirestore(), speak: (t) => speak({ text: t, apiKey: OPENROUTER_API_KEY.value() }) }, text),
   },
   now: () => new Date(),

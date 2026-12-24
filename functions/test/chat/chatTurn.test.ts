@@ -163,6 +163,13 @@ describe('second ASR (E5)', () => {
     expect(ev.asr).toEqual({ alt: 'Io voglio un caffè', disagreement: 0.25 })
   })
 
+  it('stores the pronunciation score of a spoken turn', async () => {
+    deps.speech.pronounce = vi.fn(async () => ({ score: 70, scores: null, reliable: false, mispronounced: [] }))
+    await chatTurn(deps, uid, { sessionId: 's1', audioBase64: 'QUJD', format: 'm4a' })
+    expect(deps.speech.pronounce).toHaveBeenCalledWith('QUJD', 'm4a', 'Io volere un caffè')
+    expect((await sessionRef().get()).get('turnEvals')[0].pronunciation).toMatchObject({ score: 70, reliable: false })
+  })
+
   it('asrDisagreement is a word error rate', () => {
     expect(asrDisagreement('Io sono qui', 'io sono qui!')).toBe(0)
     expect(asrDisagreement('a b c d', 'a x c d')).toBe(0.25)
