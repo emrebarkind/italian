@@ -21,6 +21,37 @@ service cloud.firestore {
       match /cards/{id} {
         allow read, write: if isOwner(uid);
       }
+      // Student model (per concept) and its evidence log: written by Cloud
+      // Functions only.
+      match /concept_evidence/{id} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+      match /concept_mastery/{id} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+      // Four-skill evidence (app-written): skill and a 0..1 score.
+      match /skills/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.skill in ['listening', 'reading', 'speaking', 'writing']
+          && request.resource.data.score is number
+          && request.resource.data.score >= 0
+          && request.resource.data.score <= 1;
+      }
+      // Unit exam results (app-written; the stamp is earned by passing).
+      match /exams/{unitId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.passed is bool
+          && request.resource.data.scores is map;
+      }
+      // Weekly writings and their AI feedback: written by Cloud Functions only.
+      match /writings/{id} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
       // Chat sessions and summaries are written by Cloud Functions only.
       match /chatSessions/{id}/{rest=**} {
         allow read: if isOwner(uid);

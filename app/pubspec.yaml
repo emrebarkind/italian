@@ -33,6 +33,8 @@ dependencies:
   in_app_review: ^2.0.12
   posthog_flutter: ^6.7.0
   cupertino_ui: ^1.1.8
+  record: ^7.2.0
+  audio_session: ^0.2.4
 
 dev_dependencies:
   flutter_test:
@@ -50,6 +52,7 @@ flutter:
     - assets/gatto/states/
     - assets/gatto/gatto.png
     - assets/characters/
+    - assets/gatto/voice/
 
   fonts:
     - family: Fraunces

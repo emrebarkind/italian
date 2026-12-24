@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CostMeter } from '../cost'
-import { alignmentPoints, ElevenLabsTts, narrateDay, wordSpeech, writeNarrationDraft, type Tts } from '../narrate'
+import {
+  alignmentPoints,
+  ElevenLabsTts,
+  narrateDay,
+  OPENROUTER_TTS_MODEL,
+  OPENROUTER_TTS_VOICE,
+  OpenRouterTts,
+  wordSpeech,
+  wordTimesToAlignment,
+  writeNarrationDraft,
+  type Tts,
+} from '../narrate'
 import { FakeStore } from './helpers'
 
 const BODY = 'Order [[w_caffe|un caffè]] now. Then go.'
@@ -236,5 +247,68 @@ describe('ElevenLabsTts', () => {
     expect(JSON.parse(init.body)).toMatchObject({ text: 'a', model_id: 'eleven_multilingual_v2' })
     expect(r.audio.toString()).toBe('mp3')
     expect(r.alignment.characters).toEqual(['a'])
+  })
+})
+
+describe('wordTimesToAlignment', () => {
+  it('gives every character of a word the start of the matching spoken word', () => {
+    const a = wordTimesToAlignment('Ciao! Io sono.', [
+      { word: ' Ciao!', start: 0 },
+      { word: ' Io', start: 0.7 },
+      { word: ' sono.', start: 1.1 },
+    ])
+    expect(a.characters.join('')).toBe('Ciao! Io sono.')
+    expect(alignmentPoints('Ciao! Io sono.', a)).toEqual([
+      { charStart: 0, startSec: 0 },
+      { charStart: 6, startSec: 0.7 },
+      { charStart: 9, startSec: 1.1 },
+    ])
+  })
+
+  it('carries the previous time over words the recogniser missed', () => {
+    const a = wordTimesToAlignment('Uno due tre', [
+      { word: 'uno', start: 0.2 },
+      { word: 'tre', start: 1 },
+    ])
+    expect(alignmentPoints('Uno due tre', a).map((p) => p.startSec)).toEqual([0.2, 0.2, 1])
+  })
+})
+
+describe('OpenRouterTts', () => {
+  it('voices the text with Luca, then times its words with Whisper', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode('mp3').buffer, text: async () => '' })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ words: [{ word: 'Ciao', start: 0.1 }] }),
+        text: async () => '',
+      })
+    const r = await new OpenRouterTts('key', fetchImpl as any).withTimestamps('Ciao')
+    const [ttsUrl, ttsInit] = fetchImpl.mock.calls[0] as any
+    expect(ttsUrl).toBe('https://openrouter.ai/api/v1/audio/speech')
+    expect(ttsInit.headers.Authorization).toBe('Bearer key')
+    expect(JSON.parse(ttsInit.body)).toEqual({
+      model: OPENROUTER_TTS_MODEL,
+      voice: OPENROUTER_TTS_VOICE,
+      input: 'Ciao',
+      response_format: 'mp3',
+    })
+    const [sttUrl, sttInit] = fetchImpl.mock.calls[1] as any
+    expect(sttUrl).toBe('https://openrouter.ai/api/v1/audio/transcriptions')
+    expect(JSON.parse(sttInit.body)).toMatchObject({
+      input_audio: { data: Buffer.from('mp3').toString('base64'), format: 'mp3' },
+      response_format: 'verbose_json',
+      timestamp_granularities: ['word'],
+      language: 'it',
+    })
+    expect(r.audio.toString()).toBe('mp3')
+    expect(alignmentPoints('Ciao', r.alignment)).toEqual([{ charStart: 0, startSec: 0.1 }])
+  })
+
+  it('fails clearly on an API error', async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: false, status: 402, text: async () => 'no credit' }))
+    await expect(new OpenRouterTts('key', fetchImpl as any).withTimestamps('Ciao')).rejects.toThrow(/402/)
   })
 })

@@ -59,6 +59,45 @@ describe('createChatSession', () => {
     await useFreeMinutes(30)
     await expect(createChatSession(deps, uid, {mode:'free'})).rejects.toMatchObject({code:'resource-exhausted'})
   })
+  it('push_to_talk: needs no voice token and stores the rendered prompt and opener', async () => {
+    const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2', transport: 'push_to_talk' })
+    expect(tokenCalls).not.toHaveBeenCalled()
+    expect(r.conversationToken).toBeNull()
+    expect(r.firstMessage).toBe('Ciao Emre! Sono Gatto. Allora, cominciamo? Let\'s begin!')
+    const s = (await db.doc(`users/${uid}/chatSessions/${r.sessionId}`).get()).data()!
+    expect(s.transport).toBe('push_to_talk')
+    expect(s.conversationId).toBeNull()
+    expect(s.systemPrompt).toContain('A barista at a coffee bar in Rome')
+    expect(s.systemPrompt).not.toMatch(/\{\{\w+\}\}/)
+    expect(s.turns).toEqual([{ role: 'gatto', text: r.firstMessage }])
+  })
+
+  it('rejects an unknown transport', async () => {
+    await expect(createChatSession(deps, uid, { mode: 'free', transport: 'carrier_pigeon' })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    })
+  })
+
+  it('Director: reviews a weak earlier concept and stores the plan', async () => {
+    await db.doc(`users/${uid}/concept_mastery/it.avere.present`).set({
+      name: 'Avere',
+      pKnown: 0.1,
+      attempts: 2,
+      correct: 0,
+      errors: 2,
+      stabilityDays: 1,
+      due: new Date('2026-12-20T00:00:00Z'),
+      recentErrorTags: ['avere_wrong_person'],
+    })
+    const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2', transport: 'push_to_talk' })
+    expect(r.dynamicVariables.review_focus).toBe('- Avere (recent slips: avere_wrong_person)')
+    expect(r.dynamicVariables.correction_style).toMatch(/^Balanced/)
+    expect(r.dynamicVariables.win_condition).toBe('Order an espresso and ask for the bill.')
+    const s = (await db.doc(`users/${uid}/chatSessions/${r.sessionId}`).get()).data()!
+    expect(s.director.reviewConcepts.map((c: { id: string }) => c.id)).toEqual(['it.avere.present'])
+    expect(s.systemPrompt).toContain('- Avere (recent slips: avere_wrong_person)')
+  })
+
   it('requires sign-in', async () => {
     await expect(createChatSession(deps, undefined, { mode: 'free' })).rejects.toMatchObject({
       code: 'unauthenticated',

@@ -6,7 +6,11 @@ import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../journey/journey_progress.dart';
 import 'memories_screen.dart';
+import '../../domain/assessment/level_exam.dart';
+import '../../domain/curriculum/cefr.dart';
+import '../exam/level_certificate.dart';
 import 'region_stamp.dart';
+import 'skill_panel.dart';
 
 /// The Me tab: profile, streak, Rome progress, stamps, memories.
 class MeScreen extends ConsumerWidget {
@@ -78,6 +82,10 @@ class MeScreen extends ConsumerWidget {
             label: const Text('Chat with Gatto'),
           ),
           const SizedBox(height: 24),
+          Text('Your skills', style: text.titleLarge),
+          const SizedBox(height: 8),
+          SkillPanel(levels: ref.watch(skillLevelsProvider)),
+          const SizedBox(height: 24),
           Text('Rome', style: text.titleLarge),
           const SizedBox(height: 4),
           Row(
@@ -103,7 +111,10 @@ class MeScreen extends ConsumerWidget {
               RegionStamp(
                 regionId: 'rome',
                 label: 'Rome',
-                earned: done == daysPerRegion,
+                // Earned by passing the unit exam (spec §4).
+                earned:
+                    ref.watch(examResultsProvider).value?['rome']?.passed ??
+                    false,
               ),
               const RegionStamp(
                 regionId: 'tuscany',
@@ -112,6 +123,17 @@ class MeScreen extends ConsumerWidget {
               ),
             ],
           ),
+          for (final level in Cefr.values)
+            if (ref.watch(examResultsProvider).value?[levelExamId(level)]
+                case final r? when r.passed) ...[
+              const SizedBox(height: 24),
+              LevelCertificate(
+                name: profile?.name ?? '',
+                level: level,
+                date: (r.takenAt ?? ref.read(nowProvider)().toUtc()).toLocal(),
+                scores: r.scores,
+              ),
+            ],
           const SizedBox(height: 24),
           Text('What Gatto remembers', style: text.titleLarge),
           const SizedBox(height: 8),

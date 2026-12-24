@@ -39,10 +39,12 @@ void main() {
     String location = '/day/rome-1/chat',
     bool micGranted = true,
     bool storyDone = true,
+    bool withNotice = false,
   }) async {
     if (storyDone) {
       await repo.markStepDone('rome-1', FlowStep.say);
       await repo.markStepDone('rome-1', FlowStep.listen);
+      if (withNotice) await repo.markStepDone('rome-1', FlowStep.notice);
     }
     await t.binding.setSurfaceSize(const Size(430, 900));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -77,7 +79,9 @@ void main() {
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
           analyticsProvider.overrideWithValue(analytics),
-          contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+          contentRepositoryProvider.overrideWithValue(
+            FakeContentRepository(withNotice: withNotice),
+          ),
           chatApiProvider.overrideWithValue(api),
           chatTransportFactoryProvider.overrideWithValue(() => transport),
           micPermissionProvider.overrideWithValue(
@@ -104,6 +108,61 @@ void main() {
     expect(find.byKey(const ValueKey('chat-scene-art')), findsOneWidget);
     // Gatto is still the one on the stage.
     expect(find.byType(GattoStage), findsOneWidget);
+  });
+
+  testWidgets("pins today's rule during the chat", (t) async {
+    await pump(t, withNotice: true);
+    final card = find.byKey(const ValueKey('chat-rule-card'));
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.textContaining('Mi chiamo')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a live correction shows under the line and lifts the rule', (
+    t,
+  ) async {
+    await pump(t, withNotice: true);
+    transport.emit(const UserTranscript('Io volere un caffè'));
+    transport.emit(
+      const LiveCorrection(
+        action: 'confirm',
+        corrected: 'Vorrei',
+        showRuleCard: true,
+      ),
+    );
+    await t.pump();
+    expect(find.text('Did you mean "Vorrei"?'), findsOneWidget);
+    final box = t.widget<Container>(
+      find.byKey(const ValueKey('chat-rule-card')),
+    );
+    expect((box.decoration! as BoxDecoration).border!.top.width, 2);
+  });
+
+  testWidgets('hands-free is on by default and shows whose turn it is', (
+    t,
+  ) async {
+    await pump(t);
+    expect(transport.handsFree, [true]);
+    expect(find.text('Hold to speak'), findsNothing);
+    expect(find.text('Gatto is talking…'), findsOneWidget);
+    transport.emit(const HandsFreeState(listening: true));
+    await t.pump();
+    expect(find.text('Your turn, speak'), findsOneWidget);
+    transport.emit(const HandsFreeState(listening: true, hearing: true));
+    await t.pump();
+    expect(find.text("I'm listening…"), findsOneWidget);
+    transport.emit(const HandsFreeState(listening: false, paused: true));
+    await t.pump();
+    await t.tap(find.text('Tap to talk'));
+    await t.pump();
+    expect(transport.handsFree, [true, true]);
+  });
+
+  testWidgets('no rule card on a day without a rule', (t) async {
+    await pump(t);
+    expect(find.byKey(const ValueKey('chat-rule-card')), findsNothing);
   });
 
   testWidgets('falls back to text when mic permission denied', (t) async {
@@ -139,6 +198,9 @@ void main() {
     t,
   ) async {
     await pump(t);
+    await t.tap(find.byKey(const ValueKey('chat-hands-free')));
+    await t.pump();
+    expect(transport.handsFree, [true, false]);
     expect(transport.micChanges, [true]);
     final mic = find.text('Hold to speak');
     final press = await t.startGesture(t.getCenter(mic));

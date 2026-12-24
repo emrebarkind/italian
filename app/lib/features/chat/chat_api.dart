@@ -203,6 +203,7 @@ class FirebaseChatApi implements ChatApi {
     try {
       final res = await _functions.httpsCallable('createChatSession').call({
         'mode': mode.name,
+        'transport': 'push_to_talk',
         'dayId': ?dayId,
         'focusWordId': ?focusWordId,
       });

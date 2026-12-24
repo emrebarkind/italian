@@ -27,7 +27,8 @@ import 'your_plan_card.dart';
 import 'review_ask.dart';
 
 /// One path: name, reason, interests, selfLevel, level (skipped for a
-/// complete beginner), minutes, reminder, then micPriming, scene, win,
+/// complete beginner), grammar (only when the word test reached A1 or
+/// higher), minutes, reminder, then micPriming, scene, win,
 /// plan, reviewAsk (not after a timed-out scene), the onboarding_win
 /// paywall, save, Today.
 enum _Step {
@@ -36,6 +37,7 @@ enum _Step {
   interests,
   selfLevel,
   level,
+  grammar,
   minutes,
   reminder,
   micPriming,
@@ -59,11 +61,15 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  SceneVoice? _sceneVoice;
   final _bubbles = <_Bubble>[_Bubble(greeting.text, fromGatto: true)];
   final _scroll = ScrollController();
   final _nameCtrl = TextEditingController();
   final _interests = <String>[];
   final _answers = <({String wordId, bool known, bool isPseudo})>[];
+  final _grammarAnswers = <({String itemId, bool correct})>[];
+  List<GrammarItem> _grammarItems = const [];
+  Cefr _wordLevel = Cefr.a0;
 
   _Step _step = _Step.name;
   String _name = '';
@@ -179,12 +185,38 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       setState(() {});
       return;
     }
+    _wordLevel = scoreLevelTest(_answers);
+    _grammarItems = grammarItemsFor(_wordLevel);
+    if (_grammarItems.isEmpty) {
+      _advance(() => _placed(_wordLevel));
+      return;
+    }
     _advance(() {
-      _level = scoreLevelTest(_answers);
-      _say(levelResult(_level));
-      _say(askMinutes);
-      _step = _Step.minutes;
+      _say(askGrammar);
+      _step = _Step.grammar;
     });
+  }
+
+  void _answerGrammar(int option) {
+    final item = _grammarItems[_grammarAnswers.length];
+    _grammarAnswers.add((itemId: item.id, correct: option == item.answer));
+    if (_grammarAnswers.length < _grammarItems.length) {
+      setState(() {});
+      return;
+    }
+    _advance(
+      () => _placed(
+        scorePlacement(wordLevel: _wordLevel, grammar: _grammarAnswers),
+      ),
+    );
+  }
+
+  /// Inside [_advance]: the placement result, then the minutes question.
+  void _placed(Cefr level) {
+    _level = level;
+    _say(levelResult(_level));
+    _say(askMinutes);
+    _step = _Step.minutes;
   }
 
   void _pickMinutes(int m) => _advance(() {
@@ -390,6 +422,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       case _Step.scene:
         return FirstWordsScene(
           voice: _voice,
+          sceneVoice: _voice
+              ? _sceneVoice ??= ref.read(sceneVoiceFactoryProvider)()
+              : null,
           turns: firstWordsTurns(_name),
           intro: sceneIntro.text,
           onFinished: _sceneFinished,
@@ -687,6 +722,36 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ],
             ),
+          ],
+        );
+      case _Step.grammar:
+        final g = _grammarItems[_grammarAnswers.length];
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${_grammarAnswers.length + 1} / ${_grammarItems.length}',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              g.prompt,
+              key: const ValueKey('grammar-prompt'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 12),
+            for (final (i, o) in g.options.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton(
+                  key: ValueKey('grammar-option-$i'),
+                  onPressed: () => _answerGrammar(i),
+                  child: Text(o),
+                ),
+              ),
           ],
         );
       case _Step.minutes:

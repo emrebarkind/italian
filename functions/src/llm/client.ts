@@ -128,3 +128,44 @@ export function createLlmClient(cfg: LlmConfig, opts: LlmClientOptions = {}): Me
   }) as unknown as MessagesClient['messages']['create']
   return { messages: { create } }
 }
+
+/** OpenRouter's id for a logical Claude id (`claude-sonnet-4-6` -> `anthropic/claude-sonnet-4.6`). */
+export function openRouterModelId(logical: string): string {
+  return `anthropic/${logicalModel(logical).replace(/-(\d+)-(\d+)$/, '-$1.$2')}`
+}
+
+/** Capacity refusals (quota, throttling, overload): worth trying elsewhere. */
+export function isCapacityError(e: unknown): boolean {
+  const err = e as { status?: number; message?: string; name?: string }
+  if (err?.status === 429 || err?.status === 529 || err?.status === 503) return true
+  return /too many requests|throttl|overloaded|rate.?limit/i.test(`${err?.name ?? ''} ${err?.message ?? ''}`)
+}
+
+/**
+ * Claude through OpenRouter's Anthropic-compatible Messages API (same
+ * request shape, including output_config.format), used as the fallback when
+ * Bedrock is out of capacity. Owner decision 2026-12-24: no AWS quota
+ * request; OpenRouter absorbs the overflow.
+ */
+export function createOpenRouterClaude(apiKey: string, opts: LlmClientOptions = {}): MessagesClient {
+  const raw = new Anthropic({ apiKey: null, authToken: apiKey, baseURL: 'https://openrouter.ai/api', ...opts })
+  const send = raw.messages.create.bind(raw.messages) as unknown as RawCreate
+  const create = ((params: CreateParams, options?: Record<string, unknown>) =>
+    send({ ...params, model: openRouterModelId(params.model) }, options)) as unknown as MessagesClient['messages']['create']
+  return { messages: { create } }
+}
+
+/** [primary], and [fallback] when the primary refuses for capacity. */
+export function withFallback(primary: MessagesClient, fallback: MessagesClient | null): MessagesClient {
+  if (!fallback) return primary
+  const create = (async (params: unknown, options?: unknown) => {
+    try {
+      return await (primary.messages.create as unknown as RawCreate)(params, options as Record<string, unknown>)
+    } catch (e) {
+      if (!isCapacityError(e)) throw e
+      console.warn(`Primary LLM out of capacity (${(e as Error).message}); retrying on OpenRouter.`)
+      return (fallback.messages.create as unknown as RawCreate)(params, options as Record<string, unknown>)
+    }
+  }) as unknown as MessagesClient['messages']['create']
+  return { messages: { create } }
+}

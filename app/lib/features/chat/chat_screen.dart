@@ -113,6 +113,7 @@ class ChatScreen extends ConsumerWidget {
               dayId: id,
               focusWordId: focusWordId,
               scenario: scenario,
+              rule: day.notice?.rule,
               palette: RegionPalette.of(key.regionId),
               character: sceneCharacterForRegion(key.regionId),
             );
@@ -171,6 +172,9 @@ class _Message {
   final bool fromGatto;
   final String text;
 
+  /// The live correction of this learner line, if any.
+  String? correction;
+
   /// From the transport, or fetched on the first "Translate" tap.
   String? translationEn;
   bool showTranslation = false;
@@ -185,6 +189,7 @@ class _ChatView extends ConsumerStatefulWidget {
     this.dayId,
     this.focusWordId,
     this.scenario,
+    this.rule,
     this.palette = RegionPalette.rome,
     this.character,
   });
@@ -193,6 +198,9 @@ class _ChatView extends ConsumerStatefulWidget {
   final String? dayId;
   final String? focusWordId;
   final ChatScenario? scenario;
+
+  /// Today's grammar rule (the Notice rule), pinned during the chat.
+  final String? rule;
   final RegionPalette palette;
 
   /// Who this unit's scenes are with.
@@ -204,6 +212,15 @@ class _ChatView extends ConsumerStatefulWidget {
 
 class _ChatViewState extends ConsumerState<_ChatView> {
   final _messages = <_Message>[];
+
+  /// The decision matrix asked to bring today's rule forward.
+  bool _ruleHighlighted = false;
+
+  /// Hands-free: Gatto listens after speaking; no button to hold.
+  bool _handsFree = true;
+  bool _autoListening = false;
+  bool _autoHearing = false;
+  bool _autoPaused = false;
   final _text = TextEditingController();
   final _scroll = ScrollController();
   _Phase _phase = _Phase.starting;
@@ -303,6 +320,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     });
     _liveSince ??= ref.read(nowProvider)();
     _sub = transport.start(info.withVoice(voice)).listen(_onEvent);
+    if (voice && _handsFree) unawaited(transport.setHandsFree(true));
     _callTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       final remaining = info.maxCallSeconds - timer.tick;
       if (remaining <= 0) {
@@ -374,6 +392,23 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           _hint = null;
         });
         _scrollToEnd();
+      case LiveCorrection(:final label, :final showRuleCard):
+        setState(() {
+          final last = _messages.lastWhere(
+            (m) => !m.fromGatto,
+            orElse: () => _Message(fromGatto: false, text: ''),
+          );
+          last.correction = label;
+          if (showRuleCard) _ruleHighlighted = true;
+        });
+      case HandsFreeState(:final listening, :final hearing, :final paused):
+        setState(() {
+          _autoListening = listening;
+          _autoHearing = hearing;
+          _autoPaused = paused;
+          if (hearing) _mood = GattoMood.listening;
+        });
+        if (hearing && _endReason == null) _resetIdleTimer();
       case Ended(:final sessionId):
         _finish(sessionId);
       case Failed():
@@ -764,6 +799,32 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                 ],
               ),
             ),
+          if (widget.rule case final rule?)
+            Container(
+              key: const ValueKey('chat-rule-card'),
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _ruleHighlighted ? widget.palette.accentSoft : null,
+                border: Border.all(
+                  color: _ruleHighlighted
+                      ? widget.palette.accent
+                      : widget.palette.accentSoft,
+                  width: _ruleHighlighted ? 2 : 1,
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.push_pin_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text("Today's rule: $rule", style: text.bodySmall),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: ListView.builder(
               controller: _scroll,
@@ -848,7 +909,74 @@ class _ChatViewState extends ConsumerState<_ChatView> {
             icon: const Icon(CupertinoIcons.phone_down_fill, size: 22),
           ),
           const SizedBox(width: 12),
-          if (_voice && !_keyboard && !_failed && !starting) ...[
+          if (_voice && !_keyboard && !_failed && !starting && _handsFree) ...[
+            Expanded(
+              child: Semantics(
+                button: _autoPaused,
+                child: GestureDetector(
+                  key: const ValueKey('chat-hands-free-status'),
+                  onTap: _autoPaused
+                      ? () => unawaited(_transport?.setHandsFree(true))
+                      : null,
+                  child: AnimatedContainer(
+                    duration: GattoMotion.quick,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: _autoPaused
+                          ? c.action
+                          : _autoHearing
+                          ? c.accent
+                          : c.surface,
+                      borderRadius: BorderRadius.circular(GattoRadius.control),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _autoPaused
+                              ? CupertinoIcons.mic
+                              : _autoHearing
+                              ? CupertinoIcons.waveform
+                              : CupertinoIcons.ear,
+                          size: 20,
+                          color: _autoPaused
+                              ? c.onAction
+                              : _autoHearing
+                              ? c.onAccent
+                              : c.text,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _autoPaused
+                                ? 'Tap to talk'
+                                : _autoHearing
+                                ? "I'm listening…"
+                                : _autoListening
+                                ? 'Your turn, speak'
+                                : 'Gatto is talking…',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: gattoDisplayFont,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: _autoPaused
+                                  ? c.onAction
+                                  : _autoHearing
+                                  ? c.onAccent
+                                  : c.text,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          if (_voice && !_keyboard && !_failed && !starting && !_handsFree) ...[
             Expanded(
               child: Listener(
                 onPointerDown: (event) {
@@ -903,6 +1031,28 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                     ),
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          if (_voice && !_keyboard && !starting) ...[
+            IconButton(
+              key: const ValueKey('chat-hands-free'),
+              style: round,
+              tooltip: _handsFree ? 'Hold to speak instead' : 'Hands-free',
+              onPressed: () {
+                final on = !_handsFree;
+                setState(() {
+                  _handsFree = on;
+                  _autoListening = false;
+                  _autoHearing = false;
+                  _autoPaused = false;
+                });
+                unawaited(_transport?.setHandsFree(on));
+              },
+              icon: Icon(
+                _handsFree ? CupertinoIcons.hand_raised : CupertinoIcons.ear,
+                size: 22,
               ),
             ),
             const SizedBox(width: 12),
@@ -1005,7 +1155,18 @@ class _Bubble extends StatelessWidget {
                           : 'Translate',
                     ),
                   ),
-                ],
+                ] else if (message.correction case final fix?)
+                  Padding(
+                    key: const ValueKey('chat-live-correction'),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      fix,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

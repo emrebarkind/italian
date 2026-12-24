@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/assessment/skill.dart';
+import 'package:viaggio/domain/assessment/unit_exam.dart';
 import 'package:viaggio/domain/cards/sm2.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/progress/streak.dart';
@@ -232,6 +234,181 @@ void main() {
     expect(card.front, isNull);
   });
 
+  test('skill evidence round-trips; one document per source', () async {
+    expect(await repo.watchSkillEvidence().first, isEmpty);
+    final e = SkillEvidence(
+      skill: Skill.listening,
+      score: 1,
+      at: DateTime.utc(2026, 12, 24, 9),
+      source: 'story:rome-1',
+    );
+    await repo.addSkillEvidence(e);
+    await repo.addSkillEvidence(e);
+    await repo.addSkillEvidence(
+      SkillEvidence(
+        skill: Skill.speaking,
+        score: .8,
+        at: DateTime.utc(2026, 12, 24, 10),
+        source: 'chat:s/1',
+      ),
+    );
+    final all = await repo.watchSkillEvidence().first;
+    expect(all, hasLength(2));
+    final listening = all.firstWhere((x) => x.skill == Skill.listening);
+    expect(listening.score, 1.0);
+    expect(listening.source, 'story:rome-1');
+    expect(listening.at, DateTime.utc(2026, 12, 24, 9));
+  });
+
+  test('unknown skill documents are skipped', () async {
+    await db.doc('users/u1/skills/x').set({
+      'skill': 'dancing',
+      'score': 1,
+      'at': Timestamp.fromDate(DateTime.utc(2026)),
+      'source': 'x',
+    });
+    expect(await repo.watchSkillEvidence().first, isEmpty);
+  });
+
+  test('exam results round-trip; a pass is never replaced by a fail', () async {
+    expect(await repo.watchExamResults().first, isEmpty);
+    final pass = gradeUnitExam({for (final s in Skill.values) s: .8});
+    await repo.saveExamResult('rome', pass, DateTime.utc(2026, 12, 24));
+    var read = (await repo.watchExamResults().first)['rome']!;
+    expect(read.passed, isTrue);
+    expect(read.scores[Skill.writing], .8);
+    final fail = gradeUnitExam(
+      {for (final s in Skill.values) s: .2},
+      topicsBySkill: {
+        Skill.reading: ['essere'],
+      },
+    );
+    await repo.saveExamResult('rome', fail, DateTime.utc(2026, 12, 25));
+    read = (await repo.watchExamResults().first)['rome']!;
+    expect(read.passed, isTrue);
+    await repo.saveExamResult('milan', fail, DateTime.utc(2026, 12, 25));
+    read = (await repo.watchExamResults().first)['milan']!;
+    expect(read.passed, isFalse);
+    expect(read.weakTopics, ['essere']);
+  });
+
+  test('the review pack moves matching pattern cards to the head', () async {
+    Future<void> card(String id, String front, String back, DateTime due) =>
+        db.doc('users/u1/cards/$id').set({
+          'cardId': id,
+          'kind': 'pattern',
+          'front': front,
+          'back': back,
+          'ease': 2.5,
+          'intervalDays': 3,
+          'repetitions': 2,
+          'due': Timestamp.fromDate(due),
+          'source': 'chat',
+        });
+    await card(
+      'p_1',
+      'Vorrei un caffè',
+      'Voglio caffè',
+      DateTime.utc(2026, 12, 30),
+    );
+    await card(
+      'p_2',
+      'Sono di Londra',
+      'Io è di Londra',
+      DateTime.utc(2026, 12, 29),
+    );
+    await db.doc('users/u1/cards/w_old').set({
+      'cardId': 'w_old',
+      'ease': 2.5,
+      'intervalDays': 1,
+      'repetitions': 1,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 1)),
+      'source': 'game',
+    });
+    final n = await repo.queueReviewPack([
+      'Vorrei un caffè',
+    ], DateTime.utc(2026, 12, 24));
+    expect(n, 1);
+    final cards = {
+      for (final c in await repo.watchCards().first) c.schedule.cardId: c,
+    };
+    expect(
+      cards['p_1']!.schedule.due.isBefore(cards['w_old']!.schedule.due),
+      isTrue,
+    );
+    expect(cards['p_2']!.schedule.due, DateTime.utc(2026, 12, 29));
+  });
+
+  test(
+    'a review pack with no matching card queues every pattern card',
+    () async {
+      await db.doc('users/u1/cards/p_1').set({
+        'cardId': 'p_1',
+        'kind': 'pattern',
+        'front': 'Sono di Londra',
+        'back': 'Io è di Londra',
+        'ease': 2.5,
+        'intervalDays': 3,
+        'repetitions': 2,
+        'due': Timestamp.fromDate(DateTime.utc(2026, 12, 30)),
+        'source': 'chat',
+      });
+      expect(
+        await repo.queueReviewPack(['numbers'], DateTime.utc(2026, 12, 24)),
+        1,
+      );
+      final c = (await repo.watchCards().first).single;
+      expect(c.schedule.due.isAfter(DateTime.utc(2026, 12, 24)), isFalse);
+    },
+  );
+
+  test('cards read their error count; none stored is 0', () async {
+    await db.doc('users/u1/cards/p_e').set({
+      'cardId': 'p_e',
+      'kind': 'pattern',
+      'front': 'a',
+      'back': 'b',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'chat',
+      'errors': 3,
+    });
+    await repo.upsertCard(
+      CardSchedule.newCard('w_x', DateTime.utc(2026, 12, 21)),
+      CardSource.game,
+    );
+    final cards = {
+      for (final c in await repo.watchCards().first) c.schedule.cardId: c,
+    };
+    expect(cards['p_e']!.errors, 3);
+    expect(cards['w_x']!.errors, 0);
+  });
+
+  test('writing pattern cards load with source writing', () async {
+    await db.doc('users/u1/cards/p_w').set({
+      'cardId': 'p_w',
+      'kind': 'pattern',
+      'front': 'Sono andato a Roma.',
+      'back': 'Io ho andato a Roma.',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'writing',
+    });
+    final card = (await repo.watchCards().first).single;
+    expect(card.source, CardSource.writing);
+    expect(card.kind, CardKind.pattern);
+  });
+
+  test('records the last weekly writing as a local date-time', () async {
+    expect(await repo.watchLastWriting().first, isNull);
+    await repo.recordWriting(DateTime(2026, 12, 24, 21, 5));
+    expect(await repo.watchLastWriting().first, DateTime(2026, 12, 24, 21, 5));
+  });
+
   test('pattern cards keep front and back through grading', () async {
     await db.doc('users/u1/cards/p_abc').set({
       'cardId': 'p_abc',
@@ -346,5 +523,29 @@ void main() {
       expect(days['rome-2']!.doneSteps, {FlowStep.say});
       expect(days['rome-2']!.completedAtLocal, isNull);
     });
+  });
+
+  test('dueConceptNames: due concepts, weakest first, named', () async {
+    final db = FakeFirebaseFirestore();
+    final repo = UserRepository(firestore: db, uid: 'u9');
+    final col = db.collection('users').doc('u9').collection('concept_mastery');
+    final now = DateTime(2026, 12, 24, 10);
+    await col.doc('it.a').set({
+      'name': 'Avere',
+      'pKnown': 0.4,
+      'due': Timestamp.fromDate(now.subtract(const Duration(days: 1))),
+    });
+    await col.doc('it.e').set({
+      'name': 'Essere',
+      'pKnown': 0.1,
+      'due': Timestamp.fromDate(now.subtract(const Duration(hours: 1))),
+    });
+    await col.doc('it.f').set({
+      'name': 'Future',
+      'pKnown': 0.05,
+      'due': Timestamp.fromDate(now.add(const Duration(days: 3))),
+    });
+    await col.doc('it.x').set({'pKnown': 0.2, 'due': Timestamp.fromDate(now)});
+    expect(await repo.dueConceptNames(now), ['Essere', 'Avere']);
   });
 }

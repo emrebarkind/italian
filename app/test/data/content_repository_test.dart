@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:viaggio/data/content_repository.dart';
+import 'package:viaggio/domain/assessment/unit_exam.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/content/story_markup.dart';
 
@@ -442,6 +443,83 @@ void main() {
         InMemoryContentCache(),
       );
       expect(r.day('rome', 9), throwsA(isA<ContentUnavailable>()));
+    });
+
+    test('the unit exam query approval-filters the exam and its parts', () {
+      final q = approvedUnitExamQuery('rome');
+      const a = 'status == "approved"';
+      expect(q, contains('_type == "unitExam" && $a'));
+      expect(q, contains('region->slug.current == "rome"'));
+      expect(q, contains('listening.story->$a'));
+      expect(q, contains('speakingScenario->$a'));
+    });
+
+    test('an approved unit exam is fetched and parsed', () async {
+      final r = repo(
+        MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'result': {
+                'id': 'exam-rome',
+                'regionId': 'rome',
+                'listening': {
+                  'storyTitle': 'Ciao, Roma!',
+                  'audioUrl': 'https://cdn/x.mp3',
+                  'questions': [
+                    {
+                      'prompt': 'Where?',
+                      'options': ['Roma', 'Milano'],
+                      'answer': 0,
+                      'topic': 'places',
+                    },
+                  ],
+                },
+                'reading': {
+                  'text': 'Sono Sara.',
+                  'questions': [
+                    {
+                      'prompt': 'Who?',
+                      'options': ['Sara', 'Luca'],
+                      'answer': 0,
+                      'topic': 'essere',
+                    },
+                  ],
+                },
+                'speaking': {
+                  'task': 'Order a coffee.',
+                  'phrases': ['Vorrei un cappuccino'],
+                },
+                'writingPrompt': 'Write about your day.',
+              },
+            }),
+            200,
+          ),
+        ),
+        InMemoryContentCache(),
+      );
+      final exam = await r.unitExam('rome');
+      expect(exam, isA<UnitExam>());
+      expect(exam.readingQuestions.single.topic, 'essere');
+    });
+
+    test('no approved (or an incomplete) exam is ContentNotApproved', () async {
+      final none = repo(
+        MockClient((_) async => http.Response('{"result":null}', 200)),
+        InMemoryContentCache(),
+      );
+      expect(none.unitExam('rome'), throwsA(isA<ContentNotApproved>()));
+      final partial = repo(
+        MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'result': {'id': 'e', 'regionId': 'rome', 'listening': null},
+            }),
+            200,
+          ),
+        ),
+        InMemoryContentCache(),
+      );
+      expect(partial.unitExam('rome'), throwsA(isA<ContentNotApproved>()));
     });
 
     test('regions are fetched and parsed', () async {

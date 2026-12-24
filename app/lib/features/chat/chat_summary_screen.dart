@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../domain/assessment/skill.dart';
 import '../gatto/gatto_avatar.dart';
 import 'chat_api.dart';
 
@@ -29,6 +30,25 @@ class _ChatSummaryScreenState extends ConsumerState<ChatSummaryScreen> {
   Timer? _timer;
   ChatSessionDoc? _doc;
   bool _timedOut = false;
+  bool _evidenceRecorded = false;
+
+  /// A scored summary is speaking evidence (score / 100), recorded once.
+  void _recordSpeaking(ChatSessionDoc doc) {
+    final score = doc.summary?.score;
+    if (_evidenceRecorded || !doc.summaryWritten || score == null) return;
+    _evidenceRecorded = true;
+    unawaited(
+      recordSkillEvidence(
+        ref,
+        SkillEvidence(
+          skill: Skill.speaking,
+          score: score / 100,
+          at: ref.read(nowProvider)(),
+          source: 'chat:${widget.sessionId}',
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -40,6 +60,7 @@ class _ChatSummaryScreenState extends ConsumerState<ChatSummaryScreen> {
           (doc) {
             if (!mounted) return;
             setState(() => _doc = doc);
+            if (doc != null) _recordSpeaking(doc);
             if (doc?.summaryWritten ?? false) _timer?.cancel();
           },
           onError: (Object _) {

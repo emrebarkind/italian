@@ -6,6 +6,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/data/content_repository.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/assessment/unit_exam.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:viaggio/features/reminders/reminder_scheduler.dart';
@@ -22,6 +23,7 @@ class FakeContentRepository implements ContentRepository {
     this.failDay = false,
     this.wordsWithoutMedia = false,
     this.withNotice = false,
+    this.exam,
     Set<int>? failDays,
     Set<int>? notApprovedDays,
   }) : failDays = failDays ?? {},
@@ -38,6 +40,9 @@ class FakeContentRepository implements ContentRepository {
   /// Keeps the fixture's notice and patterns (five-step day). Off by
   /// default: most tests use a day without a Notice step.
   final bool withNotice;
+
+  /// The approved unit exam; null means none is approved.
+  final UnitExam? exam;
 
   /// While true, `day()` throws like an offline fetch.
   bool failDay;
@@ -67,6 +72,15 @@ class FakeContentRepository implements ContentRepository {
           isOpen: false,
         ),
       ];
+
+  @override
+  Future<UnitExam> unitExam(String regionId) async {
+    final e = exam;
+    if (e == null || e.regionId != regionId) {
+      throw const ContentNotApproved('no exam');
+    }
+    return e;
+  }
 
   @override
   Future<Day> day(String regionId, int number) async {

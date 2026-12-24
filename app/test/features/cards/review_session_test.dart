@@ -158,6 +158,32 @@ void main() {
     expect(doc['kind'], 'pattern');
   });
 
+  testWidgets('a frequent mistake is reviewed first', (t) async {
+    await saveProfile();
+    Future<void> pattern(
+      String id,
+      String front,
+      String back,
+      int errors,
+    ) => db.doc('users/u1/cards/$id').set({
+      'cardId': id,
+      'kind': 'pattern',
+      'front': front,
+      'back': back,
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      // The rarer mistake is more overdue: errors still win.
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, errors == 0 ? 19 : 21)),
+      'source': 'chat',
+      'errors': errors,
+    });
+    await pattern('p_rare', 'Il conto', 'la conta', 0);
+    await pattern('p_often', 'Vorrei un caffè', 'io voglio un caffè', 3);
+    await pump(t);
+    expect(find.text('You said: io voglio un caffè'), findsOneWidget);
+  });
+
   testWidgets('card not yet due is not shown', (t) async {
     await saveProfile();
     await repo.upsertCard(
@@ -411,16 +437,18 @@ void main() {
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
   });
 
-  testWidgets('day 7 shows the Rome stamp and Gatto congratulates', (t) async {
+  testWidgets('day 7 opens the Rome exam; the stamp comes from passing it', (
+    t,
+  ) async {
     await saveProfile();
     for (var n = 1; n <= 6; n++) {
       await repo.completeDay('rome-$n', DateTime(2026, 12, 10 + n));
     }
     await pump(t, dayId: 'rome-7');
-    expect(find.byKey(const ValueKey('rome-stamp')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rome-stamp')), findsNothing);
     expect(find.textContaining('Complimenti'), findsOneWidget);
     expect(
-      find.textContaining("Rome's stamp is on your course map!"),
+      find.textContaining('Pass the Rome exam to earn its stamp.'),
       findsOneWidget,
     );
     expect(find.textContaining('assport'), findsNothing);

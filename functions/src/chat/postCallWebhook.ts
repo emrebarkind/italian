@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { anthropicUsd, costDate, voiceUsd } from '../cost/constants.js'
 import { costIncrements, costRef, logCost } from '../cost/logCost.js'
-import type { TargetWord } from './prompt.js'
+import { newMastery, updateMastery, type Mastery } from '../learner/mastery.js'
+import type { SessionConcept, TargetWord } from './prompt.js'
 import { verifyElevenLabsSignature } from './signature.js'
 import { SUMMARY_MODEL, summarize, type MessagesClient, type TranscriptTurn } from './summarize.js'
 
@@ -76,18 +77,50 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
     return reply(200, { ignored: true })
   }
 
-  const { db } = deps
-  const sessionRef = db.doc(`users/${uid}/chatSessions/${sessionId}`)
-  const transcript = normalizeTranscript(data.transcript)
-  const empty = isEmptyTranscript(transcript)
   const durationSecs = num(data.metadata?.call_duration_secs)
   const llmPriceUsd = num(data.metadata?.charging?.llm_price)
-  const conversationId = typeof data.conversation_id === 'string' ? data.conversation_id : null
+  return finishSession(deps, {
+    uid,
+    sessionId,
+    transcript: normalizeTranscript(data.transcript),
+    durationSecs,
+    voiceUsd: voiceUsd({ durationSecs, usdPerMin: deps.voiceUsdPerMin, llmPriceUsd }),
+    conversationId: typeof data.conversation_id === 'string' ? data.conversation_id : null,
+  })
+}
+
+export interface FinishSessionDeps {
+  db: Firestore
+  anthropic: MessagesClient
+  now(): Date
+}
+
+export interface FinishSessionInput {
+  uid: string
+  sessionId: string
+  transcript: TranscriptTurn[]
+  durationSecs: number
+  /** Voice cost still to log for the whole call (0 when it was logged per turn). */
+  voiceUsd: number
+  conversationId: string | null
+}
+
+/**
+ * Ends a `started` session exactly once: stores the transcript, logs the
+ * voice minutes (free minutes for free mode), then summarizes and writes
+ * summary, cards and memories. Shared by the ElevenLabs webhook and the
+ * push-to-talk `endChat` callable.
+ */
+export async function finishSession(deps: FinishSessionDeps, input: FinishSessionInput): Promise<PostCallResponse> {
+  const { db } = deps
+  const { uid, sessionId, transcript, durationSecs, conversationId } = input
+  const sessionRef = db.doc(`users/${uid}/chatSessions/${sessionId}`)
+  const empty = isEmptyTranscript(transcript)
 
   const profile = await db.doc(`users/${uid}`).get()
   const date = costDate(profile.get('timezone') as string | undefined, deps.now())
   const minutes = durationSecs / 60
-  const voiceCost = { kind: 'voice_minutes' as const, amount: minutes, usd: voiceUsd({ durationSecs, usdPerMin: deps.voiceUsdPerMin, llmPriceUsd }) }
+  const voiceCost = { kind: 'voice_minutes' as const, amount: minutes, usd: input.voiceUsd }
 
   // Claim: started -> ended/empty exactly once, together with the voice
   // cost, so neither a retry nor a crash after the claim loses or repeats it.
@@ -111,6 +144,7 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
       kind: 'claimed' as const,
       userTask: typeof s.userTask === 'string' ? s.userTask : undefined,
       targetWords: (Array.isArray(s.targetWords) ? s.targetWords : []) as TargetWord[],
+      concepts: (Array.isArray(s.concepts) ? s.concepts : []) as SessionConcept[],
     }
   })
   if (claim.kind === 'missing') {
@@ -126,7 +160,12 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
 
   let result
   try {
-    result = await summarize(deps.anthropic, { transcript, targetWords: claim.targetWords, userTask: claim.userTask })
+    result = await summarize(deps.anthropic, {
+      transcript,
+      targetWords: claim.targetWords,
+      userTask: claim.userTask,
+      concepts: claim.concepts,
+    })
   } catch (e) {
     console.error('summarize failed', sessionId, e)
     await sessionRef.update({ summary: null, summaryError: 'request_failed' })
@@ -160,10 +199,19 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
     const patternIds = [...patterns.keys()]
     const patternRefs = patternIds.map((id) => db.doc(`users/${uid}/cards/${id}`))
     const existingPatterns = patternRefs.length ? await tx.getAll(...patternRefs) : []
+    // Student model (D1): replay this chat's concept evidence in order.
+    const conceptIds = [...new Set(summary.conceptUpdates.map((u) => u.conceptId))]
+    const masteryRefs = conceptIds.map((id) => db.doc(`users/${uid}/concept_mastery/${id}`))
+    const masterySnaps = masteryRefs.length ? await tx.getAll(...masteryRefs) : []
+    // Every correction counts as an error on its card (adaptive review puts
+    // frequent mistakes first); an existing schedule is never reset.
     existing.forEach((snap, i) => {
-      // Never reset a schedule already being learned.
-      if (snap.exists) return
+      if (snap.exists) {
+        tx.update(cardRefs[i], { errors: FieldValue.increment(1) })
+        return
+      }
       tx.set(cardRefs[i], {
+        errors: 1,
         cardId: cardIds[i],
         ease: 2.5,
         intervalDays: 0,
@@ -173,8 +221,12 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
       })
     })
     existingPatterns.forEach((snap, i) => {
-      if (snap.exists) return
+      if (snap.exists) {
+        tx.update(patternRefs[i], { errors: FieldValue.increment(1) })
+        return
+      }
       tx.set(patternRefs[i], {
+        errors: 1,
         cardId: patternIds[i],
         kind: 'pattern',
         ...patterns.get(patternIds[i])!,
@@ -183,6 +235,25 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
         repetitions: 0,
         due: now,
         source: 'chat',
+      })
+    })
+    masterySnaps.forEach((snap, i) => {
+      let m: Mastery = snap.exists ? masteryFromDoc(conceptIds[i], snap.data()!, now) : newMastery(conceptIds[i], now)
+      for (const u of summary.conceptUpdates.filter((x) => x.conceptId === conceptIds[i])) {
+        m = updateMastery(m, { outcome: u.outcome, errorTag: u.errorTag }, now)
+      }
+      const name = claim.concepts.find((c) => c.id === conceptIds[i])?.name
+      tx.set(masteryRefs[i], { ...m, ...(name ? { name } : {}), lastSessionId: sessionId })
+    })
+    // Ordered evidence log: the input for BKT calibration (Phase 4).
+    summary.conceptUpdates.forEach((u, i) => {
+      tx.set(db.collection(`users/${uid}/concept_evidence`).doc(), {
+        conceptId: u.conceptId,
+        outcome: u.outcome,
+        ...(u.errorTag ? { errorTag: u.errorTag } : {}),
+        sessionId,
+        order: i,
+        at: now,
       })
     })
     for (const fact of summary.memories) {
@@ -205,10 +276,29 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
         savedPhrases: summary.savedPhrases,
         errors: summary.errors,
         primaryError: summary.primaryError,
+        conceptUpdates: summary.conceptUpdates,
       },
     })
   })
   return reply(200, { status: 'ended', summary: true })
+}
+
+/** A stored concept_mastery document as a [Mastery]; bad fields fall back to the prior. */
+export function masteryFromDoc(conceptId: string, d: FirebaseFirestore.DocumentData, now: Date): Mastery {
+  const base = newMastery(conceptId, now)
+  const n = (v: unknown, f: number) => (typeof v === 'number' && Number.isFinite(v) ? v : f)
+  const date = (v: unknown, f: Date) => (v && typeof (v as { toDate?: unknown }).toDate === 'function' ? (v as { toDate(): Date }).toDate() : f)
+  return {
+    conceptId,
+    pKnown: n(d.pKnown, base.pKnown),
+    attempts: n(d.attempts, 0),
+    correct: n(d.correct, 0),
+    errors: n(d.errors, 0),
+    stabilityDays: n(d.stabilityDays, base.stabilityDays),
+    due: date(d.due, now),
+    recentErrorTags: Array.isArray(d.recentErrorTags) ? d.recentErrorTags.filter((t: unknown) => typeof t === 'string') : [],
+    updatedAt: date(d.updatedAt, now),
+  }
 }
 
 /** Stable card id for a corrected sentence: the same correction is one card. */

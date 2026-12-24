@@ -88,6 +88,7 @@ describe('summarize', () => {
       'savedPhrases',
       'errors',
       'primaryError',
+      'conceptUpdates',
     ])
     expect(params.output_config.format.schema.properties).toMatchObject({
       score: { type: 'integer', enum: Array.from({ length: 101 }, (_, index) => index) },
@@ -132,6 +133,7 @@ describe('summarize', () => {
       memories: ['Prefers espresso'],
       errors: [],
       primaryError: null,
+      conceptUpdates: [],
     })
   })
 
@@ -206,3 +208,30 @@ describe('summarize', () => {
     expect(system).toMatch(/never put it in errors/i)
   })
 })
+
+describe('concept updates', () => {
+  it('keeps only listed concepts, valid outcomes and evidence', () => {
+    const s = parseSummary(
+      {
+        ...valid,
+        conceptUpdates: [
+          { conceptId: 'it.essere.present', outcome: 'correct_use', evidence: 'Sono di Londra', errorTag: '' },
+          { conceptId: 'it.essere.present', outcome: 'error', evidence: 'Io è stanco', errorTag: 'essere_wrong_person' },
+          { conceptId: 'it.unknown', outcome: 'error', evidence: 'x', errorTag: 'y' },
+          { conceptId: 'it.essere.present', outcome: 'maybe', evidence: 'x', errorTag: '' },
+        ],
+      },
+      [],
+      ['it.essere.present'],
+    )
+    expect(s?.conceptUpdates).toEqual([
+      { conceptId: 'it.essere.present', outcome: 'correct_use', evidence: 'Sono di Londra' },
+      { conceptId: 'it.essere.present', outcome: 'error', evidence: 'Io è stanco', errorTag: 'essere_wrong_person' },
+    ])
+  })
+
+  it('older output without conceptUpdates still parses', () => {
+    expect(parseSummary(valid, [])?.conceptUpdates).toEqual([])
+  })
+})
+

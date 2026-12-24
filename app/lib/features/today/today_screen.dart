@@ -9,12 +9,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/gatto_colors.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
+import '../../data/analytics.dart';
 import '../../data/user_repository.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/user/gatto_opener.dart';
 import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
+import '../../domain/progress/writing_schedule.dart';
 import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import '../../ui/gatto_bubble.dart';
@@ -61,7 +63,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Future<void> _resyncReminder(UserProfile profile) async {
     final repo = ref.read(userRepositoryProvider);
     final scheduler = ref.read(reminderSchedulerProvider);
-    final result = await applyReminder(scheduler, profile.reminderTime);
+    var due = const <String>[];
+    try {
+      due = await repo.dueConceptNames(ref.read(nowProvider)());
+    } catch (_) {}
+    ref.read(analyticsProvider).setUserProperties({'concepts_due': due.length});
+    final result = await applyReminder(
+      scheduler,
+      profile.reminderTime,
+      lines: progressReminderLines(due),
+    );
     final tz = result.timezone;
     if (tz == null || tz == profile.timezone) return;
     final latest = await repo.watchProfile().first;
@@ -441,9 +452,36 @@ class _DayView extends ConsumerWidget {
                 onPressed: () => open(next!),
               ),
             ],
+            const _WritingEntry(),
           ],
         );
       },
+    );
+  }
+}
+
+/// "Weekly writing": shown only when the weekly writing is due.
+class _WritingEntry extends ConsumerWidget {
+  const _WritingEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final last = ref.watch(lastWritingProvider);
+    if (!last.hasValue) return const SizedBox.shrink();
+    if (!isWritingDue(last.value, ref.watch(currentDateProvider))) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Card(
+        child: ListTile(
+          key: const ValueKey('weekly-writing-entry'),
+          leading: const Icon(Icons.edit_note),
+          title: const Text('Weekly writing'),
+          subtitle: const Text('Write 3 to 5 sentences. Gatto gives feedback.'),
+          onTap: () => context.push('/writing'),
+        ),
+      ),
     );
   }
 }
@@ -495,6 +533,8 @@ class _Finished extends StatelessWidget {
         const SizedBox(height: GattoSpace.xs),
         Text(subtitle, style: text.bodyLarge?.copyWith(color: c.textMuted)),
         const SizedBox(height: GattoSpace.xl),
+        const _WritingEntry(),
+        const SizedBox(height: GattoSpace.sm),
         GattoButton(
           key: const ValueKey('review-entry'),
           label: 'Review your cards',

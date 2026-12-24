@@ -7,7 +7,11 @@ void main() {
   setUp(() => results = []);
   final turns = firstWordsTurns('Sam');
 
-  Future<void> pump(WidgetTester t, {required bool voice}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    required bool voice,
+    SceneVoice? sceneVoice,
+  }) async {
     await t.binding.setSurfaceSize(const Size(430, 1000));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
@@ -15,6 +19,7 @@ void main() {
         home: Scaffold(
           body: FirstWordsScene(
             voice: voice,
+            sceneVoice: sceneVoice,
             turns: turns,
             onFinished: results.add,
           ),
@@ -106,4 +111,71 @@ void main() {
     await t.pump(const Duration(seconds: 10));
     expect(results, hasLength(1));
   });
+
+  group('listening (with a SceneVoice)', () {
+    late FakeSceneVoice v;
+    setUp(() => v = FakeSceneVoice());
+
+    Future<void> say(WidgetTester t) async {
+      final g = await t.startGesture(
+        t.getCenter(find.byKey(const ValueKey('scene-say'))),
+      );
+      await t.pump();
+      await g.up();
+      await t.pump();
+      await t.pump();
+    }
+
+    testWidgets('plays Gatto, listens and moves on when the phrase matches', (
+      t,
+    ) async {
+      await pump(t, voice: true, sceneVoice: v);
+      await t.pump();
+      expect(v.played, [0]);
+      expect(find.text('Say it out loud. Nothing is recorded.'), findsNothing);
+      v.heard.add('Mi chiamo Sem');
+      await say(t);
+      expect(v.listens, 1);
+      expect(find.text('Mi chiamo Sem'), findsOneWidget);
+      expect(find.text('2 / 3'), findsOneWidget);
+      expect(v.played, [0, 1]);
+    });
+
+    testWidgets('a wrong answer shows what Gatto heard and stays', (t) async {
+      await pump(t, voice: true, sceneVoice: v);
+      v.heard.add('Il conto per favore');
+      await say(t);
+      expect(find.byKey(const ValueKey('scene-heard')), findsOneWidget);
+      expect(find.textContaining('Il conto per favore'), findsOneWidget);
+      expect(find.text('1 / 3'), findsOneWidget);
+    });
+
+    testWidgets('after two misses, or when listening fails, it moves on', (
+      t,
+    ) async {
+      await pump(t, voice: true, sceneVoice: v);
+      v.heard.addAll(['boh', 'boh']);
+      await say(t);
+      await say(t);
+      expect(find.text('2 / 3'), findsOneWidget);
+      v.heard.add(null);
+      await say(t);
+      expect(find.text('3 / 3'), findsOneWidget);
+    });
+  });
+}
+
+class FakeSceneVoice implements SceneVoice {
+  final played = <int>[];
+  final heard = <String?>[];
+  int listens = 0;
+
+  @override
+  Future<void> playLine(int index) async => played.add(index);
+  @override
+  Future<void> startListening() async => listens++;
+  @override
+  Future<String?> stopListening() async => heard.removeAt(0);
+  @override
+  Future<void> dispose() async {}
 }

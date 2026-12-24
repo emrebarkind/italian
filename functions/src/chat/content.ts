@@ -1,6 +1,6 @@
 // Approved lesson content for chat sessions, read from Sanity's public CDN
 // API (same dataset and "approved only" rule as the app's GROQ queries).
-import type { Scenario, TargetWord } from './prompt.js'
+import type { Scenario, SessionConcept, TargetWord } from './prompt.js'
 
 export interface ContentSource {
   /** The approved chat scenario of `dayId` (`rome-2`), or null. */
@@ -13,6 +13,7 @@ const APPROVED = 'status == "approved"'
 
 export const DAILY_SCENARIO_QUERY = `*[_type == "day" && ${APPROVED} && region->slug.current == $region && number == $number][0]{
   grammarFocus,
+  "concepts": concepts[@->${APPROVED}]->{ "id": conceptId, name, ruleEn },
   "chat": select(chatScenario->${APPROVED} => chatScenario->{
     "gattoRole": giuliaRole, userTask, targetPhrases,
     "targetWords": targetWords[]->[${APPROVED}]{ "id": wordId, italian, english },
@@ -54,6 +55,7 @@ export class SanityContentSource implements ContentSource {
     if (!key) return null
     const r = (await this.query(DAILY_SCENARIO_QUERY, key)) as {
       grammarFocus?: unknown
+      concepts?: unknown
       chat?: Record<string, unknown> | null
     } | null
     const c = r?.chat
@@ -67,6 +69,10 @@ export class SanityContentSource implements ContentSource {
         (n) => n && typeof n.body === 'string',
       ),
       ...(typeof r?.grammarFocus === 'string' && r.grammarFocus.trim() ? { grammarFocus: r.grammarFocus.trim() } : {}),
+      concepts: (Array.isArray(r?.concepts) ? r.concepts : []).filter(
+        (k): k is SessionConcept =>
+          typeof k?.id === 'string' && typeof k?.name === 'string' && typeof k?.ruleEn === 'string',
+      ),
     }
   }
 

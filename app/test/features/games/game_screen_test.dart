@@ -118,6 +118,11 @@ void main() {
       );
       final days = await repo.watchDays().first;
       expect(days['rome-1']!.doneSteps, contains(FlowStep.say));
+      // A clean round is reading evidence of 1.0.
+      final ev = (await db.collection('users/u1/skills').get()).docs.single;
+      expect(ev.data(), containsPair('skill', 'reading'));
+      expect(ev.data(), containsPair('score', 1.0));
+      expect(ev.data(), containsPair('source', 'game:rome-1'));
       await t.tap(find.byKey(const ValueKey('game-continue')));
       await t.pumpAndSettle();
       expect(find.text('at chat'), findsOneWidget);
