@@ -308,10 +308,11 @@ class PushToTalkTransport implements ChatTransport {
         await recorder.stop();
       }
       await player.stop();
-      await api.end(sessionId);
-    } catch (_) {
-      // The summary is best effort; the chat still ends for the learner.
-    }
+    } catch (_) {}
+    // The server writes the summary first and then scores pronunciation,
+    // which can take a while: the summary screen watches the session, so
+    // the learner does not wait for the whole call.
+    unawaited(api.end(sessionId).catchError((_) {}));
     _emit(Ended(sessionId));
   }
 }

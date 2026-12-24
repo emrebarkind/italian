@@ -337,8 +337,9 @@ export async function endChat(
   const maxCallSeconds = typeof s.maxCallSeconds === 'number' ? s.maxCallSeconds : 0
   const durationSecs = Math.round(Math.min(elapsedSecs(s, deps.now()), maxCallSeconds + GRACE_SECONDS))
   const transcript = turnsOf(s)
-  await scorePronunciation(deps, uid, sessionId)
+  // Summary first (the learner is waiting for it), then pronunciation.
   await finishSession(deps, { uid, sessionId, transcript, durationSecs, voiceUsd: 0, conversationId: null })
+  await scorePronunciation(deps, uid, sessionId)
   const after = await deps.db.doc(`users/${uid}/chatSessions/${sessionId}`).get()
   return { status: String(after.get('status')) }
 }
