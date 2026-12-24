@@ -35,7 +35,7 @@ Small Gatto moments (rows, snack bars, state views) use `GattoPortrait`, a circl
 | Naples | Enzo | A big-hearted trattoria chef |
 | Milan | Matteo | A modern designer |
 
-The cast change as the learner moves up through the units. Gatto stays the guide in all of them; the cast never replace Gatto on the stage. Today names the unit's character next to the day, and the chat shows them on the task card. Units without a character yet show none.
+The cast change as the learner moves up through the units. Gatto stays the guide in all of them; the cast never replace Gatto on the stage. Today names the unit's character next to the day. The chat's task card names no character while Gatto is the one speaking. Units without a character yet show none.
 
 Only one Gatto pose exists today. Mood is shown with motion (lean, spring, breathing) and the dots. More poses need new renders, which the owner supplies.
 

@@ -25,6 +25,7 @@ void main() {
   late RecordingAnalytics analytics;
   late FakeChatTransport transport;
   late FakeChatApi api;
+  late DateTime now;
 
   setUp(() {
     db = FakeFirebaseFirestore();
@@ -32,6 +33,7 @@ void main() {
     analytics = RecordingAnalytics();
     transport = FakeChatTransport();
     api = FakeChatApi();
+    now = DateTime(2026, 12, 24, 12);
   });
 
   Future<void> pump(
@@ -40,6 +42,7 @@ void main() {
     bool micGranted = true,
     bool lessonDone = true,
     bool withNotice = false,
+    Stream<Map<String, DayProgress>>? progress,
   }) async {
     if (lessonDone) {
       await repo.markStepDone('rome-1', FlowStep.say);
@@ -81,6 +84,9 @@ void main() {
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
           analyticsProvider.overrideWithValue(analytics),
+          nowProvider.overrideWithValue(() => now),
+          if (progress != null)
+            daysProgressProvider.overrideWith((ref) => progress),
           contentRepositoryProvider.overrideWithValue(
             FakeContentRepository(withNotice: withNotice),
           ),
@@ -104,16 +110,55 @@ void main() {
     return {...(d['doneSteps'] as List? ?? const []).cast<String>()};
   }
 
+  /// The server accepts [n] lines from the learner, each with a reply.
+  void speak(int n) {
+    for (var i = 0; i < n; i++) {
+      transport.emit(UserTranscript('Ciao $i'));
+      transport.emit(GattoSpeaking('Bene $i', null));
+    }
+  }
+
+  Future<void> tapKey(WidgetTester t, String key) async {
+    await t.tap(find.byKey(ValueKey(key)));
+    await t.pumpAndSettle();
+    // The screen does not wait for its saves: let them finish, so "nothing
+    // was stored" is a real answer.
+    for (var i = 0; i < 5; i++) {
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      await t.pump();
+    }
+  }
+
+  Future<void> saveProfile() => db.doc('users/u1').set({
+    'name': 'Emre',
+    'reason': 'travel',
+    'interests': <String>[],
+    'measuredLevel': 'a0',
+    'dailyMinutes': 10,
+    'reminderTime': '08:00',
+    'timezone': 'UTC',
+    'streak': {'current': 0, 'longest': 0, 'freezes': 1},
+  });
+
+  Future<Map<String, dynamic>> streak() async =>
+      (await db.doc('users/u1').get()).data()!['streak']
+          as Map<String, dynamic>;
+
+  /// Every Rome lesson is finished: there is nothing new to play.
+  Future<void> finishRome() async {
+    for (var n = 1; n <= 7; n++) {
+      await repo.completeDay('rome-$n', DateTime(2026, 12, 10 + n, 20));
+    }
+  }
+
   GattoMood mood(WidgetTester t) =>
       t.widget<GattoStage>(find.byType(GattoStage)).mood;
 
-  testWidgets("a Rome scene is with Signor Paolo, the unit's character", (
-    t,
-  ) async {
+  testWidgets('a Rome scene names no character while Gatto speaks', (t) async {
     await pump(t);
-    expect(find.text('With Signor Paolo'), findsOneWidget);
-    expect(find.byKey(const ValueKey('chat-scene-art')), findsOneWidget);
-    // Gatto is still the one on the stage.
+    expect(find.textContaining('Your task:'), findsOneWidget);
+    expect(find.textContaining('Paolo'), findsNothing);
+    expect(find.byKey(const ValueKey('chat-scene-art')), findsNothing);
     expect(find.byType(GattoStage), findsOneWidget);
   });
 
@@ -294,10 +339,9 @@ void main() {
     t,
   ) async {
     await pump(t);
-    transport.emit(const GattoSpeaking('Buongiorno!', null));
+    speak(3);
     await t.pump();
-    await t.tap(find.byKey(const ValueKey('chat-end')));
-    await t.pumpAndSettle();
+    await tapKey(t, 'chat-end');
 
     final days = await repo.watchDays().first;
     expect(days['rome-1']!.doneSteps, contains(FlowStep.use));
@@ -523,10 +567,11 @@ void main() {
     expect(days['rome-1']!.doneSteps, isNot(contains(FlowStep.use)));
   });
 
-  testWidgets('continuing by typing after a drop then ending marks the step', (
+  testWidgets('lines before and after a drop count as one conversation', (
     t,
   ) async {
     await pump(t);
+    speak(2);
     transport.emit(const Failed('network'));
     await t.pump();
     await t.tap(find.text('Continue by typing'));
@@ -536,6 +581,7 @@ void main() {
     await t.pumpAndSettle();
     expect(transport.started, hasLength(2));
     expect(api.created, hasLength(2));
+    speak(1);
     await t.tap(find.byKey(const ValueKey('chat-end')));
     await t.pumpAndSettle();
     final days = await repo.watchDays().first;
@@ -645,6 +691,8 @@ void main() {
 
   testWidgets('ending a daily chat logs chat_end and the chat step', (t) async {
     await pump(t);
+    transport.emit(const UserTranscript('Grazie'));
+    transport.emit(const DirectorEnded());
     transport.emit(const Ended('s1'));
     await t.pumpAndSettle();
     final end = analytics.named('chat_end').single;
@@ -653,4 +701,244 @@ void main() {
     expect(end['seconds'], isA<int>());
     expect(analytics.named('flow_step_complete').single['step'], 'use');
   });
+
+  group('a scene counts as played', () {
+    testWidgets('not after two lines, by any way out', (t) async {
+      await pump(t);
+      speak(2);
+      await tapKey(t, 'chat-end');
+      expect(find.text('summary s1'), findsOneWidget);
+      expect(await doneSteps(), isNot(contains('use')));
+      expect(analytics.named('flow_step_complete'), isEmpty);
+    });
+
+    testWidgets('not when leaving by back after two lines', (t) async {
+      await pump(t);
+      speak(2);
+      await tapKey(t, 'chat-close');
+      expect(find.text('at /speak'), findsOneWidget);
+      expect(await doneSteps(), isNot(contains('use')));
+      expect(analytics.named('flow_step_complete'), isEmpty);
+    });
+
+    testWidgets('when leaving by back after three lines', (t) async {
+      await pump(t);
+      speak(3);
+      await tapKey(t, 'chat-close');
+      expect(find.text('at /speak'), findsOneWidget);
+      expect(await doneSteps(), contains('use'));
+      expect(analytics.named('flow_step_complete').single['step'], 'use');
+    });
+
+    testWidgets('typed lines count once the server accepts them', (t) async {
+      await pump(t, micGranted: false);
+      for (var i = 0; i < 3; i++) {
+        await t.enterText(
+          find.byKey(const ValueKey('chat-text-field')),
+          'Ciao $i',
+        );
+        await tapKey(t, 'chat-send');
+      }
+      expect(transport.sent, hasLength(3));
+      // Two were accepted; the third was not heard.
+      speak(2);
+      transport.emit(const GattoSpeaking("I didn't catch that.", null));
+      await t.pump();
+      await tapKey(t, 'chat-end');
+      expect(await doneSteps(), isNot(contains('use')));
+    });
+
+    testWidgets('typed: three accepted lines are enough', (t) async {
+      await pump(t, micGranted: false);
+      speak(3);
+      await tapKey(t, 'chat-end');
+      expect(await doneSteps(), contains('use'));
+    });
+
+    testWidgets('one line, a drop, then End: not played', (t) async {
+      await pump(t);
+      speak(1);
+      transport.emit(const Failed('network'));
+      await t.pump();
+      await tapKey(t, 'chat-end');
+      expect(find.text('summary s1'), findsOneWidget);
+      expect(await doneSteps(), isNot(contains('use')));
+    });
+
+    testWidgets('three lines, a drop, then End: played', (t) async {
+      await pump(t);
+      speak(3);
+      transport.emit(const Failed('network'));
+      await t.pump();
+      await tapKey(t, 'chat-end');
+      expect(await doneSteps(), contains('use'));
+    });
+
+    testWidgets('a time-up needs three lines too', (t) async {
+      api.maxCallSeconds = 5;
+      await pump(t);
+      speak(2);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(analytics.named('chat_end').single['reason'], 'timeout');
+      expect(await doneSteps(), isNot(contains('use')));
+    });
+
+    testWidgets('a time-up after three lines: played', (t) async {
+      api.maxCallSeconds = 5;
+      await pump(t);
+      speak(3);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(await doneSteps(), contains('use'));
+    });
+
+    testWidgets('an end the Director did not decide needs three lines', (
+      t,
+    ) async {
+      await pump(t);
+      speak(1);
+      transport.emit(const Ended('s1'));
+      await t.pumpAndSettle();
+      expect(await doneSteps(), isNot(contains('use')));
+    });
+
+    testWidgets('the Director ended it: leaving during the goodbye counts', (
+      t,
+    ) async {
+      await pump(t);
+      speak(1);
+      transport.emit(const DirectorEnded());
+      await t.pump();
+      await tapKey(t, 'chat-close');
+      expect(await doneSteps(), contains('use'));
+    });
+
+    testWidgets('a replay is not marked or logged again', (t) async {
+      await repo.markStepDone('rome-1', FlowStep.use);
+      final counting = _FailingRepository(db);
+      repo = counting;
+      await pump(t, lessonDone: false);
+      speak(3);
+      await tapKey(t, 'chat-end');
+      expect(find.text('summary s1'), findsOneWidget);
+      expect(counting.markCalls, 0);
+      expect(analytics.named('flow_step_complete'), isEmpty);
+    });
+
+    testWidgets('a failed save still opens the summary and the streak', (
+      t,
+    ) async {
+      await saveProfile();
+      await finishRome();
+      final failing = _FailingRepository(db);
+      repo = failing;
+      await pump(t, lessonDone: false);
+      speak(3);
+      await tapKey(t, 'chat-end');
+      expect(failing.markCalls, 1);
+      expect(find.text('summary s1'), findsOneWidget);
+      expect((await streak())['current'], 1);
+    });
+  });
+
+  group('the streak', () {
+    testWidgets('is kept by three lines with Gatto when no lesson waits', (
+      t,
+    ) async {
+      await saveProfile();
+      await finishRome();
+      await pump(t, location: '/chat', lessonDone: false);
+      speak(3);
+      await tapKey(t, 'chat-end');
+      expect((await streak())['current'], 1);
+      expect((await streak())['lastActiveDate'], '2026-12-24');
+    });
+
+    testWidgets('is kept by a replayed scene, also when leaving by back', (
+      t,
+    ) async {
+      await saveProfile();
+      await finishRome();
+      await repo.markStepDone('rome-1', FlowStep.use);
+      await pump(t, lessonDone: false);
+      speak(3);
+      await tapKey(t, 'chat-close');
+      expect((await streak())['current'], 1);
+    });
+
+    testWidgets('is not kept by two lines', (t) async {
+      await saveProfile();
+      await finishRome();
+      await pump(t, location: '/chat', lessonDone: false);
+      speak(2);
+      await tapKey(t, 'chat-end');
+      expect((await streak())['current'], 0);
+    });
+
+    testWidgets('is not kept while a lesson waits', (t) async {
+      await saveProfile();
+      await pump(t, location: '/chat', lessonDone: false);
+      speak(3);
+      await tapKey(t, 'chat-end');
+      expect(find.text('summary s1'), findsOneWidget);
+      expect((await streak())['current'], 0);
+    });
+
+    for (final (name, progress) in [
+      ('loading', const Stream<Map<String, DayProgress>>.empty()),
+      ('failed', Stream<Map<String, DayProgress>>.error(Exception('offline'))),
+    ]) {
+      testWidgets('is not guessed while progress is $name', (t) async {
+        await saveProfile();
+        await finishRome();
+        await pump(t, location: '/chat', lessonDone: false, progress: progress);
+        speak(3);
+        await tapKey(t, 'chat-end');
+        expect(find.text('summary s1'), findsOneWidget);
+        expect((await streak())['current'], 0);
+      });
+    }
+
+    testWidgets('a talk across midnight counts for the day it ended', (
+      t,
+    ) async {
+      await saveProfile();
+      await finishRome();
+      now = DateTime(2026, 12, 24, 23, 58);
+      await pump(t, location: '/chat', lessonDone: false);
+      speak(3);
+      now = DateTime(2026, 12, 25, 0, 3);
+      await tapKey(t, 'chat-end');
+      expect((await streak())['current'], 1);
+      expect((await streak())['lastActiveDate'], '2026-12-25');
+    });
+
+    testWidgets('a lesson that opened at midnight is a lesson to play', (
+      t,
+    ) async {
+      await saveProfile();
+      now = DateTime(2026, 12, 24, 23, 58);
+      await repo.completeDay('rome-1', DateTime(2026, 12, 24, 20));
+      await pump(t, location: '/chat', lessonDone: false);
+      speak(3);
+      now = DateTime(2026, 12, 25, 0, 3);
+      await tapKey(t, 'chat-end');
+      expect((await streak())['current'], 0);
+    });
+  });
+}
+
+/// Counts `markStepDone` calls and fails each one.
+class _FailingRepository extends UserRepository {
+  _FailingRepository(FakeFirebaseFirestore db)
+    : super(firestore: db, uid: 'u1');
+
+  int markCalls = 0;
+
+  @override
+  Future<void> markStepDone(String dayId, FlowStep step) async {
+    markCalls++;
+    throw Exception('offline');
+  }
 }

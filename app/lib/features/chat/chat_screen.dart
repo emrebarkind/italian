@@ -10,14 +10,17 @@ import '../../app/gatto_colors.dart';
 import '../../app/progress_retry.dart';
 import '../../app/providers.dart';
 import '../../data/analytics.dart';
+import '../../data/user_repository.dart';
 import '../../app/region_palette.dart';
 import '../../domain/content/models.dart';
+import '../../domain/progress/conversation_credit.dart';
 import '../../domain/progress/daily_flow.dart';
+import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/scene_access.dart';
+import '../../domain/progress/streak.dart';
 import '../../domain/speech/chat_hints.dart';
 import '../../ui/gatto_bubble.dart';
 import '../../ui/gatto_stage.dart';
-import '../../ui/scene_art.dart';
 import '../../ui/voice_dots.dart';
 import '../gatto/gatto_mood.dart';
 import '../../domain/progress/region_progress.dart';
@@ -116,7 +119,6 @@ class ChatScreen extends ConsumerWidget {
               scenario: scenario,
               rule: day.notice?.rule,
               palette: RegionPalette.of(key.regionId),
-              character: sceneCharacterForRegion(key.regionId),
             );
           },
         );
@@ -199,7 +201,6 @@ class _ChatView extends ConsumerStatefulWidget {
     this.scenario,
     this.rule,
     this.palette = RegionPalette.rome,
-    this.character,
   });
 
   final ChatMode mode;
@@ -210,9 +211,6 @@ class _ChatView extends ConsumerStatefulWidget {
   /// Today's grammar rule (the Notice rule), pinned during the chat.
   final String? rule;
   final RegionPalette palette;
-
-  /// Who this unit's scenes are with.
-  final SceneCharacter? character;
 
   @override
   ConsumerState<_ChatView> createState() => _ChatViewState();
@@ -242,8 +240,19 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   bool _restarting = false;
   DateTime? _liveSince;
 
-  /// The learner said or typed something in the current session.
-  bool _userSpoke = false;
+  /// Learner lines the server accepted, spoken or typed. Continuing by
+  /// typing after a drop is the same conversation, so they add up.
+  int _learnerTurns = 0;
+  bool _endedByDirector = false;
+  bool _credited = false;
+
+  // Taken up front: a conversation is also credited from [dispose], where
+  // `ref` is gone.
+  late final UserRepository _repo;
+  late final FlowTracker _tracker;
+  late final DateTime Function() _now;
+  late final ProviderSubscription<AsyncValue<Map<String, DayProgress>>>
+  _progress;
   String? _limitMessage;
   String? _hint;
 
@@ -264,6 +273,10 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   @override
   void initState() {
     super.initState();
+    _repo = ref.read(userRepositoryProvider);
+    _tracker = ref.read(flowTrackerProvider);
+    _now = ref.read(nowProvider);
+    _progress = ref.listenManual(daysProgressProvider, (_, _) {});
     unawaited(_begin(preferVoice: true));
   }
 
@@ -271,7 +284,9 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   void dispose() {
     _cancelTimers();
     unawaited(_sub?.cancel());
-    // Leaving mid-call hangs up; it does not count as finishing the step.
+    // Back, a swipe or any other way out counts the same as End.
+    _creditConversation();
+    // Leaving mid-call hangs up.
     if (!_ended && _endReason == null && _session != null) {
       unawaited(_transport?.end());
     }
@@ -329,7 +344,6 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       _voice = voice;
       _keyboard = !voice;
       _failed = false;
-      _userSpoke = false;
       _phase = _Phase.live;
       _mood = GattoMood.listening;
     });
@@ -403,7 +417,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         _hints.reset();
         setState(() {
           _messages.add(_Message(fromGatto: false, text: text));
-          _userSpoke = true;
+          _learnerTurns++;
           _mood = GattoMood.thinking;
           _hint = null;
           _said = {
@@ -429,6 +443,8 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           if (hearing) _mood = GattoMood.listening;
         });
         if (hearing && _endReason == null) _resetIdleTimer();
+      case DirectorEnded():
+        _endedByDirector = true;
       case Ended(:final sessionId):
         _finish(sessionId);
       case Failed():
@@ -450,7 +466,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     });
   }
 
-  void _finish(String sessionId, {bool markDone = true}) {
+  void _finish(String sessionId) {
     if (_ended) return;
     _ended = true;
     _cancelTimers();
@@ -465,29 +481,64 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           seconds < 0 ? 0 : seconds,
           _endReason ?? 'gatto',
         );
-    if (markDone) {
-      // Ending the conversation completes the step; the summary may follow.
-      _markChatStepDone();
-    }
+    _creditConversation();
     context.pushReplacement('/chat/summary/$sessionId');
   }
 
-  /// Daily mode only: completes the day's chat step (idempotent).
-  void _markChatStepDone() {
+  /// Counts the finished conversation once, whichever way it ended: the
+  /// scene as played and the day in the streak. Best effort, and nothing
+  /// waits for it.
+  void _creditConversation() {
+    if (_credited) return;
+    _credited = true;
+    final endedAt = _now();
+    unawaited(_markScenePlayed());
+    unawaited(_keepStreak(endedAt));
+  }
+
+  /// Scenes only. Playing one again is a replay: nothing new to store.
+  Future<void> _markScenePlayed() async {
     final dayId = widget.dayId;
     if (widget.mode != ChatMode.daily || dayId == null) return;
-    unawaited(
-      ref.read(userRepositoryProvider).markStepDone(dayId, FlowStep.use),
+    if (!sceneCountsAsPlayed(
+      endedByDirector: _endedByDirector,
+      learnerTurns: _learnerTurns,
+    )) {
+      return;
+    }
+    final before = _progress.read().value?[dayId];
+    if (sceneAccess(before) == SceneAccess.played) return;
+    try {
+      _tracker.stepCompleted(dayId, FlowStep.use);
+      await _repo.markStepDone(dayId, FlowStep.use);
+    } catch (_) {
+      // The scene stays new; the learner can play it again.
+    }
+  }
+
+  Future<void> _keepStreak(DateTime endedAt) async {
+    final progress = _progress.read();
+    final days = progress.value;
+    // Unknown progress: there may be a lesson to play, so do not guess.
+    if (days == null || progress.hasError) return;
+    final lessonToPlay = hasLessonToPlay(
+      regionAvailability(regionId: 'rome', progress: days, now: endedAt),
     );
-    final alreadyDone =
-        ref
-            .read(daysProgressProvider)
-            .value?[dayId]
-            ?.doneSteps
-            .contains(FlowStep.use) ??
-        false;
-    if (!alreadyDone) {
-      ref.read(flowTrackerProvider).stepCompleted(dayId, FlowStep.use);
+    if (!conversationKeepsStreak(
+      learnerTurns: _learnerTurns,
+      lessonToPlay: lessonToPlay,
+    )) {
+      return;
+    }
+    try {
+      final profile = await _repo.watchProfile().first;
+      if (profile == null) return;
+      final updated = recordActivity(profile.streak, endedAt);
+      if (updated != profile.streak) {
+        await _repo.saveProfile(profile.copyWith(streak: updated));
+      }
+    } catch (_) {
+      // The streak is a bonus here; the conversation is over either way.
     }
   }
 
@@ -500,9 +551,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     if (t == null || _failed) {
       final s = _session;
       if (s != null) {
-        // A dropped call where the learner said nothing does not complete
-        // the step (they can still continue by typing).
-        _finish(s.sessionId, markDone: !_failed || _userSpoke);
+        _finish(s.sessionId);
       } else {
         _leaveChat(context);
       }
@@ -771,38 +820,12 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               ),
               child: Row(
                 children: [
-                  // Who this unit's scenes are with.
-                  if (widget.character case final who?) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Image.asset(
-                        who.art,
-                        key: const ValueKey('chat-scene-art'),
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.cover,
-                        alignment: const Alignment(0, -0.5),
-                        semanticLabel: who.name,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                  ] else ...[
-                    Icon(CupertinoIcons.flag_fill, size: 18, color: c.action),
-                    const SizedBox(width: 10),
-                  ],
+                  Icon(CupertinoIcons.flag_fill, size: 18, color: c.action),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (widget.character case final who?)
-                          Text(
-                            'With ${who.name}',
-                            key: const ValueKey('chat-scene-with'),
-                            style: text.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
                         Text(
                           'Your task: ${scenario.userTask}',
                           style: text.bodyMedium?.copyWith(
