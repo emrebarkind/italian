@@ -775,6 +775,30 @@ void main() {
   });
 
   group('header and writing', () {
+    double bar(WidgetTester t) => t
+        .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+        .value!;
+
+    for (final (done, count, label) in [
+      (0, '1 / 7', 'Stop 1 of 7, no lessons finished yet'),
+      (1, '2 / 7', 'Stop 2 of 7, 1 lesson finished'),
+      (6, '7 / 7', 'Stop 7 of 7, 6 lessons finished'),
+      (7, '7 / 7', 'Stop 7 of 7, 7 lessons finished'),
+    ]) {
+      testWidgets('$done lessons done: $count, and the bar shows $done of 7', (
+        t,
+      ) async {
+        final handle = t.ensureSemantics();
+        await saveProfile();
+        await finish(done);
+        await pump(t);
+        expect(find.text(count), findsOneWidget);
+        expect(bar(t), closeTo(done / 7, 1e-9));
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        handle.dispose();
+      });
+    }
+
     testWidgets('the profile button is 44 pt, named, and opens Me', (t) async {
       final semantics = t.ensureSemantics();
       await saveProfile(streak: 3);

@@ -47,6 +47,7 @@ class CourseScreen extends ConsumerWidget {
     final streak = ref.watch(profileProvider).value?.streak.current ?? 0;
 
     int? current;
+    var finished = 0;
     final Widget body;
     if (progress.value case final days? when course.hasValue) {
       final availability = regionAvailability(
@@ -55,6 +56,9 @@ class CourseScreen extends ConsumerWidget {
         now: now,
       );
       current = _currentStop(availability);
+      finished = availability.values
+          .where((a) => a == DayAvailability.completed)
+          .length;
       body = _CoursePath(
         stops: course.requireValue,
         progress: days,
@@ -95,7 +99,7 @@ class CourseScreen extends ConsumerWidget {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(current: current, streak: streak),
+            _Header(current: current, finished: finished, streak: streak),
             Expanded(
               child: Padding(
                 // Ends above the tab bar, so nothing opens behind it.
@@ -119,10 +123,17 @@ class CourseScreen extends ConsumerWidget {
 /// Where the learner is, the streak and the profile. It stays put while the
 /// path scrolls and in every state of the screen.
 class _Header extends StatelessWidget {
-  const _Header({required this.current, required this.streak});
+  const _Header({
+    required this.current,
+    required this.finished,
+    required this.streak,
+  });
 
-  /// Null while the progress is unknown.
+  /// The stop the learner is on. Null while the progress is unknown.
   final int? current;
+
+  /// How many lessons are finished: what the giallo bar shows.
+  final int finished;
   final int streak;
 
   @override
@@ -130,6 +141,11 @@ class _Header extends StatelessWidget {
     final c = GattoColors.of(context);
     final text = Theme.of(context).textTheme;
     final current = this.current;
+    final lessons = switch (finished) {
+      0 => 'no lessons finished yet',
+      1 => '1 lesson finished',
+      _ => '$finished lessons finished',
+    };
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.stage,
@@ -173,7 +189,7 @@ class _Header extends StatelessWidget {
               if (current != null) ...[
                 const SizedBox(height: GattoSpace.sm),
                 Semantics(
-                  label: 'Stop $current of $daysPerRegion',
+                  label: 'Stop $current of $daysPerRegion, $lessons',
                   excludeSemantics: true,
                   child: Row(
                     children: [
@@ -181,7 +197,7 @@ class _Header extends StatelessWidget {
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(GattoSpace.xs),
                           child: LinearProgressIndicator(
-                            value: current / daysPerRegion,
+                            value: finished / daysPerRegion,
                             minHeight: 6,
                             color: c.accent,
                             backgroundColor: c.onStage.withValues(alpha: 0.16),
