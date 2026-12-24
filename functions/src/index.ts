@@ -126,10 +126,10 @@ const chatTurnDeps = (): ChatTurnDeps => ({
   now: () => new Date(),
 })
 
-export const chatTurn = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 60 }, (request) =>
+export const chatTurn = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 60, invoker: 'public' }, (request) =>
   chatTurnCore(chatTurnDeps(), request.auth?.uid, request.data),
 )
 
-export const endChat = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 120 }, (request) =>
+export const endChat = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 120, invoker: 'public' }, (request) =>
   endChatCore(chatTurnDeps(), request.auth?.uid, request.data),
 )
