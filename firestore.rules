@@ -21,6 +21,11 @@ service cloud.firestore {
       match /cards/{id} {
         allow read, write: if isOwner(uid);
       }
+      // Student model (per concept): written by Cloud Functions only.
+      match /concept_mastery/{id} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
       // Chat sessions and summaries are written by Cloud Functions only.
       match /chatSessions/{id}/{rest=**} {
         allow read: if isOwner(uid);

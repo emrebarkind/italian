@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { anthropicUsd, costDate, voiceUsd } from '../cost/constants.js'
 import { costIncrements, costRef, logCost } from '../cost/logCost.js'
-import type { TargetWord } from './prompt.js'
+import { newMastery, updateMastery, type Mastery } from '../learner/mastery.js'
+import type { SessionConcept, TargetWord } from './prompt.js'
 import { verifyElevenLabsSignature } from './signature.js'
 import { SUMMARY_MODEL, summarize, type MessagesClient, type TranscriptTurn } from './summarize.js'
 
@@ -143,6 +144,7 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
       kind: 'claimed' as const,
       userTask: typeof s.userTask === 'string' ? s.userTask : undefined,
       targetWords: (Array.isArray(s.targetWords) ? s.targetWords : []) as TargetWord[],
+      concepts: (Array.isArray(s.concepts) ? s.concepts : []) as SessionConcept[],
     }
   })
   if (claim.kind === 'missing') {
@@ -158,7 +160,12 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
 
   let result
   try {
-    result = await summarize(deps.anthropic, { transcript, targetWords: claim.targetWords, userTask: claim.userTask })
+    result = await summarize(deps.anthropic, {
+      transcript,
+      targetWords: claim.targetWords,
+      userTask: claim.userTask,
+      concepts: claim.concepts,
+    })
   } catch (e) {
     console.error('summarize failed', sessionId, e)
     await sessionRef.update({ summary: null, summaryError: 'request_failed' })
@@ -192,6 +199,10 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
     const patternIds = [...patterns.keys()]
     const patternRefs = patternIds.map((id) => db.doc(`users/${uid}/cards/${id}`))
     const existingPatterns = patternRefs.length ? await tx.getAll(...patternRefs) : []
+    // Student model (D1): replay this chat's concept evidence in order.
+    const conceptIds = [...new Set(summary.conceptUpdates.map((u) => u.conceptId))]
+    const masteryRefs = conceptIds.map((id) => db.doc(`users/${uid}/concept_mastery/${id}`))
+    const masterySnaps = masteryRefs.length ? await tx.getAll(...masteryRefs) : []
     existing.forEach((snap, i) => {
       // Never reset a schedule already being learned.
       if (snap.exists) return
@@ -217,6 +228,14 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
         source: 'chat',
       })
     })
+    masterySnaps.forEach((snap, i) => {
+      let m: Mastery = snap.exists ? masteryFromDoc(conceptIds[i], snap.data()!, now) : newMastery(conceptIds[i], now)
+      for (const u of summary.conceptUpdates.filter((x) => x.conceptId === conceptIds[i])) {
+        m = updateMastery(m, { outcome: u.outcome, errorTag: u.errorTag }, now)
+      }
+      const name = claim.concepts.find((c) => c.id === conceptIds[i])?.name
+      tx.set(masteryRefs[i], { ...m, ...(name ? { name } : {}), lastSessionId: sessionId })
+    })
     for (const fact of summary.memories) {
       tx.set(db.collection(`users/${uid}/memories`).doc(), {
         fact,
@@ -237,10 +256,29 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
         savedPhrases: summary.savedPhrases,
         errors: summary.errors,
         primaryError: summary.primaryError,
+        conceptUpdates: summary.conceptUpdates,
       },
     })
   })
   return reply(200, { status: 'ended', summary: true })
+}
+
+/** A stored concept_mastery document as a [Mastery]; bad fields fall back to the prior. */
+export function masteryFromDoc(conceptId: string, d: FirebaseFirestore.DocumentData, now: Date): Mastery {
+  const base = newMastery(conceptId, now)
+  const n = (v: unknown, f: number) => (typeof v === 'number' && Number.isFinite(v) ? v : f)
+  const date = (v: unknown, f: Date) => (v && typeof (v as { toDate?: unknown }).toDate === 'function' ? (v as { toDate(): Date }).toDate() : f)
+  return {
+    conceptId,
+    pKnown: n(d.pKnown, base.pKnown),
+    attempts: n(d.attempts, 0),
+    correct: n(d.correct, 0),
+    errors: n(d.errors, 0),
+    stabilityDays: n(d.stabilityDays, base.stabilityDays),
+    due: date(d.due, now),
+    recentErrorTags: Array.isArray(d.recentErrorTags) ? d.recentErrorTags.filter((t: unknown) => typeof t === 'string') : [],
+    updatedAt: date(d.updatedAt, now),
+  }
 }
 
 /** Stable card id for a corrected sentence: the same correction is one card. */

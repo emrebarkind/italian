@@ -97,6 +97,7 @@ class ChatScreen extends ConsumerWidget {
               dayId: id,
               focusWordId: focusWordId,
               scenario: scenario,
+              rule: day.notice?.rule,
               palette: RegionPalette.of(key.regionId),
             );
           },
@@ -158,6 +159,7 @@ class _ChatView extends ConsumerStatefulWidget {
     this.dayId,
     this.focusWordId,
     this.scenario,
+    this.rule,
     this.palette = RegionPalette.rome,
   });
 
@@ -165,6 +167,9 @@ class _ChatView extends ConsumerStatefulWidget {
   final String? dayId;
   final String? focusWordId;
   final ChatScenario? scenario;
+
+  /// Today's grammar rule (the Notice rule), pinned during the chat.
+  final String? rule;
   final RegionPalette palette;
 
   @override
@@ -644,6 +649,26 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                       'Your task: ${scenario.userTask}',
                       style: text.bodyMedium,
                     ),
+                  ),
+                ],
+              ),
+            ),
+          if (widget.rule case final rule?)
+            Container(
+              key: const ValueKey('chat-rule-card'),
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                border: Border.all(color: widget.palette.accentSoft),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.push_pin_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text("Today's rule: $rule", style: text.bodySmall),
                   ),
                 ],
               ),

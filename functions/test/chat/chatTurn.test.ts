@@ -175,3 +175,39 @@ describe('endChat', () => {
     expect(await endChat(deps, uid, { sessionId: 's1' })).toEqual({ status: 'empty' })
   })
 })
+
+describe('student model', () => {
+  it('endChat turns concept evidence into concept_mastery', async () => {
+    await sessionRef().update({ concepts: [{ id: 'it.essere.present', name: 'Essere', ruleEn: 'Sono, sei, è.' }] })
+    await chatTurn(deps, uid, { sessionId: 's1', text: 'Io è stanco' })
+    create.mockResolvedValueOnce({
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            score: 60,
+            scoreReason: 'Good effort.',
+            savedPhrases: [],
+            usedWordIds: [],
+            corrections: [],
+            memories: [],
+            errors: [{ span: 'Io è', type: 'grammar', tag: 'essere_wrong_person', severity: 'medium', confidence: 0.9 }],
+            primaryError: null,
+            conceptUpdates: [
+              { conceptId: 'it.essere.present', outcome: 'error', evidence: 'Io è stanco', errorTag: 'essere_wrong_person' },
+            ],
+          }),
+        },
+      ],
+      stop_reason: 'end_turn',
+      usage: { input_tokens: 10, output_tokens: 10 },
+    })
+    await endChat(deps, uid, { sessionId: 's1' })
+    const m = (await db.doc(`users/${uid}/concept_mastery/it.essere.present`).get()).data()!
+    expect(m.errors).toBe(1)
+    expect(m.pKnown).toBeLessThan(0.2)
+    expect(m.recentErrorTags).toEqual(['essere_wrong_person'])
+    expect(m.lastSessionId).toBe('s1')
+  })
+})
+

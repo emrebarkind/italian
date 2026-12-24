@@ -38,10 +38,12 @@ void main() {
     String location = '/day/rome-1/chat',
     bool micGranted = true,
     bool storyDone = true,
+    bool withNotice = false,
   }) async {
     if (storyDone) {
       await repo.markStepDone('rome-1', FlowStep.say);
       await repo.markStepDone('rome-1', FlowStep.listen);
+      if (withNotice) await repo.markStepDone('rome-1', FlowStep.notice);
     }
     await t.binding.setSurfaceSize(const Size(430, 900));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -76,7 +78,9 @@ void main() {
         overrides: [
           userRepositoryProvider.overrideWithValue(repo),
           analyticsProvider.overrideWithValue(analytics),
-          contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+          contentRepositoryProvider.overrideWithValue(
+            FakeContentRepository(withNotice: withNotice),
+          ),
           chatApiProvider.overrideWithValue(api),
           chatTransportFactoryProvider.overrideWithValue(() => transport),
           micPermissionProvider.overrideWithValue(
@@ -94,6 +98,21 @@ void main() {
 
   GattoMood mood(WidgetTester t) =>
       t.widget<GattoAvatar>(find.byType(GattoAvatar)).mood;
+
+  testWidgets("pins today's rule during the chat", (t) async {
+    await pump(t, withNotice: true);
+    final card = find.byKey(const ValueKey('chat-rule-card'));
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.textContaining('Mi chiamo')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('no rule card on a day without a rule', (t) async {
+    await pump(t);
+    expect(find.byKey(const ValueKey('chat-rule-card')), findsNothing);
+  });
 
   testWidgets('falls back to text when mic permission denied', (t) async {
     await pump(t, micGranted: false);
