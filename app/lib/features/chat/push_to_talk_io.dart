@@ -106,6 +106,11 @@ class RecordVoiceRecorder implements VoiceRecorder {
   }
 
   @override
+  Stream<double> amplitude() => _recorder
+      .onAmplitudeChanged(const Duration(milliseconds: 100))
+      .map((a) => a.current);
+
+  @override
   Future<void> dispose() => _recorder.dispose();
 }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -35,12 +36,22 @@ class FakeRecorder implements VoiceRecorder {
   bool recording = false;
   Uint8List? next = Uint8List.fromList(List.filled(4000, 1));
   @override
-  Future<void> start() async => recording = true;
+  Future<void> start() async {
+    recording = true;
+    starts++;
+  }
+
   @override
   Future<Uint8List?> stop() async {
     recording = false;
     return next;
   }
+
+  final amp = StreamController<double>.broadcast(sync: true);
+  int starts = 0;
+
+  @override
+  Stream<double> amplitude() => amp.stream;
 
   @override
   Future<void> dispose() async {}
@@ -171,6 +182,68 @@ void main() {
       expect((events[2] as LiveCorrection).label, 'Better: "Vorrei"');
     },
   );
+
+  group('hands-free', () {
+    late Duration now;
+    setUp(() {
+      now = Duration.zero;
+      transport = PushToTalkTransport(
+        api: api,
+        recorder: recorder,
+        player: player,
+        clock: () => now,
+      );
+    });
+
+    void say(double db, int ms) {
+      for (var i = 0; i < ms ~/ 100; i++) {
+        now += const Duration(milliseconds: 100);
+        recorder.amp.add(db);
+      }
+    }
+
+    test(
+      'listens after Gatto speaks and sends when the learner stops',
+      () async {
+        await begin();
+        await transport.setHandsFree(true);
+        await pumpEventQueue();
+        expect(recorder.recording, isTrue);
+        api.replies.add(
+          TurnReply(userText: 'Ciao', replyText: 'Ciao!', replyAudio: audio),
+        );
+        say(-20, 800);
+        await pumpEventQueue();
+        expect(events.whereType<HandsFreeState>().last.hearing, isTrue);
+        say(-60, 2400);
+        await pumpEventQueue();
+        expect(api.calls.last['format'], 'm4a');
+        expect(events.whereType<UserTranscript>().single.text, 'Ciao');
+        // After the reply plays, it listens again.
+        expect(recorder.starts, 2);
+      },
+    );
+
+    test('nobody speaks: it pauses until the learner taps', () async {
+      await begin();
+      await transport.setHandsFree(true);
+      await pumpEventQueue();
+      say(-60, 15200);
+      await pumpEventQueue();
+      expect(recorder.recording, isFalse);
+      expect(events.whereType<HandsFreeState>().last.paused, isTrue);
+      expect(api.calls, hasLength(1));
+    });
+
+    test('turning it off stops listening without sending', () async {
+      await begin();
+      await transport.setHandsFree(true);
+      await pumpEventQueue();
+      await transport.setHandsFree(false);
+      expect(recorder.recording, isFalse);
+      expect(api.calls, hasLength(1));
+    });
+  });
 
   test('typed text goes through the same turn', () async {
     await begin();

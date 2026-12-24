@@ -13,6 +13,10 @@ class FakeChatTransport implements ChatTransport {
   int endCalls = 0;
 
   void emit(ChatEvent e) => _events.add(e);
+  final handsFree = <bool>[];
+
+  @override
+  Future<void> setHandsFree(bool on) async => handsFree.add(on);
 
   @override
   Stream<ChatEvent> start(ChatSessionInfo info) {

@@ -129,6 +129,26 @@ void main() {
     expect((box.decoration! as BoxDecoration).border!.top.width, 2);
   });
 
+  testWidgets('hands-free is on by default and shows whose turn it is', (
+    t,
+  ) async {
+    await pump(t);
+    expect(transport.handsFree, [true]);
+    expect(find.text('Hold to speak'), findsNothing);
+    expect(find.text('Gatto is talking…'), findsOneWidget);
+    transport.emit(const HandsFreeState(listening: true));
+    await t.pump();
+    expect(find.text('Your turn, speak'), findsOneWidget);
+    transport.emit(const HandsFreeState(listening: true, hearing: true));
+    await t.pump();
+    expect(find.text("I'm listening…"), findsOneWidget);
+    transport.emit(const HandsFreeState(listening: false, paused: true));
+    await t.pump();
+    await t.tap(find.text('Tap to talk'));
+    await t.pump();
+    expect(transport.handsFree, [true, true]);
+  });
+
   testWidgets('no rule card on a day without a rule', (t) async {
     await pump(t);
     expect(find.byKey(const ValueKey('chat-rule-card')), findsNothing);
@@ -167,6 +187,9 @@ void main() {
     t,
   ) async {
     await pump(t);
+    await t.tap(find.byKey(const ValueKey('chat-hands-free')));
+    await t.pump();
+    expect(transport.handsFree, [true, false]);
     expect(transport.micChanges, [true]);
     final mic = find.text('Hold to speak');
     final press = await t.startGesture(t.getCenter(mic));

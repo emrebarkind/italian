@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
+import '../../domain/speech/turn_detector.dart';
 import 'chat_transport.dart';
 
 /// One push-to-talk reply from the server (`chatTurn`).
@@ -54,6 +55,9 @@ abstract class VoiceRecorder {
 
   /// The recording as m4a bytes, or null when nothing was recorded.
   Future<Uint8List?> stop();
+
+  /// Loudness samples (dBFS) while recording, about every 100 ms.
+  Stream<double> amplitude();
   Future<void> dispose();
 }
 
@@ -68,7 +72,7 @@ abstract class VoicePlayer {
 /// second of AAC).
 const minRecordingBytes = 2000;
 
-const _notHeard = "Scusa, I didn't catch that. Hold the button and try again.";
+const _notHeard = "Scusa, I didn't catch that. Say it again?";
 
 /// [ChatTransport] for push-to-talk: the learner holds the mic button
 /// (`setMicMuted(false)`) to record and releases it (`setMicMuted(true)`) to
@@ -80,7 +84,20 @@ class PushToTalkTransport implements ChatTransport {
     required this.api,
     required this.recorder,
     required this.player,
-  });
+    TurnDetector Function()? detector,
+    Duration Function()? clock,
+  }) : _newDetector = detector ?? TurnDetector.new,
+       _clock = clock ?? _stopwatchClock();
+
+  static Duration Function() _stopwatchClock() {
+    final w = Stopwatch()..start();
+    return () => w.elapsed;
+  }
+
+  final TurnDetector Function() _newDetector;
+  final Duration Function() _clock;
+  bool _handsFree = false;
+  StreamSubscription<double>? _ampSub;
 
   final TurnApi api;
   final VoiceRecorder recorder;
@@ -104,6 +121,7 @@ class PushToTalkTransport implements ChatTransport {
   }
 
   Future<void> _release() async {
+    await _stopAuto();
     try {
       if (_recording) await recorder.stop();
       await player.stop();
@@ -124,6 +142,7 @@ class PushToTalkTransport implements ChatTransport {
     try {
       final r = await api.turn(sessionId);
       if (r.replyText != null) _emit(GattoSpeaking(r.replyText!, null));
+      _busy = false;
       _play(r.replyAudio);
     } catch (_) {
       _emit(const Failed('start'));
@@ -132,15 +151,85 @@ class PushToTalkTransport implements ChatTransport {
     }
   }
 
+  /// Plays Gatto's line; in hands-free mode the mic opens when it ends.
   void _play(Uint8List? mp3) {
-    if (mp3 == null || _closed) return;
-    unawaited(player.play(mp3).catchError((_) {}));
+    if (_closed) return;
+    final done = mp3 == null
+        ? Future<void>.value()
+        : player.play(mp3).catchError((_) {});
+    unawaited(done.then((_) => _listenIfHandsFree()));
+  }
+
+  @override
+  Future<void> setHandsFree(bool on) async {
+    _handsFree = on;
+    if (on) {
+      await _listenIfHandsFree();
+    } else {
+      await _stopAuto(discard: true);
+      _emit(const HandsFreeState(listening: false));
+    }
+  }
+
+  Future<void> _listenIfHandsFree() async {
+    if (!_handsFree || _closed || _ending || _busy || _recording) return;
+    _recording = true;
+    try {
+      await recorder.start();
+    } catch (_) {
+      _recording = false;
+      return;
+    }
+    final detector = _newDetector();
+    final startedAt = _clock();
+    _emit(const HandsFreeState(listening: true));
+    _ampSub = recorder.amplitude().listen((db) {
+      switch (detector.feed(db, _clock() - startedAt)) {
+        case TurnSignal.speechStarted:
+          _emit(const HandsFreeState(listening: true, hearing: true));
+        case TurnSignal.turnEnded:
+          unawaited(_finishAutoTurn());
+        case TurnSignal.noSpeech:
+          unawaited(
+            _stopAuto(discard: true).then(
+              (_) =>
+                  _emit(const HandsFreeState(listening: false, paused: true)),
+            ),
+          );
+        case null:
+          break;
+      }
+    });
+  }
+
+  Future<void> _finishAutoTurn() async {
+    final audio = await _stopAuto();
+    _emit(const HandsFreeState(listening: false));
+    if (audio == null || audio.length < minRecordingBytes) {
+      await _listenIfHandsFree();
+      return;
+    }
+    await _turn(audio: audio);
+  }
+
+  /// Stops automatic listening; returns the recording unless [discard].
+  Future<Uint8List?> _stopAuto({bool discard = false}) async {
+    final sub = _ampSub;
+    if (sub == null) return null;
+    _ampSub = null;
+    await sub.cancel();
+    if (!_recording) return null;
+    _recording = false;
+    final audio = await recorder.stop();
+    return discard ? null : audio;
   }
 
   @override
   Future<void> setMicMuted(bool muted) async {
     if (_closed || _ending) return;
     if (!muted) {
+      // A press always wins over hands-free listening.
+      await _stopAuto(discard: true);
       if (_recording || _busy) return;
       _recording = true;
       await player.stop();
@@ -162,6 +251,7 @@ class PushToTalkTransport implements ChatTransport {
   Future<void> sendText(String text) async {
     final t = text.trim();
     if (t.isEmpty || _closed || _ending || _busy) return;
+    await _stopAuto(discard: true);
     await _turn(text: t);
   }
 
@@ -179,6 +269,8 @@ class PushToTalkTransport implements ChatTransport {
       final said = r.userText?.trim() ?? '';
       if (said.isEmpty || r.replyText == null) {
         _emit(const GattoSpeaking(_notHeard, null));
+        _busy = false;
+        unawaited(_listenIfHandsFree());
         return;
       }
       _emit(UserTranscript(said));
@@ -193,6 +285,7 @@ class PushToTalkTransport implements ChatTransport {
         }
         await end();
       } else {
+        _busy = false;
         _play(r.replyAudio);
       }
     } on ChatTimeUp {

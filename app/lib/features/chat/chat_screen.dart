@@ -184,6 +184,12 @@ class _ChatViewState extends ConsumerState<_ChatView> {
 
   /// The decision matrix asked to bring today's rule forward.
   bool _ruleHighlighted = false;
+
+  /// Hands-free: Gatto listens after speaking; no button to hold.
+  bool _handsFree = true;
+  bool _autoListening = false;
+  bool _autoHearing = false;
+  bool _autoPaused = false;
   final _text = TextEditingController();
   final _scroll = ScrollController();
   _Phase _phase = _Phase.starting;
@@ -283,6 +289,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     });
     _liveSince ??= ref.read(nowProvider)();
     _sub = transport.start(info.withVoice(voice)).listen(_onEvent);
+    if (voice && _handsFree) unawaited(transport.setHandsFree(true));
     _callTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       final remaining = info.maxCallSeconds - timer.tick;
       if (remaining <= 0) {
@@ -363,6 +370,14 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           last.correction = label;
           if (showRuleCard) _ruleHighlighted = true;
         });
+      case HandsFreeState(:final listening, :final hearing, :final paused):
+        setState(() {
+          _autoListening = listening;
+          _autoHearing = hearing;
+          _autoPaused = paused;
+          if (hearing) _mood = GattoMood.listening;
+        });
+        if (hearing && _endReason == null) _resetIdleTimer();
       case Ended(:final sessionId):
         _finish(sessionId);
       case Failed():
@@ -768,7 +783,34 @@ class _ChatViewState extends ConsumerState<_ChatView> {
           icon: const Icon(Icons.call_end),
         ),
         const SizedBox(width: 16),
-        if (_voice && !_keyboard && !_failed && !starting) ...[
+        if (_voice && !_keyboard && !_failed && !starting && _handsFree) ...[
+          Flexible(
+            child: ActionChip(
+              key: const ValueKey('chat-hands-free-status'),
+              avatar: Icon(
+                _autoPaused
+                    ? Icons.mic_none
+                    : _autoHearing
+                    ? Icons.graphic_eq
+                    : Icons.hearing,
+              ),
+              label: Text(
+                _autoPaused
+                    ? 'Tap to talk'
+                    : _autoHearing
+                    ? "I'm listening…"
+                    : _autoListening
+                    ? 'Your turn, speak'
+                    : 'Gatto is talking…',
+              ),
+              onPressed: _autoPaused
+                  ? () => unawaited(_transport?.setHandsFree(true))
+                  : null,
+            ),
+          ),
+          const SizedBox(width: 16),
+        ],
+        if (_voice && !_keyboard && !_failed && !starting && !_handsFree) ...[
           Flexible(
             child: Listener(
               onPointerDown: (event) {
@@ -803,6 +845,24 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                 ),
               ),
             ),
+          ),
+          const SizedBox(width: 16),
+        ],
+        if (_voice && !_keyboard && !starting) ...[
+          IconButton.filledTonal(
+            key: const ValueKey('chat-hands-free'),
+            tooltip: _handsFree ? 'Hold to speak instead' : 'Hands-free',
+            onPressed: () {
+              final on = !_handsFree;
+              setState(() {
+                _handsFree = on;
+                _autoListening = false;
+                _autoHearing = false;
+                _autoPaused = false;
+              });
+              unawaited(_transport?.setHandsFree(on));
+            },
+            icon: Icon(_handsFree ? Icons.touch_app_outlined : Icons.hearing),
           ),
           const SizedBox(width: 16),
         ],

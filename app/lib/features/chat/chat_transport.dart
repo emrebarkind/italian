@@ -81,6 +81,20 @@ final class LiveCorrection extends ChatEvent {
       : 'Better: "$corrected"';
 }
 
+/// Hands-free listening state: [listening] while the mic is open for the
+/// learner's turn, [hearing] once their voice was detected. [paused] when
+/// nobody spoke for a while: the learner taps to resume.
+final class HandsFreeState extends ChatEvent {
+  const HandsFreeState({
+    required this.listening,
+    this.hearing = false,
+    this.paused = false,
+  });
+  final bool listening;
+  final bool hearing;
+  final bool paused;
+}
+
 /// The conversation is over (learner, Gatto or the server ended it).
 final class Ended extends ChatEvent {
   const Ended(this.sessionId);
@@ -101,6 +115,10 @@ abstract class ChatTransport {
   Stream<ChatEvent> start(ChatSessionInfo info);
 
   Future<void> setMicMuted(bool muted);
+
+  /// Hands-free: listen automatically after Gatto speaks and send when the
+  /// learner stops talking. No-op for transports that do not support it.
+  Future<void> setHandsFree(bool on);
 
   /// Sends a typed message through the same conversation.
   Future<void> sendText(String text);

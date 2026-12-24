@@ -129,6 +129,10 @@ class ElevenLabsTransport implements ChatTransport {
     }
   }
 
+  /// The live call already listens continuously.
+  @override
+  Future<void> setHandsFree(bool on) async {}
+
   @override
   Future<void> end() async {
     _muted = true;
