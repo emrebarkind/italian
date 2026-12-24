@@ -14,6 +14,15 @@ void main() {
     expect(info.withVoice(false).maxCallSeconds, 180);
   });
 
+  test('push-to-talk sessions come without a live-call token', () {
+    final info = ChatSessionInfo.fromMap({
+      'sessionId': 's1',
+      'conversationToken': null,
+      'dynamicVariables': {},
+    });
+    expect(info.conversationToken, '');
+  });
+
   test('reads feedback without breaking legacy or malformed summaries', () {
     ChatSummary parse(Map<String, dynamic> summary) =>
         ChatSessionDoc.fromMap({'status': 'ended', 'summary': summary})
