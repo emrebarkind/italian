@@ -10,7 +10,7 @@ import 'package:viaggio/features/paywall/paywall_service.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
-import 'package:viaggio/features/onboarding/cafe_roleplay.dart';
+import 'package:viaggio/features/onboarding/first_words_scene.dart';
 import 'package:viaggio/features/onboarding/level_test.dart';
 import 'package:viaggio/features/onboarding/onboarding_script.dart';
 
@@ -173,16 +173,16 @@ void main() {
     await tapText(t, '08:00');
   }
 
-  Future<void> playCafeByTapping(WidgetTester t) async {
-    for (final turn in cafeTurns) {
+  Future<void> playSceneByTapping(WidgetTester t) async {
+    for (final turn in firstWordsTurns('Emre')) {
       await tapText(t, turn.phrase);
     }
   }
 
   /// From the mic priming screen to the readiness plan.
-  Future<void> cafeToReadiness(WidgetTester t) async {
+  Future<void> sceneToReadiness(WidgetTester t) async {
     await tapText(t, "Can't talk right now");
-    await playCafeByTapping(t);
+    await playSceneByTapping(t);
     await tapText(t, 'Continue'); // win
   }
 
@@ -221,7 +221,7 @@ void main() {
     expect(find.text(startRome.text), findsNothing);
     expect(find.text(skipAhead.text), findsNothing);
 
-    await cafeToReadiness(t);
+    await sceneToReadiness(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
@@ -240,11 +240,11 @@ void main() {
     expect(find.text(askGoal.text), findsOneWidget);
   });
 
-  testWidgets('full flow: café, win, plan, review, paywall, Today', (t) async {
+  testWidgets('full flow: scene, win, plan, review, paywall, Today', (t) async {
     await pumpApp(t);
     await toReminder(t, self: 'I know a few words', knowAll: true);
     expect(find.text(levelResult(Cefr.b1).text), findsOneWidget);
-    await cafeToReadiness(t);
+    await sceneToReadiness(t);
     expect(find.text('Your Italian plan · 5 min/day'), findsOneWidget);
     await tapText(t, 'Continue'); // readiness
     expect(find.text('Enjoying Gatto so far?'), findsOneWidget);
@@ -267,7 +267,7 @@ void main() {
       'minutes',
       'reminder',
       'micPriming',
-      'cafe',
+      'scene',
       'win',
       'readiness',
       'reviewAsk',
@@ -296,7 +296,7 @@ void main() {
     expect(find.byKey(const ValueKey('level-word')), findsNothing);
     expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
     expect(steps(), isNot(contains('level')));
-    await cafeToReadiness(t);
+    await sceneToReadiness(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
@@ -328,7 +328,7 @@ void main() {
       await pumpApp(t);
       offers.outcome = outcome;
       await toReminder(t);
-      await cafeToReadiness(t);
+      await sceneToReadiness(t);
       await tapText(t, 'Continue');
       await tapText(t, 'Yes, love it');
       expect(offers.calls, ['review', 'attributes', 'onboarding_win']);
@@ -338,20 +338,17 @@ void main() {
     });
   }
 
-  testWidgets('voice café, then funnel analytics', (t) async {
+  testWidgets('voice scene, then funnel analytics', (t) async {
     await pumpApp(t);
     await toReminder(t);
     expect(mic.requests, 0, reason: 'never ask before the priming screen');
     await tapText(t, 'Turn on microphone');
     expect(mic.requests, 1);
-    for (var i = 0; i < cafeTurns.length; i++) {
-      await t.tap(find.byKey(const ValueKey('cafe-say')));
+    for (var i = 0; i < firstWordsTurns('Emre').length; i++) {
+      await t.tap(find.byKey(const ValueKey('scene-say')));
       await t.pumpAndSettle();
     }
-    expect(
-      find.text('You said "Il conto, per favore" — in Italian!'),
-      findsOneWidget,
-    );
+    expect(find.text('You said "Sì, andiamo" — in Italian!'), findsOneWidget);
     await tapText(t, 'Continue');
     await tapText(t, 'Continue');
     await tapText(t, 'Yes, love it');
@@ -388,24 +385,24 @@ void main() {
     });
   });
 
-  testWidgets('mic denied: the café falls back to tapping', (t) async {
+  testWidgets('mic denied: the scene falls back to tapping', (t) async {
     await pumpApp(t, micGranted: false);
     await toReminder(t);
     await tapText(t, 'Turn on microphone');
     expect(mic.requests, 1);
-    expect(find.byKey(const ValueKey('cafe-say')), findsNothing);
-    await playCafeByTapping(t);
+    expect(find.byKey(const ValueKey('scene-say')), findsNothing);
+    await playSceneByTapping(t);
     expect(find.byKey(const ValueKey('win-continue')), findsOneWidget);
   });
 
   testWidgets("Can't talk right now: mic never asked", (t) async {
     await pumpApp(t);
     await toReminder(t);
-    await cafeToReadiness(t);
+    await sceneToReadiness(t);
     expect(mic.requests, 0);
   });
 
-  testWidgets('café timeout: no review question, straight to paywall', (
+  testWidgets('scene timeout: no review question, straight to paywall', (
     t,
   ) async {
     await pumpApp(t);
@@ -429,8 +426,8 @@ void main() {
     await pumpApp(t, repo: _FailingSaveRepo(db));
     await toReminder(t);
     await tapText(t, 'Turn on microphone');
-    for (var i = 0; i < cafeTurns.length; i++) {
-      await t.tap(find.byKey(const ValueKey('cafe-say')));
+    for (var i = 0; i < firstWordsTurns('Emre').length; i++) {
+      await t.tap(find.byKey(const ValueKey('scene-say')));
       await t.pumpAndSettle();
     }
     await tapText(t, 'Continue');
@@ -451,7 +448,7 @@ void main() {
   testWidgets('permission denied: no crash, time still saved', (t) async {
     await pumpApp(t, sched: FakeReminderScheduler(grant: false));
     await toReminder(t);
-    await cafeToReadiness(t);
+    await sceneToReadiness(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
@@ -462,7 +459,7 @@ void main() {
   testWidgets('scheduler failure: no crash, profile still saved', (t) async {
     await pumpApp(t, sched: FakeReminderScheduler(throws: true));
     await toReminder(t);
-    await cafeToReadiness(t);
+    await sceneToReadiness(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);

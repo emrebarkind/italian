@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
 import 'package:viaggio/features/onboarding/instant_win.dart';
+import 'package:viaggio/features/onboarding/onboarding_script.dart';
 
 void main() {
   const phrases = [
@@ -67,5 +68,11 @@ void main() {
     );
     await t.tap(find.byKey(const ValueKey('win-continue')));
     expect(continued, 0);
+  });
+
+  testWidgets('completed with no phrases shows the win line', (t) async {
+    await pump(t, InstantWin(phrases: const [], onContinue: () {}));
+    expect(find.text(winLine.text), findsOneWidget);
+    expect(winLine.text, 'You just introduced yourself in Italian!');
   });
 }

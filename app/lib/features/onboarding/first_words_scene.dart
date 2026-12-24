@@ -4,90 +4,87 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/region_palette.dart';
 
-/// One exchange at the bar: the barista speaks, the learner answers with
-/// [phrase]. [options] (tap mode) holds [phrase] and two wrong answers.
+/// One exchange: Gatto speaks, the learner answers with [phrase].
+/// [options] (tap mode) holds [phrase] and two wrong answers.
 @immutable
-class CafeTurn {
-  const CafeTurn({
-    required this.barista,
-    required this.baristaEn,
+class SceneTurn {
+  const SceneTurn({
+    required this.gatto,
+    required this.gattoEn,
     required this.phrase,
     required this.phraseEn,
     required this.options,
   });
 
-  final String barista;
-  final String baristaEn;
+  final String gatto;
+  final String gattoEn;
   final String phrase;
   final String phraseEn;
   final List<String> options;
 }
 
-/// Rome day 2, "Al bar": order an espresso and a cornetto, then ask for the
-/// bill (`tools/content/plans/rome.yaml`).
-const cafeTurns = <CafeTurn>[
-  CafeTurn(
-    barista: 'Buongiorno! Cosa prende?',
-    baristaEn: 'Good morning! What will you have?',
-    phrase: 'Vorrei un caffè, per favore.',
-    phraseEn: "I'd like a coffee, please.",
-    options: [
-      'Vorrei un caffè, per favore.',
-      'Il conto, per favore.',
-      'Buonanotte!',
-    ],
+/// The learner's first Italian sentences: meeting Gatto (A0, essere).
+/// Gender-neutral on purpose: "Sì, andiamo!" fits every learner.
+List<SceneTurn> firstWordsTurns(String name) => [
+  SceneTurn(
+    gatto: 'Ciao! Come ti chiami?',
+    gattoEn: "Hi! What's your name?",
+    phrase: 'Mi chiamo $name.',
+    phraseEn: 'My name is $name.',
+    options: ['Mi chiamo $name.', 'Il conto, per favore.', 'Buonanotte!'],
   ),
-  CafeTurn(
-    barista: 'Ecco il caffè. Anche un cornetto?',
-    baristaEn: 'Here is your coffee. A cornetto too?',
-    phrase: 'Sì, un cornetto, grazie.',
-    phraseEn: 'Yes, a cornetto, thanks.',
-    options: ['Mi chiamo Sam.', 'Sì, un cornetto, grazie.', 'Buonanotte!'],
+  const SceneTurn(
+    gatto: 'Piacere! Come stai?',
+    gattoEn: 'Nice to meet you! How are you?',
+    phrase: 'Bene, grazie. E tu?',
+    phraseEn: 'Fine, thanks. And you?',
+    options: ['Mi chiamo Gatto.', 'Bene, grazie. E tu?', 'Buonanotte!'],
   ),
-  CafeTurn(
-    barista: 'Prego! Altro?',
-    baristaEn: "You're welcome! Anything else?",
-    phrase: 'Il conto, per favore.',
-    phraseEn: 'The bill, please.',
-    options: ['Buongiorno!', 'Mi chiamo Sam.', 'Il conto, per favore.'],
+  const SceneTurn(
+    gatto: 'Benissimo! Iniziamo la prima lezione?',
+    gattoEn: 'Great! Shall we start your first lesson?',
+    phrase: 'Sì, andiamo!',
+    phraseEn: "Yes, let's go!",
+    options: ['Il conto, per favore.', 'Mi chiamo Gatto.', 'Sì, andiamo!'],
   ),
 ];
 
 /// How the scene ended: the phrases the learner said, in order, and whether
 /// the time ran out first.
 @immutable
-class CafeResult {
-  const CafeResult({required this.phrases, required this.timedOut});
+class SceneResult {
+  const SceneResult({required this.phrases, required this.timedOut});
   final List<String> phrases;
   final bool timedOut;
 }
 
-/// A scripted, offline barista scene with a visible time limit. Voice mode:
+/// A scripted, offline first conversation with Gatto, with a visible
+/// time limit. Voice mode:
 /// the learner holds "Say it", says the hinted phrase out loud and lets go
 /// (nothing is recorded or scored). Tap mode: pick the right phrase of three.
-class CafeRoleplay extends StatefulWidget {
-  const CafeRoleplay({
+class FirstWordsScene extends StatefulWidget {
+  const FirstWordsScene({
     super.key,
     required this.voice,
     required this.onFinished,
     this.intro,
-    this.turns = cafeTurns,
+    required this.turns,
     this.timeLimit = const Duration(seconds: 60),
   });
 
   final bool voice;
-  final ValueChanged<CafeResult> onFinished;
+  final ValueChanged<SceneResult> onFinished;
 
   /// Optional scene-setting line shown above the conversation.
   final String? intro;
-  final List<CafeTurn> turns;
+  final List<SceneTurn> turns;
   final Duration timeLimit;
 
   @override
-  State<CafeRoleplay> createState() => _CafeRoleplayState();
+  State<FirstWordsScene> createState() => _FirstWordsSceneState();
 }
 
-class _CafeRoleplayState extends State<CafeRoleplay> {
+class _FirstWordsSceneState extends State<FirstWordsScene> {
   final _said = <String>[];
   late final Timer _timer;
   int _elapsed = 0;
@@ -96,7 +93,7 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
   bool _done = false;
 
   int get _limit => widget.timeLimit.inSeconds;
-  CafeTurn get _turn => widget.turns[_said.length];
+  SceneTurn get _turn => widget.turns[_said.length];
 
   @override
   void initState() {
@@ -117,7 +114,7 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
     if (_done) return;
     _done = true;
     _timer.cancel();
-    widget.onFinished(CafeResult(phrases: List.of(_said), timedOut: timedOut));
+    widget.onFinished(SceneResult(phrases: List.of(_said), timedOut: timedOut));
   }
 
   void _complete() {
@@ -154,13 +151,13 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
         children: [
           Row(
             children: [
-              const Icon(Icons.local_cafe_outlined),
+              const Icon(Icons.waving_hand_outlined),
               const SizedBox(width: 8),
-              Text('Bar in Rome', style: text.titleLarge),
+              Text('Meet Gatto', style: text.titleLarge),
               const Spacer(),
               Text(
                 _clock,
-                key: const ValueKey('cafe-timer'),
+                key: const ValueKey('scene-timer'),
                 style: text.titleLarge,
               ),
             ],
@@ -188,8 +185,8 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
                   i++
                 ) ...[
                   _Line(
-                    widget.turns[i].barista,
-                    widget.turns[i].baristaEn,
+                    widget.turns[i].gatto,
+                    widget.turns[i].gattoEn,
                     fromLearner: false,
                   ),
                   if (i < _said.length)
@@ -213,7 +210,7 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
     final hint = Align(
       alignment: Alignment.centerLeft,
       child: Chip(
-        key: const ValueKey('cafe-hint'),
+        key: const ValueKey('scene-hint'),
         avatar: const Icon(Icons.lightbulb_outline, size: 18),
         label: Text(widget.voice ? _turn.phrase : _turn.phraseEn),
       ),
@@ -223,7 +220,7 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
         hint,
         const SizedBox(height: 8),
         GestureDetector(
-          key: const ValueKey('cafe-say'),
+          key: const ValueKey('scene-say'),
           onTapDown: (_) => setState(() => _holding = true),
           onTapUp: (_) => _complete(),
           onTapCancel: () => setState(() => _holding = false),
@@ -261,7 +258,7 @@ class _CafeRoleplayState extends State<CafeRoleplay> {
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             'Not quite. Try another one.',
-            key: const ValueKey('cafe-wrong'),
+            key: const ValueKey('scene-wrong'),
             style: TextStyle(color: scheme.error),
           ),
         ),

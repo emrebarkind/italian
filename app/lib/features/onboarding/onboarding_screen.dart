@@ -16,7 +16,7 @@ import '../../domain/user/readiness_plan.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
 import '../reminders/reminder_scheduler.dart';
-import 'cafe_roleplay.dart';
+import 'first_words_scene.dart';
 import 'instant_win.dart';
 import 'level_test.dart';
 import 'onboarding_script.dart';
@@ -24,8 +24,8 @@ import 'readiness_plan_card.dart';
 import 'review_ask.dart';
 
 /// One path: name, reason, interests, selfLevel, level (skipped for a
-/// complete beginner), minutes, reminder, then micPriming, cafe, win,
-/// readiness, reviewAsk (not after a timed-out café), the onboarding_win
+/// complete beginner), minutes, reminder, then micPriming, scene, win,
+/// readiness, reviewAsk (not after a timed-out scene), the onboarding_win
 /// paywall, save, Today.
 enum _Step {
   name,
@@ -36,7 +36,7 @@ enum _Step {
   minutes,
   reminder,
   micPriming,
-  cafe,
+  scene,
   win,
   readiness,
   reviewAsk,
@@ -67,7 +67,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   LearningGoal _goal = LearningGoal.personalGrowth;
   bool _voice = false;
   bool _askingMic = false;
-  CafeResult? _cafe;
+  SceneResult? _scene;
   String? _selfLevel;
   String? _reviewAnswer;
   int _stepIndex = 0;
@@ -205,15 +205,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() => _askingMic = true);
     final granted = await ref.read(micPermissionProvider).request();
     if (!mounted) return;
-    _startCafe(voice: granted);
+    _startScene(voice: granted);
   }
 
-  void _startCafe({required bool voice}) => _advance(() {
+  void _startScene({required bool voice}) => _advance(() {
     _voice = voice;
-    _step = _Step.cafe;
+    _step = _Step.scene;
   });
 
-  void _cafeFinished(CafeResult result) {
+  void _sceneFinished(SceneResult result) {
     ref
         .read(analyticsProvider)
         .onboardingAhaCompleted(
@@ -222,7 +222,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           usedVoice: _voice,
         );
     _advance(() {
-      _cafe = result;
+      _scene = result;
       _step = _Step.win;
     });
   }
@@ -230,7 +230,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _winDone() => _advance(() => _step = _Step.readiness);
 
   void _readinessDone() {
-    if (_cafe!.timedOut) {
+    if (_scene!.timedOut) {
       unawaited(_openPaywall());
       return;
     }
@@ -281,7 +281,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     reminderTime: _reminder,
     timezone: DateTime.now().timeZoneName,
     streak: const StreakState.initial(),
-    onboardingRoleplayDone: _cafe != null,
+    onboardingRoleplayDone: _scene != null,
     selfLevel: _selfLevel,
     reviewPromptAnswer: _reviewAnswer,
     highlightedPlan: 'annual',
@@ -368,17 +368,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _buildBody(BuildContext context) {
     switch (_step) {
-      case _Step.cafe:
-        return CafeRoleplay(
+      case _Step.scene:
+        return FirstWordsScene(
           voice: _voice,
-          intro: cafeIntro.text,
-          onFinished: _cafeFinished,
+          turns: firstWordsTurns(_name),
+          intro: sceneIntro.text,
+          onFinished: _sceneFinished,
         );
       case _Step.win:
-        final cafe = _cafe!;
+        final scene = _scene!;
         return InstantWin(
-          phrases: cafe.phrases,
-          completed: !cafe.timedOut,
+          phrases: scene.phrases,
+          completed: !scene.timedOut,
           onContinue: _winDone,
         );
       case _Step.readiness:
@@ -484,7 +485,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
             const SizedBox(height: 8),
             TextButton(
-              onPressed: _askingMic ? null : () => _startCafe(voice: false),
+              onPressed: _askingMic ? null : () => _startScene(voice: false),
               child: const Text("Can't talk right now"),
             ),
           ],
@@ -504,7 +505,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
           ],
         );
-      case _Step.cafe:
+      case _Step.scene:
       case _Step.win:
       case _Step.readiness:
       case _Step.reviewAsk:
