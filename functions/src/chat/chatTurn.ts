@@ -312,7 +312,9 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
     })
   }
   const late = onTime ? null : decide(turnEval.errors)
-  const nextPending = late && late.action !== 'none' ? { decision: late, didYouMean: turnEval.didYouMean } : null
+  // Only a natural recast still makes sense a turn later; a "Did you mean"
+  // or an elicitation about an earlier sentence would confuse the learner.
+  const nextPending = late && late.action === 'recast' ? { decision: late, didYouMean: turnEval.didYouMean } : null
 
   const correction: LiveCorrection | null =
     decision.action === 'none' || !decision.error

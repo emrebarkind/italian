@@ -133,6 +133,23 @@ describe('chatTurn', () => {
     expect((create.mock.calls[0][0] as any).messages.at(-1).content).toContain('wrap up warmly')
   })
 
+  it('a late "Did you mean" is dropped, not asked a turn later', async () => {
+    fast.mockImplementationOnce(
+      () =>
+        new Promise((r) =>
+          setTimeout(
+            () =>
+              r(evalReply({ errors: [{ span: 'volere', corrected: 'vorrei', severity: 'high', tag: 'x', conceptId: '', confidence: 0.9 }] })),
+            1700,
+          ),
+        ),
+    )
+    await chatTurn(deps, uid, { sessionId: 's1', text: 'Io volere un caffè' })
+    expect((await sessionRef().get()).get('pendingCorrection')).toBeNull()
+    const second = await chatTurn(deps, uid, { sessionId: 's1', text: 'Grazie' })
+    expect(second.correction).toBeNull()
+  }, 10000)
+
   it('a late evaluation is applied on the next turn', async () => {
     fast.mockImplementationOnce(
       () =>
