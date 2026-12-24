@@ -96,6 +96,16 @@ void main() {
   GattoMood mood(WidgetTester t) =>
       t.widget<GattoStage>(find.byType(GattoStage)).mood;
 
+  testWidgets("a Rome scene is with Signor Marco, the unit's character", (
+    t,
+  ) async {
+    await pump(t);
+    expect(find.text('With Signor Marco'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-scene-art')), findsOneWidget);
+    // Gatto is still the one on the stage.
+    expect(find.byType(GattoStage), findsOneWidget);
+  });
+
   testWidgets('falls back to text when mic permission denied', (t) async {
     await pump(t, micGranted: false);
     expect(find.byKey(const ValueKey('chat-text-field')), findsOneWidget);

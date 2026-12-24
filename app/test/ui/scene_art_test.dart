@@ -2,19 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:viaggio/ui/scene_art.dart';
 
 void main() {
-  test('a scene is cast from its role and task', () {
-    expect(
-      sceneCharacterFor('a barista in Rome', 'Order a coffee'),
-      SceneCharacter.barista,
-    );
-    expect(
-      sceneCharacterFor('a waiter', 'Ask for the menu'),
-      SceneCharacter.chef,
-    );
-    expect(
-      sceneCharacterFor('a guide', 'Talk about a painting'),
-      SceneCharacter.librarian,
-    );
-    expect(sceneCharacterFor('a new friend', 'Say your name'), isNull);
+  test('each unit has its own character, in course order', () {
+    expect(sceneCharacterForRegion('rome'), SceneCharacter.marco);
+    expect(sceneCharacterForRegion('tuscany'), SceneCharacter.giulia);
+    expect(sceneCharacterForRegion('naples'), SceneCharacter.enzo);
+    expect(sceneCharacterForRegion('milan'), SceneCharacter.matteo);
+    expect(SceneCharacter.marco.name, 'Signor Marco');
+  });
+
+  test('a unit without a cast character has none', () {
+    expect(sceneCharacterForRegion('venice'), isNull);
+    expect(sceneCharacterForRegion('nowhere'), isNull);
   });
 }

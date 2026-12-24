@@ -21,6 +21,7 @@ import '../../ui/gatto_bubble.dart';
 import '../../ui/gatto_button.dart';
 import '../../ui/gatto_stage.dart';
 import '../../ui/gatto_state_view.dart';
+import '../../ui/scene_art.dart';
 import '../../ui/voice_dots.dart';
 import '../gatto/gatto_mood.dart';
 import '../reminders/reminder_scheduler.dart';
@@ -168,10 +169,13 @@ class _Scene extends StatelessWidget {
 
 /// The labels over the stage: where we are, and the streak.
 class _StageTop extends StatelessWidget {
-  const _StageTop({required this.label, this.streak = 0});
+  const _StageTop({required this.label, this.streak = 0, this.withWhom});
 
   final String label;
   final int streak;
+
+  /// The unit's character: "with Signor Marco".
+  final String? withWhom;
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +191,21 @@ class _StageTop extends StatelessWidget {
             color: c.onStage,
           ),
         ),
+        if (withWhom != null) ...[
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              'with $withWhom',
+              key: const ValueKey('today-with'),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: c.onStageMuted,
+              ),
+            ),
+          ),
+        ],
         const Spacer(),
         if (streak > 0)
           Container(
@@ -277,6 +296,7 @@ class _DayView extends ConsumerWidget {
     final top = _StageTop(
       label: 'Day $number',
       streak: profile?.streak.current ?? 0,
+      withWhom: sceneCharacterForRegion(_regionId)?.name,
     );
 
     void open(FlowStep step) {

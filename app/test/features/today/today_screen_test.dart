@@ -133,6 +133,8 @@ void main() {
     await pump(t);
     final say = t.widget<StepCard>(find.byKey(const ValueKey('step-say')));
     expect(say.description, "Meet today's words");
+    // Rome is Signor Marco's unit.
+    expect(find.text('with Signor Marco'), findsOneWidget);
     expect(find.text('Match the words to pictures'), findsNothing);
   });
 

@@ -114,6 +114,7 @@ class ChatScreen extends ConsumerWidget {
               focusWordId: focusWordId,
               scenario: scenario,
               palette: RegionPalette.of(key.regionId),
+              character: sceneCharacterForRegion(key.regionId),
             );
           },
         );
@@ -185,6 +186,7 @@ class _ChatView extends ConsumerStatefulWidget {
     this.focusWordId,
     this.scenario,
     this.palette = RegionPalette.rome,
+    this.character,
   });
 
   final ChatMode mode;
@@ -192,6 +194,9 @@ class _ChatView extends ConsumerStatefulWidget {
   final String? focusWordId;
   final ChatScenario? scenario;
   final RegionPalette palette;
+
+  /// Who this unit's scenes are with.
+  final SceneCharacter? character;
 
   @override
   ConsumerState<_ChatView> createState() => _ChatViewState();
@@ -715,9 +720,8 @@ class _ChatViewState extends ConsumerState<_ChatView> {
               ),
               child: Row(
                 children: [
-                  // Who the scene is with, when one of the cast fits.
-                  if (sceneCharacterFor(scenario.giuliaRole, scenario.userTask)
-                      case final who?) ...[
+                  // Who this unit's scenes are with.
+                  if (widget.character case final who?) ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: Image.asset(
@@ -727,7 +731,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                         height: 56,
                         fit: BoxFit.cover,
                         alignment: const Alignment(0, -0.5),
-                        semanticLabel: who.label,
+                        semanticLabel: who.name,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
@@ -737,11 +741,24 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                     const SizedBox(width: 10),
                   ],
                   Expanded(
-                    child: Text(
-                      'Your task: ${scenario.userTask}',
-                      style: text.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.character case final who?)
+                          Text(
+                            'With ${who.name}',
+                            key: const ValueKey('chat-scene-with'),
+                            style: text.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        Text(
+                          'Your task: ${scenario.userTask}',
+                          style: text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

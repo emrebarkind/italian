@@ -1,56 +1,60 @@
-/// The cast: 3D characters Gatto plays opposite in a scene. Each is a full
-/// picture of the character in their place.
+/// The cast: the people the learner meets, one per unit, in the order the
+/// course moves through Italy. Gatto is the guide in every unit; the cast
+/// are who you talk to there.
 enum SceneCharacter {
-  barista('assets/characters/barista.jpg', 'the barista'),
-  chef('assets/characters/chef.jpg', 'the chef'),
-  librarian('assets/characters/librarian.jpg', 'the bookseller'),
-  designer('assets/characters/designer.jpg', 'the designer');
+  /// Rome, where onboarding and the course begin.
+  marco(
+    name: 'Signor Marco',
+    role: 'a warm barista at his morning bar',
+    art: 'assets/characters/barista.jpg',
+    regionId: 'rome',
+  ),
 
-  const SceneCharacter(this.art, this.label);
+  /// Florence.
+  giulia(
+    name: 'Giulia',
+    role: 'a bookshop and gallery owner',
+    art: 'assets/characters/librarian.jpg',
+    regionId: 'tuscany',
+  ),
 
+  /// Naples.
+  enzo(
+    name: 'Enzo',
+    role: 'a big-hearted trattoria chef',
+    art: 'assets/characters/chef.jpg',
+    regionId: 'naples',
+  ),
+
+  /// Milan.
+  matteo(
+    name: 'Matteo',
+    role: 'a modern designer',
+    art: 'assets/characters/designer.jpg',
+    regionId: 'milan',
+  );
+
+  const SceneCharacter({
+    required this.name,
+    required this.role,
+    required this.art,
+    required this.regionId,
+  });
+
+  final String name;
+
+  /// Who they are, to finish "Signor Marco, …".
+  final String role;
   final String art;
 
-  /// How the character is named in a sentence: "with the barista".
-  final String label;
+  /// The unit (region) this character belongs to.
+  final String regionId;
 }
 
-const _cues = <SceneCharacter, List<String>>{
-  SceneCharacter.barista: ['barista', 'bar ', 'caff', 'coffee', 'espresso'],
-  SceneCharacter.chef: [
-    'chef',
-    'cook',
-    'waiter',
-    'restaurant',
-    'trattoria',
-    'pasta',
-    'pizza',
-    'menu',
-    'kitchen',
-  ],
-  SceneCharacter.librarian: [
-    'book',
-    'librar',
-    'museum',
-    'painting',
-    'art ',
-    'gallery',
-  ],
-  SceneCharacter.designer: [
-    'design',
-    'studio',
-    'architect',
-    'office',
-    'furniture',
-    'colleague',
-  ],
-};
-
-/// The character a scene is played with, read from its role and task; null
-/// when none of the cast fits (then the scene is simply with Gatto).
-SceneCharacter? sceneCharacterFor(String role, String task) {
-  final text = '$role $task '.toLowerCase();
-  for (final entry in _cues.entries) {
-    if (entry.value.any(text.contains)) return entry.key;
+/// The character of a unit; null for units whose character is not cast yet.
+SceneCharacter? sceneCharacterForRegion(String regionId) {
+  for (final c in SceneCharacter.values) {
+    if (c.regionId == regionId) return c;
   }
   return null;
 }

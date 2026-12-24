@@ -26,7 +26,16 @@ Small Gatto moments (rows, snack bars, state views) use `GattoPortrait`, a circl
 
 **The voice is four dots** (`VoiceDots`), in giallo: still when idle, a moving wave when Gatto speaks, breathing together when Gatto listens, fading in turn when Gatto thinks.
 
-**The cast.** Four more characters live in `app/assets/characters/` (barista, chef, bookseller, designer). They are scene partners: `sceneCharacterFor` picks one from a scenario's role and task, and the chat shows them on the task card. They never replace Gatto as the guide.
+**The cast.** Each unit has one character the learner talks to, in course order (`SceneCharacter` in `app/lib/ui/scene_art.dart`, art in `app/assets/characters/`):
+
+| Unit | Character | Who |
+|---|---|---|
+| Rome (onboarding and the start) | Signor Marco | A warm barista at his morning bar |
+| Florence (`tuscany`) | Giulia | A bookshop and gallery owner |
+| Naples | Enzo | A big-hearted trattoria chef |
+| Milan | Matteo | A modern designer |
+
+The cast change as the learner moves up through the units. Gatto stays the guide in all of them; the cast never replace Gatto on the stage. Today names the unit's character next to the day, and the chat shows them on the task card. Units without a character yet show none.
 
 Only one Gatto pose exists today. Mood is shown with motion (lean, spring, breathing) and the dots. More poses need new renders, which the owner supplies.
 
