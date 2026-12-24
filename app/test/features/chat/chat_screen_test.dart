@@ -38,13 +38,14 @@ void main() {
     WidgetTester t, {
     String location = '/day/rome-1/chat',
     bool micGranted = true,
-    bool storyDone = true,
+    bool lessonDone = true,
     bool withNotice = false,
   }) async {
-    if (storyDone) {
+    if (lessonDone) {
       await repo.markStepDone('rome-1', FlowStep.say);
       await repo.markStepDone('rome-1', FlowStep.listen);
       if (withNotice) await repo.markStepDone('rome-1', FlowStep.notice);
+      await repo.markStepDone('rome-1', FlowStep.keep);
     }
     await t.binding.setSurfaceSize(const Size(430, 900));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -299,7 +300,7 @@ void main() {
   });
 
   testWidgets('free chat does not mark any step done', (t) async {
-    await pump(t, location: '/chat?focusWordId=w_grazie', storyDone: false);
+    await pump(t, location: '/chat?focusWordId=w_grazie', lessonDone: false);
     expect(api.created.single.mode, 'free');
     expect(api.created.single.focusWordId, 'w_grazie');
     transport.emit(const Ended('s1'));
@@ -308,9 +309,15 @@ void main() {
     expect(find.text('summary s1'), findsOneWidget);
   });
 
-  testWidgets('daily chat is locked until the story is done', (t) async {
-    await pump(t, storyDone: false);
+  testWidgets('daily chat is locked until the whole lesson is done', (t) async {
+    await repo.markStepDone('rome-1', FlowStep.listen);
+    await repo.markStepDone('rome-1', FlowStep.say);
+    await pump(t, lessonDone: false);
     expect(find.byKey(const ValueKey('chat-locked')), findsOneWidget);
+    expect(
+      find.text('Finish the lesson first to unlock this chat.'),
+      findsOneWidget,
+    );
     expect(api.created, isEmpty);
     expect(transport.started, isEmpty);
   });

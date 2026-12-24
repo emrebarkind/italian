@@ -86,16 +86,17 @@ void main() {
 
   String location() => router.state.uri.path;
 
-  testWidgets('a day without notice: four cards, only Listen is open', (
+  testWidgets('a day without notice: three cards, only Listen is open', (
     t,
   ) async {
     await saveProfile();
     await pump(t);
     expect(find.text('Ciao, Roma!'), findsWidgets);
-    for (final k in ['listen', 'say', 'use', 'keep']) {
+    for (final k in ['listen', 'say', 'keep']) {
       expect(find.byKey(ValueKey('step-$k')), findsOneWidget);
     }
     expect(find.byKey(const ValueKey('step-notice')), findsNothing);
+    expect(find.byKey(const ValueKey('step-use')), findsNothing);
     await t.tap(find.byKey(const ValueKey('step-say')));
     await t.pumpAndSettle();
     expect(location(), '/');
@@ -104,7 +105,7 @@ void main() {
     expect(location(), '/day/rome-1/story');
   });
 
-  testWidgets('a day with notice: Listen, Notice, Say, Use, Keep', (t) async {
+  testWidgets('a day with notice: Listen, Notice, Say, Keep', (t) async {
     await saveProfile();
     await repo.markStepDone('rome-1', FlowStep.listen);
     await pump(t, content: FakeContentRepository(withNotice: true));
@@ -112,13 +113,7 @@ void main() {
         .widgetList<StepCard>(find.byType(StepCard))
         .map((c) => (c.key! as ValueKey<String>).value)
         .toList();
-    expect(keys, [
-      'step-listen',
-      'step-notice',
-      'step-say',
-      'step-use',
-      'step-keep',
-    ]);
+    expect(keys, ['step-listen', 'step-notice', 'step-say', 'step-keep']);
     expect(find.text('Listen'), findsOneWidget);
     expect(find.text('Notice'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('step-say')));
@@ -162,7 +157,7 @@ void main() {
     await repo.startDay('rome-1');
     await repo.markStepDone('rome-1', FlowStep.listen);
     await pump(t);
-    for (final k in ['listen', 'use', 'keep']) {
+    for (final k in ['listen', 'keep']) {
       await t.tap(find.byKey(ValueKey('step-$k')));
       await t.pumpAndSettle();
       expect(location(), '/', reason: k);
@@ -243,9 +238,21 @@ void main() {
     await saveProfile();
     await repo.markStepDone('rome-1', FlowStep.say);
     await repo.markStepDone('rome-1', FlowStep.listen);
-    await repo.markStepDone('rome-1', FlowStep.use);
     await pump(t);
     await t.tap(find.byKey(const ValueKey('step-keep')));
+    await t.pumpAndSettle();
+    expect(router.state.uri.toString(), '/review?dayId=rome-1');
+  });
+
+  testWidgets('after Say the button goes to Keep, scene played or not', (
+    t,
+  ) async {
+    await saveProfile();
+    for (final s in [FlowStep.listen, FlowStep.say, FlowStep.use]) {
+      await repo.markStepDone('rome-1', s);
+    }
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('today-cta')));
     await t.pumpAndSettle();
     expect(router.state.uri.toString(), '/review?dayId=rome-1');
   });

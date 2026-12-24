@@ -27,7 +27,7 @@ import 'chat_transport.dart';
 
 /// Voice (or typed) conversation with Gatto.
 ///
-/// `daily` (`/day/:dayId/chat`): the day's scene, unlocked after the story.
+/// `daily` (`/day/:dayId/chat`): the day's scene, unlocked after the lesson.
 /// `free` (`/chat`): open conversation, optionally about [focusWordId].
 class ChatScreen extends ConsumerWidget {
   const ChatScreen({
@@ -101,7 +101,7 @@ class ChatScreen extends ConsumerWidget {
             if (!isStepUnlocked(
               FlowStep.use,
               done,
-              steps: stepsFor(hasNotice: day.notice != null),
+              steps: lessonSteps(hasNotice: day.notice != null),
             )) {
               return _Locked(focusWordId: focusWordId);
             }
@@ -132,7 +132,7 @@ class _Locked extends StatelessWidget {
   Widget build(BuildContext context) {
     final word = focusWordId;
     return _Notice(
-      text: 'Finish the story first to unlock this chat.',
+      text: 'Finish the lesson first to unlock this chat.',
       textKey: const ValueKey('chat-locked'),
       actions: [
         if (word != null)

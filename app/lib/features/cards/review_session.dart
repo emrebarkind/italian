@@ -13,6 +13,7 @@ import '../../domain/assessment/skill.dart';
 import '../../domain/cards/prioritize.dart';
 import '../../domain/cards/card_schedule.dart';
 import '../../domain/progress/daily_flow.dart';
+import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/content/pattern_audio.dart';
 import '../../domain/speech/phrase_match.dart';
@@ -238,21 +239,18 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     var record = false;
     final already = dayId != null && days[dayId]?.completedAtLocal != null;
 
-    if (dayId != null) {
+    if (dayId != null && !already) {
       record = true;
-      if (!already) {
-        unawaited(repo.markStepDone(dayId, FlowStep.keep));
-        unawaited(repo.completeDay(dayId, now));
-        tracker.stepCompleted(dayId, FlowStep.keep);
-        tracker.dayCompleted(dayId);
-      }
-    } else if (_reviewed > 0) {
-      // No new day to play: a finished review session keeps the streak alive.
-      final allDone = [
-        for (var n = 1; n <= daysPerRegion; n++)
-          days[dayIdFor('rome', n)]?.completedAtLocal,
-      ].every((d) => d != null);
-      record = allDone;
+      unawaited(repo.markStepDone(dayId, FlowStep.keep));
+      unawaited(repo.completeDay(dayId, now));
+      tracker.stepCompleted(dayId, FlowStep.keep);
+      tracker.dayCompleted(dayId);
+    } else if (dayId != null || _reviewed > 0) {
+      // A repeated day or a free review keeps the streak alive only when
+      // there is no new lesson to play.
+      record = !hasLessonToPlay(
+        regionAvailability(regionId: 'rome', progress: days, now: now),
+      );
     }
 
     var streak = profile?.streak.current ?? 0;

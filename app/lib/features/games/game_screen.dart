@@ -111,6 +111,15 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     }
   }
 
+  /// On to the lesson's last step. The finished game is replaced, so the
+  /// cards' back arrow returns to the screen that opened the game.
+  void _toKeep(Set<FlowStep> done) {
+    if (!done.contains(FlowStep.keep)) {
+      ref.read(flowTrackerProvider).stepStarted(widget.dayId, FlowStep.keep);
+    }
+    context.pushReplacement('/review?dayId=${widget.dayId}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final key = parseDayId(widget.dayId);
@@ -172,13 +181,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               final result = _result;
               if (result != null) {
                 return _ResultView(
-                  dayId: widget.dayId,
                   day: day,
                   result: result,
+                  onContinue: () => _toKeep(done),
                 );
               }
               if (done.contains(FlowStep.say)) {
-                return _AlreadyPlayed(dayId: widget.dayId);
+                return _AlreadyPlayed(onContinue: () => _toKeep(done));
               }
               // Days with patterns practise them before the step is done.
               void wordGameDone(GameResult r) => day.patterns.isEmpty
@@ -208,9 +217,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 }
 
 class _AlreadyPlayed extends StatelessWidget {
-  const _AlreadyPlayed({required this.dayId});
+  const _AlreadyPlayed({required this.onContinue});
 
-  final String dayId;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -221,16 +230,14 @@ class _AlreadyPlayed extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Already played — on to the chat!',
+              'Already played — on to your cards!',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             FilledButton(
-              key: const ValueKey('game-to-chat'),
-              // Replace the finished game so the chat's back arrow returns to
-              // the screen that opened the game (Today).
-              onPressed: () => context.pushReplacement('/day/$dayId/chat'),
-              child: const Text('Continue to the chat'),
+              key: const ValueKey('game-to-keep'),
+              onPressed: onContinue,
+              child: const Text('Continue'),
             ),
           ],
         ),
@@ -241,14 +248,14 @@ class _AlreadyPlayed extends StatelessWidget {
 
 class _ResultView extends StatelessWidget {
   const _ResultView({
-    required this.dayId,
     required this.day,
     required this.result,
+    required this.onContinue,
   });
 
-  final String dayId;
   final Day day;
   final GameResult result;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -278,10 +285,8 @@ class _ResultView extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton(
             key: const ValueKey('game-continue'),
-            // Replace the finished game so the chat's back arrow returns to
-            // the screen that opened the game (Today).
-            onPressed: () => context.pushReplacement('/day/$dayId/chat'),
-            child: const Text('Continue to the chat'),
+            onPressed: onContinue,
+            child: const Text('Continue'),
           ),
         ],
       ),

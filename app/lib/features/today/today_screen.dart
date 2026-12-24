@@ -32,7 +32,7 @@ import 'streak_badge.dart';
 
 const String _regionId = 'rome';
 
-/// The daily flow: today's four steps, or what to do instead.
+/// The daily flow: today's lesson steps, or what to do instead.
 class TodayScreen extends ConsumerStatefulWidget {
   const TodayScreen({super.key});
 
@@ -369,7 +369,7 @@ class _DayView extends ConsumerWidget {
         if (d.story == null || d.game == null || d.chat == null) {
           return notice("Today's chapter isn't ready yet — check back soon.");
         }
-        final steps = stepsFor(hasNotice: d.notice != null);
+        final steps = lessonSteps(hasNotice: d.notice != null);
         final name = profile?.name;
         String? sayCopy(FlowStep step) => step == FlowStep.say
             ? switch (d.game!) {

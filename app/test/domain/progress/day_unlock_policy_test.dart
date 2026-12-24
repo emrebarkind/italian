@@ -110,4 +110,22 @@ void main() {
       DayAvailability.available,
     );
   });
+
+  test('a lesson is there to play when a day is open or half done', () {
+    for (final a in [DayAvailability.available, DayAvailability.inProgress]) {
+      expect(
+        hasLessonToPlay({1: DayAvailability.completed, 2: a}),
+        isTrue,
+        reason: a.name,
+      );
+    }
+    expect(
+      hasLessonToPlay({
+        1: DayAvailability.completed,
+        2: DayAvailability.comingTomorrow,
+        3: DayAvailability.locked,
+      }),
+      isFalse,
+    );
+  });
 }

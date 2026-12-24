@@ -705,6 +705,48 @@ void main() {
     );
   });
 
+  Future<void> expectNoNewCompletion(DateTime completedAt) async {
+    final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
+    expect(day['completedAtLocal'], completedAt.toIso8601String());
+    expect(analytics.named('day_complete'), isEmpty);
+    expect(analytics.named('flow_step_complete'), isEmpty);
+  }
+
+  testWidgets('repeating Keep while a new lesson waits leaves the streak', (
+    t,
+  ) async {
+    await saveProfile();
+    final completedAt = DateTime(2026, 12, 21, 20);
+    await repo.completeDay('rome-1', completedAt);
+    await addCard('w_ciao');
+    await pump(t, dayId: 'rome-1');
+    await gradeGood(t);
+    expect((await profileData())['streak']['current'], 0);
+    await expectNoNewCompletion(completedAt);
+  });
+
+  testWidgets('repeating Keep with no new lesson keeps the streak', (t) async {
+    await saveProfile();
+    final completedAt = DateTime(2026, 12, 22, 7);
+    await repo.completeDay('rome-1', completedAt);
+    await addCard('w_ciao');
+    await pump(t, dayId: 'rome-1');
+    await gradeGood(t);
+    expect((await profileData())['streak']['current'], 1);
+    await expectNoNewCompletion(completedAt);
+  });
+
+  testWidgets('without dayId, next day tomorrow: a session keeps the streak', (
+    t,
+  ) async {
+    await saveProfile();
+    await repo.completeDay('rome-1', DateTime(2026, 12, 22, 7));
+    await addCard('w_ciao');
+    await pump(t);
+    await gradeGood(t);
+    expect((await profileData())['streak']['current'], 1);
+  });
+
   test('FlowStep.keep exists', () => expect(FlowStep.keep.name, 'keep'));
 
   testWidgets('completing the day logs flow_step_complete and day_complete', (

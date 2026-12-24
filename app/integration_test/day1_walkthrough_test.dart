@@ -1,7 +1,7 @@
 // Day-1 walkthrough on a real simulator, against the real Firebase project
-// and Sanity dataset. It drives onboarding, Rome day 1 (game, story, chat
-// fallback, review) and the Journey / Cards / Me tabs, printing a marker
-// line `STEP NN name @<epoch ms>` after each screen so screenshots taken
+// and Sanity dataset. It drives onboarding, Rome day 1 (story, game,
+// review), the chat fallback and the Journey / Cards / Me tabs, printing a
+// marker line `STEP NN name @<epoch ms>` after each screen so screenshots taken
 // from outside (`xcrun simctl io <udid> screenshot`) can be matched to it.
 //
 // Run (see app/README.md for the dart-defines):
@@ -259,7 +259,6 @@ void main() {
     await must(find.byKey(const ValueKey('screen-today')));
     await step('today-after-story');
 
-
     // ---------------- Game ----------------
     await tap(find.byKey(const ValueKey('step-say')));
     await must(keyPrefix('match-image-'), timeout: const Duration(seconds: 30));
@@ -318,36 +317,7 @@ void main() {
 
     await tap(find.byKey(const ValueKey('game-continue')));
 
-    // ---------------- Chat ----------------
-    await must(find.byKey(const ValueKey('screen-chat')));
-    await step('chat-calling');
-    final chatAt = DateTime.now();
-    final gotError = await waitFor(
-      find.byKey(const ValueKey('chat-error')),
-      timeout: const Duration(seconds: 60),
-    );
-    // ignore: avoid_print
-    print(
-      'TIMING chat error after '
-      '${DateTime.now().difference(chatAt).inMilliseconds} ms '
-      '(got=$gotError)',
-    );
-    await step('chat-error');
-    if (gotError) {
-      await tap(find.byKey(const ValueKey('chat-finish-step')));
-    } else {
-      failures.add('Chat did not show the error notice');
-      await tap(find.byKey(const ValueKey('chat-end')));
-    }
-
     // ---------------- Review ----------------
-    await must(
-      find.byKey(const ValueKey('screen-today')),
-      timeout: const Duration(seconds: 20),
-    );
-    await must(find.byKey(const ValueKey('step-keep')));
-    await step('today-after-chat');
-    await tap(find.byKey(const ValueKey('step-keep')));
     await must(find.byKey(const ValueKey('screen-review')));
     var graded = 0;
     for (var i = 0; i < 40; i++) {
@@ -379,6 +349,30 @@ void main() {
     }
     await frames(const Duration(seconds: 2));
     await step('today-day-complete');
+
+    // ---------------- Chat ----------------
+    await tap(find.byKey(const ValueKey('free-chat-entry')));
+    await must(find.byKey(const ValueKey('screen-chat')));
+    await step('chat-calling');
+    final chatAt = DateTime.now();
+    final gotError = await waitFor(
+      find.byKey(const ValueKey('chat-error')),
+      timeout: const Duration(seconds: 60),
+    );
+    // ignore: avoid_print
+    print(
+      'TIMING chat error after '
+      '${DateTime.now().difference(chatAt).inMilliseconds} ms '
+      '(got=$gotError)',
+    );
+    await step('chat-error');
+    if (!gotError) failures.add('Chat did not show the error notice');
+    // The error notice has no end button: leave by the back button.
+    await tap(find.byKey(const ValueKey('chat-close')));
+    await must(
+      find.byKey(const ValueKey('screen-today')),
+      timeout: const Duration(seconds: 20),
+    );
 
     // ---------------- Tabs ----------------
     await tap(tab('Journey'));

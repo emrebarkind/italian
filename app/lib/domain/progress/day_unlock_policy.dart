@@ -33,3 +33,8 @@ DayAvailability dayAvailability({
   }
   return DayAvailability.available;
 }
+
+/// Whether any of [days] has a lesson that can be played now.
+bool hasLessonToPlay(Map<int, DayAvailability> days) => days.values.any(
+  (a) => a == DayAvailability.available || a == DayAvailability.inProgress,
+);
