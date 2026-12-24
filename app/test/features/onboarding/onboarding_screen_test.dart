@@ -179,8 +179,8 @@ void main() {
     }
   }
 
-  /// From the mic priming screen to the readiness plan.
-  Future<void> sceneToReadiness(WidgetTester t) async {
+  /// From the mic priming screen to the Your plan screen.
+  Future<void> sceneToPlan(WidgetTester t) async {
     await tapText(t, "Can't talk right now");
     await playSceneByTapping(t);
     await tapText(t, 'Continue'); // win
@@ -221,7 +221,7 @@ void main() {
     expect(find.text(startRome.text), findsNothing);
     expect(find.text(skipAhead.text), findsNothing);
 
-    await sceneToReadiness(t);
+    await sceneToPlan(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
@@ -244,9 +244,10 @@ void main() {
     await pumpApp(t);
     await toReminder(t, self: 'I know a few words', knowAll: true);
     expect(find.text(levelResult(Cefr.b1).text), findsOneWidget);
-    await sceneToReadiness(t);
-    expect(find.text('Your Italian plan · 5 min/day'), findsOneWidget);
-    await tapText(t, 'Continue'); // readiness
+    await sceneToPlan(t);
+    expect(find.text('Your plan'), findsOneWidget);
+    expect(find.text('Starting level: B1'), findsOneWidget);
+    await tapText(t, 'Continue'); // Your plan
     expect(find.text('Enjoying Gatto so far?'), findsOneWidget);
     await tapText(t, 'Not yet');
     expect(offers.calls, ['attributes', 'onboarding_win']);
@@ -269,7 +270,7 @@ void main() {
       'micPriming',
       'scene',
       'win',
-      'readiness',
+      'plan',
       'reviewAsk',
     ]);
     final d = (await db.doc('users/u1').get()).data()!;
@@ -296,7 +297,7 @@ void main() {
     expect(find.byKey(const ValueKey('level-word')), findsNothing);
     expect(find.text(levelResult(Cefr.a0).text), findsOneWidget);
     expect(steps(), isNot(contains('level')));
-    await sceneToReadiness(t);
+    await sceneToPlan(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
@@ -328,7 +329,7 @@ void main() {
       await pumpApp(t);
       offers.outcome = outcome;
       await toReminder(t);
-      await sceneToReadiness(t);
+      await sceneToPlan(t);
       await tapText(t, 'Continue');
       await tapText(t, 'Yes, love it');
       expect(offers.calls, ['review', 'attributes', 'onboarding_win']);
@@ -398,7 +399,7 @@ void main() {
   testWidgets("Can't talk right now: mic never asked", (t) async {
     await pumpApp(t);
     await toReminder(t);
-    await sceneToReadiness(t);
+    await sceneToPlan(t);
     expect(mic.requests, 0);
   });
 
@@ -411,7 +412,7 @@ void main() {
     await t.pump(const Duration(seconds: 61));
     await t.pumpAndSettle();
     await tapText(t, 'Continue'); // win
-    await tapText(t, 'Continue'); // readiness
+    await tapText(t, 'Continue'); // Your plan
     expect(find.text('Enjoying Gatto so far?'), findsNothing);
     expect(offers.calls, ['attributes', 'onboarding_win']);
     expect(analytics.named('review_prompt_shown'), isEmpty);
@@ -448,7 +449,7 @@ void main() {
   testWidgets('permission denied: no crash, time still saved', (t) async {
     await pumpApp(t, sched: FakeReminderScheduler(grant: false));
     await toReminder(t);
-    await sceneToReadiness(t);
+    await sceneToPlan(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
@@ -459,7 +460,7 @@ void main() {
   testWidgets('scheduler failure: no crash, profile still saved', (t) async {
     await pumpApp(t, sched: FakeReminderScheduler(throws: true));
     await toReminder(t);
-    await sceneToReadiness(t);
+    await sceneToPlan(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
     expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);

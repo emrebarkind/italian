@@ -12,7 +12,7 @@ import '../paywall/paywall_attributes.dart';
 import '../paywall/paywall_service.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/user/learning_goal.dart';
-import '../../domain/user/readiness_plan.dart';
+import '../../domain/user/your_plan.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
 import '../reminders/reminder_scheduler.dart';
@@ -20,12 +20,12 @@ import 'first_words_scene.dart';
 import 'instant_win.dart';
 import 'level_test.dart';
 import 'onboarding_script.dart';
-import 'readiness_plan_card.dart';
+import 'your_plan_card.dart';
 import 'review_ask.dart';
 
 /// One path: name, reason, interests, selfLevel, level (skipped for a
 /// complete beginner), minutes, reminder, then micPriming, scene, win,
-/// readiness, reviewAsk (not after a timed-out scene), the onboarding_win
+/// plan, reviewAsk (not after a timed-out scene), the onboarding_win
 /// paywall, save, Today.
 enum _Step {
   name,
@@ -38,7 +38,7 @@ enum _Step {
   micPriming,
   scene,
   win,
-  readiness,
+  plan,
   reviewAsk,
 }
 
@@ -227,9 +227,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     });
   }
 
-  void _winDone() => _advance(() => _step = _Step.readiness);
+  void _winDone() => _advance(() => _step = _Step.plan);
 
-  void _readinessDone() {
+  void _planDone() {
     if (_scene!.timedOut) {
       unawaited(_openPaywall());
       return;
@@ -382,12 +382,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           completed: !scene.timedOut,
           onContinue: _winDone,
         );
-      case _Step.readiness:
+      case _Step.plan:
         return _withSaveError(
-          ReadinessPlanCard(
-            plan: buildReadinessPlan(dailyMinutes: _minutes),
+          YourPlanCard(
+            plan: buildYourPlan(level: _level, dailyMinutes: _minutes),
             busy: _saving || _paywallShown,
-            onContinue: _readinessDone,
+            onContinue: _planDone,
           ),
         );
       case _Step.reviewAsk:
@@ -507,7 +507,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         );
       case _Step.scene:
       case _Step.win:
-      case _Step.readiness:
+      case _Step.plan:
       case _Step.reviewAsk:
         // Full-screen steps, built by _buildBody.
         return const SizedBox.shrink();
