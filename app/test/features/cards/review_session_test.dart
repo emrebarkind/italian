@@ -411,16 +411,18 @@ void main() {
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
   });
 
-  testWidgets('day 7 shows the Rome stamp and Gatto congratulates', (t) async {
+  testWidgets('day 7 opens the Rome exam; the stamp comes from passing it', (
+    t,
+  ) async {
     await saveProfile();
     for (var n = 1; n <= 6; n++) {
       await repo.completeDay('rome-$n', DateTime(2026, 12, 10 + n));
     }
     await pump(t, dayId: 'rome-7');
-    expect(find.byKey(const ValueKey('rome-stamp')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rome-stamp')), findsNothing);
     expect(find.textContaining('Complimenti'), findsOneWidget);
     expect(
-      find.textContaining("Rome's stamp is on your course map!"),
+      find.textContaining('Pass the Rome exam to earn its stamp.'),
       findsOneWidget,
     );
     expect(find.textContaining('assport'), findsNothing);

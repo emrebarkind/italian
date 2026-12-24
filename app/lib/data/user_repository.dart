@@ -2,9 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:meta/meta.dart';
 
 import '../domain/assessment/skill.dart';
+import '../domain/assessment/unit_exam.dart';
 import '../domain/cards/sm2.dart';
 import '../domain/progress/daily_flow.dart';
 import '../domain/progress/streak.dart';
+import '../domain/speech/phrase_match.dart';
 import '../domain/time/local_date.dart';
 import '../domain/user/learning_goal.dart';
 import '../domain/user/memory.dart';
@@ -185,6 +187,76 @@ class UserRepository {
               ),
         ],
       );
+
+  /// Stores a unit exam result in `users/{uid}/exams/{unitId}`. A passed
+  /// exam is never replaced by a later failed attempt (the stamp stays).
+  Future<void> saveExamResult(String unitId, ExamResult r, DateTime at) async {
+    final ref = _user.collection('exams').doc(unitId);
+    final existing = await ref.get();
+    if (existing.data()?['passed'] == true && !r.passed) return;
+    await ref.set({
+      'scores': {for (final e in r.scores.entries) e.key.name: e.value},
+      'passed': r.passed,
+      'weakTopics': r.weakTopics,
+      'takenAt': Timestamp.fromDate(at),
+    });
+  }
+
+  /// Every unit's latest kept exam result, keyed by unit id.
+  Stream<Map<String, ExamResult>> watchExamResults() => _user
+      .collection('exams')
+      .snapshots()
+      .map(
+        (q) => {
+          for (final d in q.docs)
+            d.id: ExamResult(
+              scores: {
+                for (final e
+                    in ((d.data()['scores'] as Map?) ?? const {}).entries)
+                  ?Skill.fromName(e.key): (e.value as num).toDouble(),
+              },
+              passed: d.data()['passed'] == true,
+              weakTopics: [
+                for (final t in (d.data()['weakTopics'] as List?) ?? const [])
+                  if (t is String) t,
+              ],
+            ),
+        },
+      );
+
+  /// The review pack after a failed exam: pattern cards about the weak
+  /// [topics] (sharing a word of four letters or more) move to the head of
+  /// the review queue, due before every other card. When none matches,
+  /// every pattern card does. Returns how many cards were queued.
+  Future<int> queueReviewPack(List<String> topics, DateTime now) async {
+    final docs = (await _user.collection('cards').get()).docs;
+    var head = now.toUtc();
+    for (final d in docs) {
+      final due = (d.data()['due'] as Timestamp?)?.toDate().toUtc();
+      if (due != null && due.isBefore(head)) head = due;
+    }
+    head = head.subtract(const Duration(minutes: 1));
+    final patterns = [
+      for (final d in docs)
+        if (d.data()['kind'] == 'pattern') d,
+    ];
+    final keys = {
+      for (final t in topics)
+        for (final w in speechWords(t))
+          if (w.length >= 4) w,
+    };
+    bool matches(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+        speechWords('${d.data()['front'] ?? ''} ${d.data()['back'] ?? ''}')
+            .any(keys.contains);
+    final matching = patterns.where(matches).toList();
+    final pack = matching.isEmpty ? patterns : matching;
+    final batch = _db.batch();
+    for (final d in pack) {
+      batch.update(d.reference, {'due': Timestamp.fromDate(head)});
+    }
+    await batch.commit();
+    return pack.length;
+  }
 
   /// `due` is stored as an instant; the UTC DateTime is the contract on read.
   Future<void> upsertCard(CardSchedule c, CardSource source) =>

@@ -11,6 +11,7 @@ import '../data/analytics.dart';
 import '../data/content_repository.dart';
 import '../data/user_repository.dart';
 import '../domain/assessment/skill.dart';
+import '../domain/assessment/unit_exam.dart';
 import '../domain/content/models.dart';
 import '../domain/time/local_date.dart';
 import '../domain/user/user_profile.dart';
@@ -240,3 +241,16 @@ Future<void> recordSkillEvidence(WidgetRef ref, SkillEvidence e) async {
     // Evidence is best effort: a lost measurement is not worth an error.
   }
 }
+
+/// A unit's approved exam; fails with ContentNotApproved when there is none.
+/// No automatic retry: "none approved" is an answer, and the screen offers
+/// Retry for real failures.
+final unitExamProvider = FutureProvider.family<UnitExam, String>(
+  retry: (_, _) => null,
+  (ref, unitId) => ref.watch(contentRepositoryProvider).unitExam(unitId),
+);
+
+/// Every unit's kept exam result, keyed by unit id.
+final examResultsProvider = StreamProvider<Map<String, ExamResult>>(
+  (ref) => ref.watch(userRepositoryProvider).watchExamResults(),
+);

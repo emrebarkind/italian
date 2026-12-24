@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:viaggio/domain/assessment/unit_exam.dart';
 import 'package:viaggio/domain/content/models.dart';
 
 /// Thrown when content can be fetched neither from the network nor the cache.
@@ -96,6 +97,10 @@ class FileContentCache implements ContentCache {
 abstract class ContentRepository {
   Future<List<Region>> regions();
   Future<Day> day(String regionId, int number);
+
+  /// The approved exam of a unit. Throws [ContentNotApproved] when there is
+  /// none, or a part of it (story, scenario) is not approved yet.
+  Future<UnitExam> unitExam(String regionId);
 }
 
 const String _approved = 'status == "approved"';
@@ -157,6 +162,32 @@ String approvedDayQuery(String regionId, int number) =>
 }'''
         .replaceAll(RegExp(r'\s+'), ' ');
 
+const String _questionProjection = '{prompt, options, answer, topic}';
+
+/// GROQ for a unit's exam: the exam, its story and its chat scenario must all
+/// be approved; a missing part comes back null.
+String approvedUnitExamQuery(String regionId) =>
+    '''
+*[_type == "unitExam" && $_approved && region->slug.current == ${_lit(regionId)}][0]{
+  "id": _id,
+  "regionId": region->slug.current,
+  "listening": select(listening.story->$_approved => {
+    "storyTitle": listening.story->title,
+    "audioUrl": listening.story->audio.asset->url,
+    "questions": listening.questions[]$_questionProjection
+  }),
+  "reading": {
+    "text": reading.text,
+    "questions": reading.questions[]$_questionProjection
+  },
+  "speaking": select(speakingScenario->$_approved => {
+    "task": speakingScenario->userTask,
+    "phrases": speakingScenario->targetPhrases
+  }),
+  writingPrompt
+}'''
+        .replaceAll(RegExp(r'\s+'), ' ');
+
 const String regionsQuery =
     '*[_type == "region" && $_approved] | order(order){ "id": slug.current, name, order, cefr, isOpen }';
 
@@ -204,6 +235,18 @@ class SanityContentRepository implements ContentRepository {
       return Day.fromJson(result as Map<String, dynamic>);
     },
   );
+
+  @override
+  Future<UnitExam> unitExam(String regionId) =>
+      _query('exam:$regionId', approvedUnitExamQuery(regionId), (result) {
+        final exam = result is Map<String, dynamic>
+            ? UnitExam.fromJson(result)
+            : null;
+        if (exam == null) {
+          throw ContentNotApproved('No approved exam for $regionId.');
+        }
+        return exam;
+      });
 
   /// Fetches, parses, and only then caches. A network error, non-200 or an
   /// unparseable body falls back to the cache; [ContentNotApproved] thrown by

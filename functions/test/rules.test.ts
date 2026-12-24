@@ -146,6 +146,19 @@ describe('skills', () => {
   })
 })
 
+describe('exams', () => {
+  it('owner writes their own unit exam result; others cannot read it', async () => {
+    const result = { scores: { listening: 0.8 }, passed: true, weakTopics: [] }
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(setDoc(doc(alice, 'users/alice/exams/rome'), result))
+    await assertSucceeds(getDoc(doc(alice, 'users/alice/exams/rome')))
+    await assertFails(setDoc(doc(alice, 'users/alice/exams/milan'), { ...result, passed: 'yes' }))
+    await assertFails(setDoc(doc(alice, 'users/bob/exams/rome'), result))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(bob, 'users/alice/exams/rome')))
+  })
+})
+
 describe('writings', () => {
   it('owner can read but not write; other user cannot read', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {

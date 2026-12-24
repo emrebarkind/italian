@@ -35,6 +35,13 @@ service cloud.firestore {
           && request.resource.data.score >= 0
           && request.resource.data.score <= 1;
       }
+      // Unit exam results (app-written; the stamp is earned by passing).
+      match /exams/{unitId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.passed is bool
+          && request.resource.data.scores is map;
+      }
       // Weekly writings and their AI feedback: written by Cloud Functions only.
       match /writings/{id} {
         allow read: if isOwner(uid);

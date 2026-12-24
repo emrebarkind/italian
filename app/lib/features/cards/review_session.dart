@@ -13,7 +13,6 @@ import '../../domain/progress/streak.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
 import '../journey/journey_progress.dart';
-import '../me/region_stamp.dart';
 import '../story/narration_controller.dart';
 import '../../domain/content/models.dart';
 
@@ -45,7 +44,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
   bool _finished = false;
   bool _celebrate = false;
   int _streak = 0;
-  bool _romeStamp = false;
+  bool _romeFinished = false;
 
   @override
   void initState() {
@@ -180,7 +179,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       _finished = true;
       _celebrate = dayId != null && !already;
       _streak = streak;
-      _romeStamp = stamp;
+      _romeFinished = stamp;
     });
   }
 
@@ -273,7 +272,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
         body = _celebrate
             ? _Celebration(
                 streak: _streak,
-                romeStamp: _romeStamp,
+                romeFinished: _romeFinished,
                 onContinue: _leave,
               )
             : Center(
@@ -559,12 +558,12 @@ class _ImagePlaceholder extends StatelessWidget {
 class _Celebration extends StatelessWidget {
   const _Celebration({
     required this.streak,
-    required this.romeStamp,
+    required this.romeFinished,
     required this.onContinue,
   });
 
   final int streak;
-  final bool romeStamp;
+  final bool romeFinished;
   final VoidCallback onContinue;
 
   @override
@@ -579,17 +578,10 @@ class _Celebration extends StatelessWidget {
           children: [
             const GattoAvatar(mood: GattoMood.happy, size: 140, animate: false),
             const SizedBox(height: 16),
-            if (romeStamp) ...[
-              const RegionStamp(
-                regionId: 'rome',
-                label: 'Rome',
-                earned: true,
-                size: 120,
-              ),
-              const SizedBox(height: 16),
+            if (romeFinished) ...[
               Text(
-                "Complimenti! You finished Rome. Rome's stamp is on your "
-                'course map!',
+                "Complimenti! You finished Rome's seven days. "
+                'Pass the Rome exam to earn its stamp.',
                 style: text.titleLarge,
                 textAlign: TextAlign.center,
               ),

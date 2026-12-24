@@ -108,7 +108,10 @@ class MeScreen extends ConsumerWidget {
               RegionStamp(
                 regionId: 'rome',
                 label: 'Rome',
-                earned: done == daysPerRegion,
+                // Earned by passing the unit exam (spec §4).
+                earned:
+                    ref.watch(examResultsProvider).value?['rome']?.passed ??
+                    false,
               ),
               const RegionStamp(
                 regionId: 'tuscany',

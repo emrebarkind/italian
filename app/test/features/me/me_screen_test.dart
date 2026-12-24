@@ -53,7 +53,7 @@ void main() {
     expect(find.text('What Gatto remembers'), findsOneWidget);
   });
 
-  testWidgets('earned Rome stamp after 7 days', (t) async {
+  testWidgets('earned Rome stamp after passing the Rome exam', (t) async {
     await t.binding.setSurfaceSize(const Size(430, 1800));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final db = FakeFirebaseFirestore();
@@ -71,6 +71,12 @@ void main() {
     for (var n = 1; n <= 7; n++) {
       await repo.completeDay('rome-$n', DateTime(2026, 12, 10 + n));
     }
+    // Seven days alone do not earn the stamp; the exam does.
+    await db.doc('users/u1/exams/rome').set({
+      'scores': {'listening': .8, 'reading': .8, 'speaking': .8, 'writing': .8},
+      'passed': true,
+      'weakTopics': <String>[],
+    });
     await t.pumpWidget(
       ProviderScope(
         overrides: [

@@ -11,6 +11,7 @@ import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/journey/journey_screen.dart';
 
 import '../../support/fakes.dart';
+import '../../support/exam_fixture.dart';
 
 void main() {
   late FakeFirebaseFirestore db;
@@ -144,5 +145,42 @@ void main() {
   ) async {
     await pump(t);
     expect(find.text('Sardinia'), findsOneWidget);
+  });
+
+  Future<void> finishRome() async {
+    for (var n = 1; n <= 7; n++) {
+      await repo.completeDay('rome-$n', DateTime(2026, 12, n));
+    }
+  }
+
+  testWidgets('the Rome exam is locked until the seven days are done', (
+    t,
+  ) async {
+    await pump(t, content: FakeContentRepository(exam: exam));
+    expect(find.byKey(const ValueKey('exam-entry-locked')), findsOneWidget);
+    expect(find.byKey(const ValueKey('exam-entry')), findsNothing);
+  });
+
+  testWidgets('days done but no approved exam: exam coming soon', (t) async {
+    await finishRome();
+    await pump(t);
+    expect(find.byKey(const ValueKey('exam-entry-soon')), findsOneWidget);
+  });
+
+  testWidgets('days done and an approved exam: the exam opens', (t) async {
+    await finishRome();
+    await pump(t, content: FakeContentRepository(exam: exam));
+    expect(find.byKey(const ValueKey('exam-entry')), findsOneWidget);
+    expect(find.text('Take the Rome exam'), findsOneWidget);
+  });
+
+  testWidgets('a passed exam says so', (t) async {
+    await finishRome();
+    await db.doc('users/u1/exams/rome').set({
+      'scores': {'listening': .8, 'reading': .8, 'speaking': .8, 'writing': .8},
+      'passed': true,
+    });
+    await pump(t, content: FakeContentRepository(exam: exam));
+    expect(find.text('Rome exam passed'), findsOneWidget);
   });
 }
