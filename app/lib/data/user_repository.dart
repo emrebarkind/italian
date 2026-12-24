@@ -22,14 +22,20 @@ class StoredCard {
     this.front,
     this.back,
     this.errors = 0,
+    this.lessonChunk = false,
   });
   final CardSchedule schedule;
   final CardSource source;
   final CardKind kind;
 
-  /// Pattern cards only: the better sentence and the learner's own words.
+  /// Pattern cards only: the better sentence and the learner's own words
+  /// (for a [lessonChunk]: the Italian chunk and its English).
   final String? front;
   final String? back;
+
+  /// A pattern card saved from a lesson (a story chunk or sentence), not
+  /// from a mistake: there is no "You said" side, [back] is the English.
+  final bool lessonChunk;
 
   /// How many corrections in chat or writing were about this card
   /// (server-counted).
@@ -291,6 +297,25 @@ class UserRepository {
         // Merge: a pattern card keeps its kind, front and back.
       }, SetOptions(merge: true));
 
+  /// Writes a new pattern card saved from a lesson: [front] is the Italian,
+  /// [back] the English. Overwrites; callers check it is absent first.
+  Future<void> upsertLessonChunkCard(
+    CardSchedule c, {
+    required String front,
+    required String back,
+  }) => _user.collection('cards').doc(c.cardId).set({
+    'cardId': c.cardId,
+    'ease': c.ease,
+    'intervalDays': c.intervalDays,
+    'repetitions': c.repetitions,
+    'due': Timestamp.fromDate(c.due),
+    'source': CardSource.story.name,
+    'kind': 'pattern',
+    'front': front,
+    'back': back,
+    'lessonChunk': true,
+  });
+
   Stream<List<StoredCard>> watchCards() => _user
       .collection('cards')
       .snapshots()
@@ -312,6 +337,7 @@ class UserRepository {
               front: d.data()['front'] as String?,
               back: d.data()['back'] as String?,
               errors: (d.data()['errors'] as num?)?.toInt() ?? 0,
+              lessonChunk: d.data()['lessonChunk'] == true,
             ),
         ],
       );
