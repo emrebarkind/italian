@@ -23,6 +23,8 @@ import '../features/paywall/paywall_service.dart';
 import '../features/paywall/superwall_paywall_service.dart';
 import '../data/user_repository.dart';
 import '../features/chat/chat_api.dart';
+import '../features/games/pattern_voice.dart';
+import '../features/games/pattern_voice_io.dart';
 import '../features/onboarding/scene_voice_io.dart';
 import '../firebase_options.dart';
 import 'app.dart';
@@ -129,6 +131,9 @@ Future<BootstrapResult> bootstrap(
     chatApiProvider.overrideWithValue(services.chatApi(uid)),
     sceneVoiceFactoryProvider.overrideWithValue(
       () => RecordSceneVoice(FirebaseFunctions.instance),
+    ),
+    patternVoiceFactoryProvider.overrideWithValue(
+      () => FirebasePatternVoice(FirebaseFunctions.instance),
     ),
   ];
   Analytics analytics = services.analytics();

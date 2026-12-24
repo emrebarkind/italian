@@ -154,7 +154,7 @@ String approvedDayQuery(String regionId, int number) =>
   noticeQuestion,
   noticeRule,
   bridge,
-  "patterns": patterns[]{italian, english},
+  "patterns": patterns[]{italian, english, variantItalian, variantEnglish},
   "conceptIds": concepts[@->$_approved]->conceptId,
   "words": words[@->$_approved]->$_wordProjection,
   "story": select(story->$_approved => story->$_storyProjection),

@@ -122,6 +122,40 @@ void main() {
     expect(day.patterns.first.english, 'Hi, my name is Sam.');
   });
 
+  test('a pattern variant is read only when both halves are there', () {
+    final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
+    Day parse(List<Object?> patterns) => Day.fromJson({
+      ...raw['result'] as Map<String, dynamic>,
+      'patterns': patterns,
+    });
+    final day = parse([
+      {
+        'italian': 'Vorrei un caffè.',
+        'english': 'I would like a coffee.',
+        'variantItalian': 'Vorrei un cornetto.',
+        'variantEnglish': 'I would like a croissant.',
+      },
+      {
+        'italian': 'Grazie!',
+        'english': 'Thanks!',
+        'variantItalian': 'Grazie mille!',
+      },
+      {
+        'italian': 'Prego.',
+        'english': "You're welcome.",
+        'variantItalian': ' ',
+        'variantEnglish': ' ',
+      },
+    ]);
+    final v = day.patterns.first.variant!;
+    expect(v.italian, 'Vorrei un cornetto.');
+    expect(v.english, 'I would like a croissant.');
+    expect(day.patterns[1].variant, isNull);
+    expect(day.patterns[2].variant, isNull);
+    expect(approvedDayQuery('rome', 1), contains('variantItalian'));
+    expect(approvedDayQuery('rome', 1), contains('variantEnglish'));
+  });
+
   test('Day.fromJson reads the approved concept ids', () {
     final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
     final day = Day.fromJson(raw['result'] as Map<String, dynamic>);

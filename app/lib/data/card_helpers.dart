@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../domain/cards/pattern_card_id.dart';
+import '../domain/content/models.dart';
 import '../domain/cards/sm2.dart';
 import '../domain/user/user_profile.dart';
 import 'user_repository.dart';
@@ -42,4 +43,35 @@ Future<bool> addLessonChunkIfAbsent(
     ),
   );
   return true;
+}
+
+/// Adds the day's [patterns] as lesson chunk cards (one per distinct
+/// Italian, id from [patternCardId]) after the Say step, so Keep reviews
+/// them by speaking. Cards that exist already keep their schedule. Returns
+/// how many were added.
+Future<int> addLessonChunksIfAbsent(
+  UserRepository repo,
+  List<LessonPattern> patterns,
+  DateTime now,
+  CardSource source,
+) async {
+  final existing = {
+    for (final c in await repo.watchCards().first) c.schedule.cardId,
+  };
+  var added = 0;
+  for (final p in patterns) {
+    final front = p.italian.trim();
+    final id = patternCardId(front);
+    if (front.isEmpty || !existing.add(id)) continue;
+    unawaited(
+      repo.upsertLessonChunkCard(
+        CardSchedule.newCard(id, now.toUtc()),
+        front: front,
+        back: p.english.trim(),
+        source: source,
+      ),
+    );
+    added++;
+  }
+  return added;
 }

@@ -12,9 +12,13 @@ import 'package:viaggio/domain/cards/sm2.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
+import 'package:viaggio/domain/speech/speaking_ladder.dart';
 import 'package:viaggio/features/games/game_screen.dart';
+import 'package:viaggio/features/games/pattern_voice.dart';
 
+import '../../support/fake_pattern_voice.dart';
 import '../../support/fakes.dart';
+import '../chat/chat_fakes.dart';
 import '../../support/recording_analytics.dart';
 
 void main() {
@@ -33,6 +37,7 @@ void main() {
     FakeContentRepository? content,
     UserRepository? userRepo,
     GoRouter? routerOverride,
+    FakePatternVoice? voice,
   }) async {
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -63,6 +68,10 @@ void main() {
           audioPlayerFactoryProvider.overrideWithValue(
             () => FakeNarrationPlayer(),
           ),
+          patternVoiceFactoryProvider.overrideWithValue(() => voice),
+          micPermissionProvider.overrideWithValue(
+            FakeMicPermission(granted: true),
+          ),
         ],
         child: MaterialApp.router(
           theme: buildTheme(RegionPalette.rome),
@@ -70,6 +79,48 @@ void main() {
         ),
       ),
     );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> next(WidgetTester t) async {
+    await t.tap(find.byKey(const ValueKey('ladder-next')));
+    await t.pumpAndSettle();
+  }
+
+  /// Without a voice: listen and shadow by reading, then self-report the
+  /// two spoken rungs.
+  Future<void> climbLadder(WidgetTester t, int patterns) async {
+    for (var i = 0; i < patterns; i++) {
+      await next(t);
+      await next(t);
+      for (var j = 0; j < 2; j++) {
+        await t.pump(anticipateCountdown);
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('ladder-reveal')));
+        await t.pumpAndSettle();
+        await next(t);
+      }
+    }
+  }
+
+  /// Plays the word match to the end.
+  Future<void> playWords(WidgetTester t, Day base) async {
+    for (final w in base.words) {
+      await t.tap(find.byKey(ValueKey('match-image-${w.id}')));
+      await t.pump();
+      await t.tap(find.byKey(ValueKey('match-word-${w.id}')));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+  }
+
+  /// The two production games for the fixture's two patterns.
+  Future<void> playProduction(WidgetTester t) async {
+    await t.tap(find.widgetWithText(OutlinedButton, 'chiamo'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('tile-Piacere!')));
+    await t.pump();
+    await t.tap(find.text('Check'));
     await t.pumpAndSettle();
   }
 
@@ -280,14 +331,8 @@ void main() {
     expect(find.byKey(const ValueKey('game-result')), findsNothing);
     expect(analytics.named('flow_step_complete'), isEmpty);
 
-    // Drill: repeat, then your turn, for each pattern (typing mode).
-    for (final p in base.patterns) {
-      for (var i = 0; i < 2; i++) {
-        await t.enterText(find.byKey(const ValueKey('drill-input')), p.italian);
-        await t.tap(find.text('Check'));
-        await t.pumpAndSettle();
-      }
-    }
+    // The speaking ladder for each pattern (no voice: read, self-report).
+    await climbLadder(t, base.patterns.length);
     // Production: fill the gap in the first pattern ("chiamo" is longest).
     expect(find.text('Fill the gap'), findsOneWidget);
     await t.tap(find.widgetWithText(OutlinedButton, 'chiamo'));
@@ -320,13 +365,7 @@ void main() {
       await t.pump();
     }
     await t.pumpAndSettle();
-    for (final p in base.patterns) {
-      for (var i = 0; i < 2; i++) {
-        await t.enterText(find.byKey(const ValueKey('drill-input')), p.italian);
-        await t.tap(find.text('Check'));
-        await t.pumpAndSettle();
-      }
-    }
+    await climbLadder(t, base.patterns.length);
     final wrong = t
         .widgetList<OutlinedButton>(find.byType(OutlinedButton))
         .map((b) => (b.child! as Text).data!)
@@ -335,5 +374,82 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('practice-wrong')), findsOneWidget);
     expect(find.text('Fill the gap'), findsOneWidget);
+  });
+
+  testWidgets('spoken answers in the ladder become speaking evidence; the '
+      "day's patterns become lesson chunk cards once", (t) async {
+    final base = await FakeContentRepository(withNotice: true).day('rome', 1);
+    final g = base.game! as WordMatchGame;
+    final voice = FakePatternVoice(
+      heard: ['Ciao, mi chiamo Sam', 'ciao mi chiamo sam', 'piacere', 'ciao'],
+    );
+    await pump(
+      t,
+      voice: voice,
+      content: FakeContentRepository(
+        withNotice: true,
+        gameOverride: WordMatchGame(items: g.items, listenRound: false),
+      ),
+    );
+    await playWords(t, base);
+    for (var i = 0; i < base.patterns.length; i++) {
+      await next(t);
+      await t.tap(find.byKey(const ValueKey('ladder-speak-along')));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      await next(t);
+      for (var j = 0; j < 2; j++) {
+        await t.pump(anticipateCountdown);
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('ladder-hold')));
+        await t.pumpAndSettle();
+        await next(t);
+      }
+    }
+    // Shadowing is never sent: four scored answers, four transcriptions.
+    expect(voice.transcribed, 4);
+    await playProduction(t);
+    expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
+
+    final skills = (await db.collection('users/u1/skills').get()).docs
+        .map((d) => d.data())
+        .toList();
+    final speaking = skills.singleWhere((e) => e['skill'] == 'speaking');
+    expect(speaking['score'], 0.75);
+    expect(speaking['source'], 'say:rome-1');
+
+    final chunks = [
+      for (final c in await repo.watchCards().first)
+        if (c.lessonChunk) c,
+    ];
+    expect(chunks.map((c) => c.front).toSet(), {
+      'Ciao, mi chiamo Sam.',
+      'Piacere!',
+    });
+    expect(chunks.every((c) => c.source == CardSource.game), isTrue);
+  });
+
+  testWidgets('without a voice the ladder finishes and records no speaking', (
+    t,
+  ) async {
+    final base = await FakeContentRepository(withNotice: true).day('rome', 1);
+    final g = base.game! as WordMatchGame;
+    await pump(
+      t,
+      content: FakeContentRepository(
+        withNotice: true,
+        gameOverride: WordMatchGame(items: g.items, listenRound: false),
+      ),
+    );
+    await playWords(t, base);
+    await climbLadder(t, base.patterns.length);
+    await playProduction(t);
+    expect(find.byKey(const ValueKey('game-result')), findsOneWidget);
+    final skills = await db.collection('users/u1/skills').get();
+    expect(skills.docs.where((d) => d['skill'] == 'speaking'), isEmpty);
+    // The chunk cards are there all the same.
+    final cards = await repo.watchCards().first;
+    expect(cards.where((c) => c.lessonChunk), hasLength(2));
   });
 }
