@@ -71,10 +71,10 @@ void main() {
           );
       await t.pump();
       expect(t.widget<GattoAvatar>(find.byType(GattoAvatar)).mood, mood);
-      expect(find.text('Conversation score'), findsOneWidget);
-      final ring = find.byKey(const ValueKey('summary-score'));
-      expect(t.widget<CircularProgressIndicator>(ring).value, score / 100);
-      expect(find.text('$score'), findsOneWidget);
+      // No general score number: the task line is feedback only.
+      expect(find.text('Conversation score'), findsNothing);
+      expect(find.text('$score'), findsNothing);
+      expect(find.byKey(const ValueKey('summary-task')), findsOneWidget);
       expect(find.text('Keep practising!'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Il conto'), 120);
       expect(find.byKey(const ValueKey('summary-phrases')), findsOneWidget);
@@ -111,7 +111,7 @@ void main() {
         );
     await t.pump();
     expect(find.text('grazie'), findsOneWidget);
-    expect(find.byKey(const ValueKey('summary-score')), findsNothing);
+    expect(find.byKey(const ValueKey('summary-task')), findsNothing);
     expect(find.byKey(const ValueKey('summary-phrases')), findsNothing);
     expect(find.byKey(const ValueKey('summary-correction-0')), findsOneWidget);
     expect(find.text('You said'), findsOneWidget);
@@ -207,5 +207,30 @@ void main() {
     expect(ev.data(), containsPair('skill', 'speaking'));
     expect(ev.data(), containsPair('score', 0.8));
     expect(ev.data(), containsPair('source', 'chat:s1'));
+  });
+
+  testWidgets('never says Bravissimo next to a "Did you mean" card', (t) async {
+    await pump(t);
+    api
+        .session('s1')
+        .add(
+          const ChatSessionDoc(
+            status: 'ended',
+            summaryWritten: true,
+            summary: ChatSummary(
+              usedWords: [],
+              corrections: [],
+              primaryError: PrimaryError(
+                span: 'Io volere',
+                corrected: 'Vorrei',
+                didYouMean: 'Vorrei un caffè?',
+                reasonEn: 'Use the conjugated form.',
+              ),
+            ),
+          ),
+        );
+    await t.pump();
+    expect(find.byKey(const ValueKey('summary-did-you-mean')), findsOneWidget);
+    expect(find.text('No corrections. Bravissimo!'), findsNothing);
   });
 }

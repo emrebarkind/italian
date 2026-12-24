@@ -14,6 +14,8 @@ export const ENTITLED_CALL_SECONDS = 600
 export const CLAUDE_USD_PER_MTOK: Record<string, { input: number; output: number }> = {
   // Current model for every role.
   'claude-sonnet-4-6': { input: 3, output: 15 },
+  // Turn evaluator (via OpenRouter).
+  'claude-haiku-4-5': { input: 1, output: 5 },
   // Targets once the Claude 5.6 quota opens (llm/models.ts TARGET_MODELS).
   'claude-sonnet-5-6': { input: 2, output: 10 },
   'claude-opus-5-6': { input: 4, output: 20 },
