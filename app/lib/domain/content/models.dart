@@ -271,7 +271,23 @@ Game? _readyGame(Map<String, dynamic>? json) {
 List<String> _strings(Object? v) =>
     List.unmodifiable((v as List?)?.whereType<String>() ?? const <String>[]);
 
-/// A day of the journey. [story], [game] and [chat] are null when the
+/// A useful sentence a day teaches, with its English.
+@immutable
+class LessonPattern {
+  const LessonPattern({required this.italian, required this.english});
+  final String italian;
+  final String english;
+}
+
+/// The Notice step: a question about the story, then the rule.
+@immutable
+class Notice {
+  const Notice({required this.question, required this.rule});
+  final String question;
+  final String rule;
+}
+
+/// A day of the course. [story], [game] and [chat] are null when the
 /// referenced document is not editor-approved (the query drops it).
 @immutable
 class Day {
@@ -285,6 +301,9 @@ class Day {
     this.game,
     this.chat,
     this.explanationLang = 'en',
+    this.grammarFocus,
+    this.notice,
+    this.patterns = const [],
   });
 
   factory Day.fromJson(Map<String, dynamic> json) => Day(
@@ -304,7 +323,29 @@ class Day {
     chat: json['chat'] == null
         ? null
         : ChatScenario.fromJson(json['chat'] as Map<String, dynamic>),
+    grammarFocus: json['grammarFocus'] as String?,
+    notice: _notice(json),
+    patterns: [
+      for (final p in (json['patterns'] as List?) ?? const [])
+        if (p is Map<String, dynamic> &&
+            p['italian'] is String &&
+            p['english'] is String)
+          LessonPattern(
+            italian: p['italian'] as String,
+            english: p['english'] as String,
+          ),
+    ],
   );
+
+  /// Null unless both halves are present (older content has neither).
+  static Notice? _notice(Map<String, dynamic> json) {
+    final q = json['noticeQuestion'] as String?;
+    final r = json['noticeRule'] as String?;
+    if (q == null || r == null || q.trim().isEmpty || r.trim().isEmpty) {
+      return null;
+    }
+    return Notice(question: q, rule: r);
+  }
 
   final String id;
   final String regionId;
@@ -315,4 +356,9 @@ class Day {
   final Game? game;
   final ChatScenario? chat;
   final String explanationLang;
+
+  /// The day's one grammar point; null for content made before it existed.
+  final String? grammarFocus;
+  final Notice? notice;
+  final List<LessonPattern> patterns;
 }

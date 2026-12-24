@@ -21,6 +21,42 @@ export const day = defineType({
       to: [{type: 'wordMatchGame'}, {type: 'paintingWordGame'}],
     }),
     defineField({name: 'chatScenario', type: 'reference', to: [{type: 'chatScenario'}]}),
+    defineField({
+      name: 'grammarFocus',
+      title: 'Grammar focus',
+      description: "The day's one grammar point, e.g. \"c'è / ci sono\".",
+      type: 'string',
+    }),
+    defineField({
+      name: 'noticeQuestion',
+      title: 'Notice: question',
+      description: 'Asked after the story, pointing at examples of the grammar focus.',
+      type: 'text',
+      rows: 2,
+    }),
+    defineField({
+      name: 'noticeRule',
+      title: 'Notice: rule',
+      description: 'The rule in at most three short sentences.',
+      type: 'text',
+      rows: 3,
+    }),
+    defineField({
+      name: 'patterns',
+      title: 'Patterns',
+      description: 'Useful sentences the day teaches.',
+      type: 'array',
+      of: [
+        {
+          type: 'object',
+          name: 'pattern',
+          fields: [
+            defineField({name: 'italian', type: 'string', validation: (r) => r.required()}),
+            defineField({name: 'english', type: 'string', validation: (r) => r.required()}),
+          ],
+        },
+      ],
+    }),
     ...commonFields(),
   ],
 })

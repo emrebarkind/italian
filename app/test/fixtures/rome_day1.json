@@ -4,6 +4,14 @@
     "regionId": "rome",
     "number": 1,
     "theme": "Ciao, Roma!",
+    "grammarFocus": "essere: io sono, tu sei",
+    "noticeQuestion": "How do people in the story say who they are? Find two ways.",
+    "noticeRule": "\"Mi chiamo\" and \"sono\" both tell your name. \"Sono\" comes from essere, to be.",
+    "patterns": [
+      { "italian": "Ciao, mi chiamo Sam.", "english": "Hi, my name is Sam." },
+      { "italian": "Piacere!", "english": "Nice to meet you!" },
+      null
+    ],
     "words": [
       {
         "id": "w_ciao",

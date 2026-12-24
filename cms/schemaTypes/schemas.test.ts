@@ -48,6 +48,20 @@ describe('schemas', () => {
       expect(fieldNames(day)).toContain(n)
     }
   })
+
+  it('day has a grammar focus, a notice and patterns', () => {
+    const day = documents.find((d) => d.name === 'day') as any
+    for (const n of ['grammarFocus', 'noticeQuestion', 'noticeRule', 'patterns']) {
+      expect(fieldNames(day)).toContain(n)
+    }
+  })
+
+  it('region has grammar, communication and dialect notes', () => {
+    const region = documents.find((d) => d.name === 'region') as any
+    for (const n of ['grammarGoal', 'communicationGoal', 'dialectNote']) {
+      expect(fieldNames(region)).toContain(n)
+    }
+  })
 })
 
 const words = (n: number) => Array.from({length: n}, (_, i) => `w${i}`).join(' ')

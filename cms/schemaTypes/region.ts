@@ -22,6 +22,9 @@ export const region = defineType({
       validation: (r) => r.required(),
     }),
     defineField({name: 'isOpen', title: 'Open to learners', type: 'boolean', initialValue: false}),
+    defineField({name: 'grammarGoal', title: 'Grammar goal', type: 'string'}),
+    defineField({name: 'communicationGoal', title: 'Communication goal', type: 'string'}),
+    defineField({name: 'dialectNote', title: 'Dialect note', type: 'text', rows: 2}),
     ...commonFields(),
   ],
 })

@@ -90,17 +90,47 @@ void main() {
   });
 
   test('Day.fromJson parses the live Sanity response for Rome day 1', () {
-    final raw =
-        jsonDecode(
-              File('test/fixtures/rome_day1_live.json').readAsStringSync(),
-            )
-            as Map<String, dynamic>;
+    final raw = jsonDecode(
+      File('test/fixtures/rome_day1_live.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final day = Day.fromJson(raw['result'] as Map<String, dynamic>);
     expect(day.regionId, 'rome');
     expect(day.words.length, inInclusiveRange(5, 6));
     expect(day.story, isNotNull);
     expect(day.game, isNotNull);
     expect(day.chat, isNotNull);
+    // Content from before the learning plan has no notice or patterns.
+    expect(day.grammarFocus, isNull);
+    expect(day.notice, isNull);
+    expect(day.patterns, isEmpty);
+  });
+
+  test('Day.fromJson reads the grammar focus, notice and patterns', () {
+    final raw = jsonDecode(_fixture()) as Map<String, dynamic>;
+    final day = Day.fromJson(raw['result'] as Map<String, dynamic>);
+    expect(day.grammarFocus, 'essere: io sono, tu sei');
+    expect(
+      day.notice?.question,
+      'How do people in the story say who they are? Find two ways.',
+    );
+    expect(day.notice?.rule, startsWith('"Mi chiamo"'));
+    expect(day.patterns.map((p) => p.italian), [
+      'Ciao, mi chiamo Sam.',
+      'Piacere!',
+    ]);
+    expect(day.patterns.first.english, 'Hi, my name is Sam.');
+  });
+
+  test('the day query asks for the notice and patterns', () {
+    final q = approvedDayQuery('rome', 1);
+    for (final field in [
+      'grammarFocus',
+      'noticeQuestion',
+      'noticeRule',
+      'patterns',
+    ]) {
+      expect(q, contains(field));
+    }
   });
 
   test('query escapes the region id', () {
