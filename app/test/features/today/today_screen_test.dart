@@ -132,7 +132,10 @@ void main() {
   testWidgets('word match step copy does not promise pictures', (t) async {
     await saveProfile();
     await pump(t);
-    expect(find.text("Meet today's words"), findsOneWidget);
+    final say = t.widget<StepCard>(find.byKey(const ValueKey('step-say')));
+    expect(say.description, "Meet today's words");
+    // Rome is Signor Marco's unit.
+    expect(find.text('with Signor Marco'), findsOneWidget);
     expect(find.text('Match the words to pictures'), findsNothing);
   });
 
@@ -150,7 +153,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Find the words in the painting'), findsOneWidget);
+    final say = t.widget<StepCard>(find.byKey(const ValueKey('step-say')));
+    expect(say.description, 'Find the words in the painting');
   });
 
   testWidgets('with Listen done only Say is tappable', (t) async {
@@ -422,10 +426,8 @@ void main() {
   ) async {
     await saveProfile();
     await pump(t);
-    await t.scrollUntilVisible(
-      find.byKey(const ValueKey('weekly-writing-entry')),
-      200,
-    );
+    // The redesigned Today has no scrolling list: the card is on screen.
+    await t.ensureVisible(find.byKey(const ValueKey('weekly-writing-entry')));
     await t.tap(find.byKey(const ValueKey('weekly-writing-entry')));
     await t.pumpAndSettle();
     expect(location(), '/writing');

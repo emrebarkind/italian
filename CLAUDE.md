@@ -8,10 +8,12 @@ iPhone app that teaches English speakers real Italian, A0 to B1, through Italy's
 - `cms/`: Sanity Studio schemas. `cms/schemaTypes/storyBody.ts` owns the story-marker regex (shared fixture `storyMarkers.fixture.json`).
 - `functions/`: Cloud Functions (chat session, post-call webhook, translate, flag, cost logging). Tests run in the Firestore emulator.
 - `tools/content/`: AI draft generator, reviewer and narration. `tools/cost-report/`: AI cost report.
-- `docs/`: design spec, plan, research, `testflight-checklist.md`.
-- Fonts Fraunces and Inter are bundled in `app/assets/fonts/` (OFL). Do not add `google_fonts`.
+- `docs/`: `design.md` (design rules, read before any UI work), design spec, plan, research, `testflight-checklist.md`.
+- Fonts Plus Jakarta Sans (display), Inter (body) and Fraunces (old screens only) are bundled in `app/assets/fonts/` (OFL). Do not add `google_fonts`.
+- `app/lib/ui/`: shared Gatto components (`GattoButton`, `GattoCard`, `GattoBubble`, `GattoStateView`, `GattoStage`, `VoiceDots`). Colour tokens are `GattoColors` in `app/lib/app/gatto_colors.dart`. Art: `app/assets/gatto/gatto.png` and `app/assets/characters/`.
 
 ## Rules
+- Design follows `docs/design.md`: Character genre, Gatto on the obsidian stage, colours only from `GattoColors` (Giallo for Gatto and progress, one Cobalt action per screen), one job per screen, 44 pt targets, and Gatto hosting every empty, loading and error state.
 - All UI copy is English. Code and identifiers are English too.
 - AI provider keys never ship in the app. They live only in server-side functions.
 - Claude runs on Amazon Bedrock by default (`LLM_PROVIDER=bedrock`, AWS credits); `LLM_PROVIDER=anthropic` switches to the direct API. Only `functions/src/llm/client.ts` and `tools/content/llmClient.ts` know the provider; call sites use logical model ids. Models per role live in `functions/src/llm/models.ts` and `tools/content/models.ts` (Sonnet 4.6 today via `us.anthropic.` inference profiles; switch to 5.6 with `CLAUDE_MODEL_*`). Setup: `docs/aws-bedrock-setup.md`.

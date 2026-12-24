@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/bootstrap.dart';
 import 'package:viaggio/app/providers.dart';
+import 'package:viaggio/app/gatto_colors.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/content_repository.dart';
@@ -176,8 +177,10 @@ void main() {
     );
     await t.pumpAndSettle();
     final context = t.element(find.text('Setup incomplete'));
-    expect(Theme.of(context).colorScheme.primary, AppColors.gattoYellow);
-    expect(Theme.of(context).colorScheme.onPrimary, AppColors.onGattoYellow);
+    final scheme = Theme.of(context).colorScheme;
+    expect(scheme.primary, GattoColors.light.action);
+    expect(scheme.secondary, AppColors.gattoYellow);
+    expect(scheme.onSecondary, AppColors.onGattoYellow);
   });
 
   testWidgets('a failed sign-in offers Try again', (t) async {

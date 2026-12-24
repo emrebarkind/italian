@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:viaggio/app/app.dart';
+import 'package:viaggio/features/shell/app_shell.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
@@ -34,7 +35,8 @@ void main() {
     expect(find.text('Cards'), findsWidgets);
     expect(find.text('Me'), findsWidgets);
     final labels = t
-        .widgetList<NavigationDestination>(find.byType(NavigationDestination))
+        .widget<GattoTabBar>(find.byType(GattoTabBar))
+        .tabs
         .map((d) => d.label)
         .toList();
     expect(labels, ['Course', 'Today', 'Cards', 'Me']);
@@ -61,7 +63,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('screen-onboarding')), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(GattoTabBar), findsNothing);
   });
 
   testWidgets(
@@ -102,7 +104,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(GattoTabBar),
         matching: find.text('Cards'),
       ),
     );

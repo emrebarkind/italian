@@ -2,11 +2,15 @@ import 'dart:ui' show Color;
 
 /// Core brand colors shared by every region.
 abstract final class AppColors {
-  static const paper = Color(0xFFF6EFE3);
-  static const ink = Color(0xFF3B2A20);
+  /// The light ground. Prefer `GattoColors.of(context).ground`.
+  static const paper = Color(0xFFFFFFFF);
 
-  /// Gatto's fur: the brand yellow.
-  static const gattoYellow = Color(0xFFF5C518);
+  /// Obsidian, the light-mode text colour. Prefer
+  /// `GattoColors.of(context).text`.
+  static const ink = Color(0xFF101C23);
+
+  /// Giallo, Gatto's colour.
+  static const gattoYellow = Color(0xFFFFD60A);
 
   /// Text and line art drawn on [gattoYellow].
   static const onGattoYellow = ink;

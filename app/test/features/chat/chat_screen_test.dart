@@ -12,7 +12,8 @@ import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
 import 'package:viaggio/features/chat/chat_screen.dart';
 import 'package:viaggio/features/chat/chat_transport.dart';
-import 'package:viaggio/features/gatto/gatto_avatar.dart';
+import 'package:viaggio/features/gatto/gatto_mood.dart';
+import 'package:viaggio/ui/gatto_stage.dart';
 
 import '../../support/fakes.dart';
 import 'chat_fakes.dart';
@@ -97,7 +98,17 @@ void main() {
   }
 
   GattoMood mood(WidgetTester t) =>
-      t.widget<GattoAvatar>(find.byType(GattoAvatar)).mood;
+      t.widget<GattoStage>(find.byType(GattoStage)).mood;
+
+  testWidgets("a Rome scene is with Signor Marco, the unit's character", (
+    t,
+  ) async {
+    await pump(t);
+    expect(find.text('With Signor Marco'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-scene-art')), findsOneWidget);
+    // Gatto is still the one on the stage.
+    expect(find.byType(GattoStage), findsOneWidget);
+  });
 
   testWidgets("pins today's rule during the chat", (t) async {
     await pump(t, withNotice: true);

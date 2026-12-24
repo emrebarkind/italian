@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:viaggio/features/gatto/gatto_avatar.dart';
+import 'package:viaggio/features/gatto/gatto_mood.dart';
+import 'package:viaggio/ui/gatto_stage.dart';
 import 'package:viaggio/features/onboarding/instant_win.dart';
 import 'package:viaggio/features/onboarding/onboarding_script.dart';
 
@@ -28,10 +29,7 @@ void main() {
     for (final p in phrases) {
       expect(find.text(p), findsOneWidget);
     }
-    expect(
-      t.widget<GattoAvatar>(find.byType(GattoAvatar)).mood,
-      GattoMood.happy,
-    );
+    expect(t.widget<GattoStage>(find.byType(GattoStage)).mood, GattoMood.happy);
     await t.tap(find.byKey(const ValueKey('win-continue')));
     expect(continued, 1);
   });

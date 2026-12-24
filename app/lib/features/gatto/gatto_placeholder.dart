@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gatto_colors.dart';
 import '../../app/region_palette.dart';
+import '../../ui/gatto_stage.dart';
 
 /// Gatto drawn in code: shown by [GattoAvatar] when no Rive file or PNG
 /// for the mood is bundled. Always brand yellow, whatever the region theme.
@@ -15,10 +17,20 @@ class GattoPlaceholder extends StatelessWidget {
     child: ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
-        child: const CustomPaint(
-          painter: GattoFacePainter(
-            fur: AppColors.gattoYellow,
-            ink: AppColors.onGattoYellow,
+        // The 3D render; the code-drawn face only if the art fails to load.
+        child: ClipOval(
+          child: ColoredBox(
+            color: GattoColors.obsidian,
+            child: Image.asset(
+              gattoArt,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const CustomPaint(
+                painter: GattoFacePainter(
+                  fur: AppColors.gattoYellow,
+                  ink: AppColors.onGattoYellow,
+                ),
+              ),
+            ),
           ),
         ),
       ),

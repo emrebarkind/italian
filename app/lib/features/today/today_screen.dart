@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gatto_colors.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/analytics.dart';
@@ -16,6 +19,13 @@ import '../../domain/progress/streak.dart';
 import '../../domain/progress/writing_schedule.dart';
 import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
+import '../../ui/gatto_bubble.dart';
+import '../../ui/gatto_button.dart';
+import '../../ui/gatto_stage.dart';
+import '../../ui/gatto_state_view.dart';
+import '../../ui/scene_art.dart';
+import '../../ui/voice_dots.dart';
+import '../gatto/gatto_mood.dart';
 import '../reminders/reminder_scheduler.dart';
 import 'step_card.dart';
 import 'streak_badge.dart';
@@ -84,10 +94,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final now = ref.watch(currentDateProvider);
 
     final Widget body = progress.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => _Message(
-        title: 'We could not load your progress',
-        action: ('Try again', () => ref.invalidate(daysProgressProvider)),
+      loading: () => const GattoStateView.loading(),
+      error: (e, _) => GattoStateView(
+        title: 'I lost your progress for a second',
+        message: 'Check your connection and try again.',
+        actionLabel: 'Try again',
+        onAction: () => ref.invalidate(daysProgressProvider),
       ),
       data: (days) {
         final availability = regionAvailability(
@@ -117,9 +129,161 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       },
     );
 
-    return Scaffold(
-      key: const ValueKey('screen-today'),
-      body: SafeArea(child: body),
+    // No top safe area: the stage runs under the status bar.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(key: const ValueKey('screen-today'), body: body),
+    );
+  }
+}
+
+/// Today, as a scene: Gatto fills the top of the screen and says one
+/// thing; below it are today's path and one button.
+class _Scene extends StatelessWidget {
+  const _Scene({
+    required this.stage,
+    required this.children,
+    this.mood = GattoMood.idle,
+  });
+
+  /// Laid over Gatto: labels at the top, the bubble at the bottom.
+  final Widget stage;
+  final List<Widget> children;
+  final GattoMood mood;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: GattoStage(mood: mood, child: stage),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            GattoSpace.page,
+            GattoSpace.xl,
+            GattoSpace.page,
+            GattoSpace.lg + bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: children,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The labels over the stage: where we are, and the streak.
+class _StageTop extends StatelessWidget {
+  const _StageTop({required this.label, this.streak = 0, this.withWhom});
+
+  final String label;
+  final int streak;
+
+  /// The unit's character: "with Signor Marco".
+  final String? withWhom;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GattoColors.of(context);
+    return Row(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: gattoDisplayFont,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: c.onStage,
+          ),
+        ),
+        if (withWhom != null) ...[
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              'with $withWhom',
+              key: const ValueKey('today-with'),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: c.onStageMuted,
+              ),
+            ),
+          ),
+        ],
+        const Spacer(),
+        if (streak > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: c.accent,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(CupertinoIcons.flame_fill, size: 16, color: c.onAccent),
+                const SizedBox(width: 4),
+                Text(
+                  '$streak',
+                  style: TextStyle(
+                    fontFamily: gattoDisplayFont,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: c.onAccent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The stage overlay: labels on top, Gatto's line and voice at the bottom.
+class _StageOverlay extends StatelessWidget {
+  const _StageOverlay({required this.top, this.line, this.lineKey});
+
+  final Widget top;
+  final String? line;
+  final Key? lineKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          GattoSpace.page,
+          GattoSpace.md,
+          GattoSpace.page,
+          GattoSpace.page,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            top,
+            const Spacer(),
+            if (line != null) ...[
+              const Padding(
+                padding: EdgeInsets.only(left: 6, bottom: 10),
+                child: VoiceDots(state: VoiceState.speaking, size: 8),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: GattoBubble.text(line!, textKey: lineKey, onStage: true),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -138,6 +302,13 @@ class _DayView extends ConsumerWidget {
     final day = ref.watch(dayContentProvider(key));
     final palette = RegionPalette.of(_regionId);
     final text = Theme.of(context).textTheme;
+    final c = GattoColors.of(context);
+    final profile = ref.watch(profileProvider).value;
+    final top = _StageTop(
+      label: 'Day $number',
+      streak: profile?.streak.current ?? 0,
+      withWhom: sceneCharacterForRegion(_regionId)?.name,
+    );
 
     void open(FlowStep step) {
       // startDay overwrites startedAt, so only the very first open calls it.
@@ -157,115 +328,134 @@ class _DayView extends ConsumerWidget {
       });
     }
 
-    Widget notice(String title, {String? subtitle, VoidCallback? retry}) =>
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: palette.accentSoft,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: palette.accent, width: 2),
-          ),
-          child: Column(
-            key: const ValueKey('day-notice'),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: text.titleLarge),
-              if (subtitle != null) Text(subtitle, style: text.bodyMedium),
-              if (retry != null) ...[
-                const SizedBox(height: 12),
-                FilledButton(
-                  key: const ValueKey('day-retry'),
-                  onPressed: retry,
-                  child: const Text('Retry'),
-                ),
-              ],
+    // Today could not be shown: Gatto says why, with one way forward.
+    Widget notice(String title, {VoidCallback? retry}) => _Scene(
+      mood: GattoMood.thinking,
+      stage: _StageOverlay(top: top),
+      children: [
+        Column(
+          key: const ValueKey('day-notice'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: text.headlineSmall),
+            const SizedBox(height: GattoSpace.xl),
+            if (retry != null) ...[
+              GattoButton(
+                key: const ValueKey('day-retry'),
+                label: 'Retry',
+                onPressed: retry,
+              ),
+              const SizedBox(height: GattoSpace.sm),
             ],
-          ),
-        );
+          ],
+        ),
+        const _ReviewEntry(),
+      ],
+    );
 
-    final Widget content = day.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (_, _) => Column(
-        children: [
-          notice(
-            "Can't load today's chapter. Check your connection.",
-            retry: () => ref.invalidate(dayContentProvider(key)),
-          ),
-          const SizedBox(height: 12),
-          const _ReviewEntry(),
+    return day.when(
+      loading: () => _Scene(
+        stage: _StageOverlay(top: top),
+        children: const [
+          SizedBox(height: 120, child: GattoStateView.loading()),
         ],
+      ),
+      error: (_, _) => notice(
+        "Can't load today's chapter. Check your connection.",
+        retry: () => ref.invalidate(dayContentProvider(key)),
       ),
       data: (d) {
         // A day is playable only when story, game and chat are all approved.
         if (d.story == null || d.game == null || d.chat == null) {
-          return Column(
-            children: [
-              notice("Today's chapter isn't ready yet \u2014 check back soon."),
-              const SizedBox(height: 12),
-              const _ReviewEntry(),
-            ],
-          );
+          return notice("Today's chapter isn't ready yet — check back soon.");
         }
         final steps = stepsFor(hasNotice: d.notice != null);
-        final name = ref.watch(profileProvider).value?.name;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        final name = profile?.name;
+        String? sayCopy(FlowStep step) => step == FlowStep.say
+            ? switch (d.game!) {
+                WordMatchGame() => "Meet today's words",
+                PaintingWordGame() => 'Find the words in the painting',
+              }
+            : null;
+        FlowStep? next;
+        for (final s in steps) {
+          if (!mine.doneSteps.contains(s) &&
+              isStepUnlocked(s, mine.doneSteps, steps: steps)) {
+            next = s;
+            break;
+          }
+        }
+        return _Scene(
+          mood: GattoMood.talking,
+          stage: _StageOverlay(
+            top: top,
+            lineKey: const ValueKey('gatto-opener'),
+            line: name == null
+                ? null
+                : gattoOpener(
+                    name: name,
+                    lastMistake: ref.watch(latestCorrectionProvider).value,
+                    todayGrammar: d.grammarFocus,
+                  ),
+          ),
           children: [
-            if (name != null) ...[
+            Text(
+              d.theme,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.headlineMedium,
+            ),
+            const SizedBox(height: GattoSpace.lg),
+            // Today's path: every step, in order, on one line.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0)
+                    Expanded(
+                      child: Container(
+                        height: 3,
+                        margin: const EdgeInsets.only(top: 24.5),
+                        color: mine.doneSteps.contains(steps[i - 1])
+                            ? c.accent
+                            : c.surfaceMuted,
+                      ),
+                    ),
+                  StepCard(
+                    key: ValueKey('step-${steps[i].name}'),
+                    step: steps[i],
+                    palette: palette,
+                    done: mine.doneSteps.contains(steps[i]),
+                    unlocked: isStepUnlocked(
+                      steps[i],
+                      mine.doneSteps,
+                      steps: steps,
+                    ),
+                    onOpen: () => open(steps[i]),
+                    subtitle: sayCopy(steps[i]),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: GattoSpace.xl),
+            if (next != null) ...[
               Text(
-                gattoOpener(
-                  name: name,
-                  lastMistake: ref.watch(latestCorrectionProvider).value,
-                  todayGrammar: d.grammarFocus,
-                ),
-                key: const ValueKey('gatto-opener'),
-                style: text.bodyLarge,
+                sayCopy(next) ?? StepCard.copy[next]!.$2,
+                key: const ValueKey('today-next-line'),
+                style: text.bodyMedium?.copyWith(color: c.textMuted),
               ),
-              const SizedBox(height: 12),
-            ],
-            Text(d.theme, style: text.headlineLarge),
-            const SizedBox(height: 4),
-            Text('Short steps, about ten minutes.', style: text.bodyMedium),
-            const SizedBox(height: 20),
-            for (final step in steps) ...[
-              StepCard(
-                key: ValueKey('step-${step.name}'),
-                step: step,
-                palette: palette,
-                done: mine.doneSteps.contains(step),
-                unlocked: isStepUnlocked(step, mine.doneSteps, steps: steps),
-                onOpen: () => open(step),
-                subtitle: step == FlowStep.say
-                    ? switch (d.game!) {
-                        WordMatchGame() => "Meet today's words",
-                        PaintingWordGame() => 'Find the words in the painting',
-                      }
-                    : null,
+              const SizedBox(height: GattoSpace.md),
+              GattoButton(
+                key: const ValueKey('today-cta'),
+                label: mine.doneSteps.isEmpty ? 'Start' : 'Continue',
+                trailingIcon: CupertinoIcons.arrow_right,
+                onPressed: () => open(next!),
               ),
-              const SizedBox(height: 12),
             ],
             const _WritingEntry(),
           ],
         );
       },
-    );
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-      children: [
-        Text(
-          'Day $number',
-          style: text.labelLarge?.copyWith(
-            color: palette.accent,
-            letterSpacing: 1.4,
-          ),
-        ),
-        const SizedBox(height: 4),
-        content,
-      ],
     );
   }
 }
@@ -300,16 +490,16 @@ class _ReviewEntry extends StatelessWidget {
   const _ReviewEntry();
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: OutlinedButton(
-      key: const ValueKey('review-entry'),
-      onPressed: () => context.push('/review'),
-      child: const Text('Review your cards'),
-    ),
+  Widget build(BuildContext context) => GattoButton(
+    key: const ValueKey('review-entry'),
+    label: 'Review your cards',
+    kind: GattoButtonKind.quiet,
+    onPressed: () => context.push('/review'),
   );
 }
 
+/// Nothing left to do today: Gatto is pleased, and offers what is still
+/// open.
 class _Finished extends StatelessWidget {
   const _Finished({
     required this.title,
@@ -324,69 +514,54 @@ class _Finished extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 32, 20, 32),
+    final c = GattoColors.of(context);
+    return _Scene(
+      mood: GattoMood.happy,
+      stage: _StageOverlay(
+        top: const _StageTop(label: 'Today'),
+        line: streak > 0 ? null : 'Bravo. That is today done.',
+      ),
       children: [
         if (streak > 0) ...[
-          Center(child: StreakBadge(days: streak)),
-          const SizedBox(height: 24),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: StreakBadge(days: streak),
+          ),
+          const SizedBox(height: GattoSpace.lg),
         ],
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: RegionPalette.rome.accentSoft,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: RegionPalette.rome.accent, width: 2),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: text.headlineSmall),
-              const SizedBox(height: 6),
-              Text(subtitle, style: text.bodyMedium),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
+        Text(title, style: text.headlineMedium),
+        const SizedBox(height: GattoSpace.xs),
+        Text(subtitle, style: text.bodyLarge?.copyWith(color: c.textMuted)),
+        const SizedBox(height: GattoSpace.xl),
         const _WritingEntry(),
-        const SizedBox(height: 8),
-        FilledButton(
+        const SizedBox(height: GattoSpace.sm),
+        GattoButton(
           key: const ValueKey('review-entry'),
+          label: 'Review your cards',
           onPressed: () => context.push('/review'),
-          child: const Text('Review your cards'),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          key: const ValueKey('free-chat-entry'),
-          onPressed: () => context.push('/chat'),
-          icon: const Icon(Icons.chat_bubble_outline),
-          label: const Text('Chat with Gatto'),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => context.go('/journey'),
-          child: const Text('Back to the map'),
+        const SizedBox(height: GattoSpace.sm),
+        Row(
+          children: [
+            Expanded(
+              child: GattoButton(
+                key: const ValueKey('free-chat-entry'),
+                label: 'Chat with Gatto',
+                icon: CupertinoIcons.mic,
+                kind: GattoButtonKind.quiet,
+                onPressed: () => context.push('/chat'),
+              ),
+            ),
+            const SizedBox(width: GattoSpace.sm),
+            GattoButton(
+              label: 'Course',
+              kind: GattoButtonKind.quiet,
+              expand: false,
+              onPressed: () => context.go('/journey'),
+            ),
+          ],
         ),
       ],
     );
   }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({required this.title, required this.action});
-
-  final String title;
-  final (String, VoidCallback) action;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: action.$2, child: Text(action.$1)),
-      ],
-    ),
-  );
 }

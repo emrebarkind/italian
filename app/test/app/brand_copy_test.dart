@@ -35,9 +35,13 @@ void main() {
     final hits = <String>[];
     for (final f in Directory('lib').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
+      // Giulia is back as a cast member (the Florence bookseller), never as
+      // the guide. Her name may appear only where the cast is defined.
+      final cast = f.path.endsWith('ui/scene_art.dart');
       final source = f.readAsLinesSync();
       for (var i = 0; i < source.length; i++) {
-        if (_oldBrand.any(source[i].contains)) {
+        final line = cast ? source[i].replaceAll('Giulia', '') : source[i];
+        if (_oldBrand.any(line.contains)) {
           hits.add('${f.path}:${i + 1}: ${source[i].trim()}');
         }
       }
