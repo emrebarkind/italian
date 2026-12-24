@@ -6,7 +6,12 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { defineInt, defineSecret, defineString } from 'firebase-functions/params'
 import { onCall, onRequest } from 'firebase-functions/v2/https'
 import { SanityContentSource } from './chat/content.js'
-import { chatTurn as chatTurnCore, endChat as endChatCore, type ChatTurnDeps } from './chat/chatTurn.js'
+import {
+  chatTurn as chatTurnCore,
+  endChat as endChatCore,
+  scoreTurnPronunciation as scoreTurnPronunciationCore,
+  type ChatTurnDeps,
+} from './chat/chatTurn.js'
 import { createChatSession as createChatSessionCore } from './chat/createChatSession.js'
 import { fetchConversationToken } from './chat/elevenlabs.js'
 import { flagMessage as flagMessageCore } from './chat/flagMessage.js'
@@ -146,6 +151,8 @@ export const postCallWebhook = onRequest(
 const chatTurnDeps = (): ChatTurnDeps => ({
   db: getFirestore(),
   anthropic: llmClient(),
+  // Haiku is not enabled on Bedrock: the fast turn evaluator uses OpenRouter.
+  fastLlm: OPENROUTER_API_KEY.value() ? createOpenRouterClaude(OPENROUTER_API_KEY.value()) : undefined,
   speech: {
     transcribe: (audioBase64, format) => transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value() }),
     transcribeAlt: (audioBase64, format) =>
@@ -177,4 +184,8 @@ export const transcribeSpeech = onCall({ secrets: [OPENROUTER_API_KEY], timeoutS
     request.auth?.uid,
     request.data,
   ),
+)
+
+export const scoreTurnPronunciation = onCall({ secrets: llmSecrets, timeoutSeconds: 120, invoker: 'public' }, (request) =>
+  scoreTurnPronunciationCore(chatTurnDeps(), request.auth?.uid, request.data),
 )

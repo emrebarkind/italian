@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CHAT_MODEL, MAX_USER_TURNS, asrDisagreement, chatTurn, endChat, type ChatTurnDeps } from '../../src/chat/chatTurn.js'
+import { CHAT_MODEL, MAX_USER_TURNS, asrDisagreement, chatTurn, endChat, scoreTurnPronunciation, type ChatTurnDeps } from '../../src/chat/chatTurn.js'
 import type { MessagesClient } from '../../src/chat/summarize.js'
 import { testDb, uniqueUid } from '../support/emulator.js'
 
@@ -10,6 +10,7 @@ const startedAt = Timestamp.fromDate(new Date('2026-12-24T10:00:00Z'))
 
 let uid: string
 let create: ReturnType<typeof vi.fn>
+let fast: ReturnType<typeof vi.fn>
 let transcribe: ReturnType<typeof vi.fn>
 let speak: ReturnType<typeof vi.fn>
 let deps: ChatTurnDeps
@@ -20,16 +21,24 @@ const claudeReply = (text: string) => ({
   usage: { input_tokens: 1000, output_tokens: 30 },
 })
 
+const evalReply = (o: Record<string, unknown> = {}) => ({
+  content: [{ type: 'text', text: JSON.stringify({ errors: [], taskComplete: false, intendedMeaningEn: '', didYouMean: '', ...o }) }],
+  stop_reason: 'end_turn',
+  usage: { input_tokens: 200, output_tokens: 20 },
+})
+
 const sessionRef = () => db.doc(`users/${uid}/chatSessions/s1`)
 
 beforeEach(async () => {
   uid = uniqueUid()
   create = vi.fn(async () => claudeReply('Perfetto! Un caffè. Altro?'))
+  fast = vi.fn(async () => evalReply())
   transcribe = vi.fn(async () => ({ text: 'Io volere un caffè', seconds: 2, costUsd: 0.0002 }))
   speak = vi.fn(async () => ({ audio: new Uint8Array([7, 8, 9]), costUsd: 0.0004 }))
   deps = {
     db,
     anthropic: { messages: { create } } as unknown as MessagesClient,
+    fastLlm: { messages: { create: fast } } as unknown as MessagesClient,
     speech: { transcribe, speak },
     now: () => now,
   }
@@ -69,15 +78,20 @@ describe('chatTurn', () => {
       replyAudioBase64: 'BwgJ',
       ended: false,
       correction: null,
+      turn: 1,
     })
-    const req = create.mock.calls.map((c: unknown[]) => c[0] as any).find((p: any) => !p.output_config)
+    const req = create.mock.calls[0][0] as any
     expect(req.model).toBe(CHAT_MODEL)
     expect(req.system).toBe('You are Gatto.')
-    expect(req.messages).toEqual([
+    expect(req.messages.slice(0, 2)).toEqual([
       { role: 'user', content: '(The chat starts.)' },
       { role: 'assistant', content: 'Ciao Emre! Cominciamo?' },
-      { role: 'user', content: 'Io volere un caffè' },
     ])
+    expect(req.messages[2].content).toMatch(/^Io volere un caffè\n\n<turn_instruction>Do not correct anything this turn/)
+    // The fast evaluator ran first, before the reply.
+    expect(fast.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0])
+    const ev = (await sessionRef().get()).get('turnEvals')[0]
+    expect(ev.timing.evalMode).toBe('sequential')
     const turns = (await sessionRef().get()).get('turns')
     expect(turns).toEqual([
       { role: 'gatto', text: 'Ciao Emre! Cominciamo?' },
@@ -102,13 +116,45 @@ describe('chatTurn', () => {
     expect((await sessionRef().get()).get('turns')).toHaveLength(1)
   })
 
-  it('strips the end marker and reports the end', async () => {
+  it('Gatto cannot end the chat on its own: the marker is dropped until the Director wraps up', async () => {
+    create.mockResolvedValueOnce(claudeReply('Bravo! Ciao, a presto! <end/>'))
+    const r = await chatTurn(deps, uid, { sessionId: 's1', text: 'Grazie, ciao' })
+    expect(r.replyText).toBe('Bravo! Ciao, a presto!')
+    expect(r.ended).toBe(false)
+  })
+
+  it('near the time limit the Director wraps up and the chat ends', async () => {
+    await sessionRef().update({ maxCallSeconds: 80 })
     create.mockResolvedValueOnce(claudeReply('Bravo! Ciao, a presto! <end/>'))
     const r = await chatTurn(deps, uid, { sessionId: 's1', text: 'Grazie, ciao' })
     expect(r.replyText).toBe('Bravo! Ciao, a presto!')
     expect(r.ended).toBe(true)
     expect(speak).toHaveBeenCalledWith('Bravo! Ciao, a presto!')
+    expect((create.mock.calls[0][0] as any).messages.at(-1).content).toContain('wrap up warmly')
   })
+
+  it('a late evaluation is applied on the next turn', async () => {
+    fast.mockImplementationOnce(
+      () =>
+        new Promise((r) =>
+          setTimeout(
+            () =>
+              r(
+                evalReply({
+                  errors: [{ span: 'volere', corrected: 'vorrei', severity: 'medium', tag: 'conj', conceptId: '', confidence: 0.9 }],
+                }),
+              ),
+            1700,
+          ),
+        ),
+    )
+    const first = await chatTurn(deps, uid, { sessionId: 's1', text: 'Io volere un caffè' })
+    expect(first.correction).toBeNull()
+    expect((await sessionRef().get()).get('turnEvals')[0].timing.evalMode).toBe('deferred')
+    const second = await chatTurn(deps, uid, { sessionId: 's1', text: 'Grazie' })
+    expect(second.correction).toMatchObject({ action: 'recast', corrected: 'vorrei' })
+    expect((create.mock.calls[1][0] as any).messages.at(-1).content).toContain('Use the correct form "vorrei" naturally')
+  }, 10000)
 
   it('still returns the text when speech fails', async () => {
     speak.mockRejectedValueOnce(new Error('tts down'))
@@ -163,17 +209,17 @@ describe('second ASR (E5)', () => {
     expect(ev.asr).toEqual({ alt: 'Io voglio un caffè', disagreement: 0.25 })
   })
 
-  it('keeps the turn audio and scores pronunciation only when the chat ends', async () => {
+  it('pronunciation is scored from audio sent after the turn, and the audio is never stored', async () => {
     deps.speech.pronounce = vi.fn(async () => ({ score: 70, scores: null, reliable: true, mispronounced: [] }))
-    await chatTurn(deps, uid, { sessionId: 's1', audioBase64: 'QUJD', format: 'm4a' })
+    const r = await chatTurn(deps, uid, { sessionId: 's1', audioBase64: 'QUJD', format: 'm4a' })
     expect(deps.speech.pronounce).not.toHaveBeenCalled()
-    expect((await sessionRef().collection('turnAudio').get()).size).toBe(1)
-    await endChat(deps, uid, { sessionId: 's1' })
-    expect(deps.speech.pronounce).toHaveBeenCalledWith('QUJD', 'm4a', 'Io volere un caffè')
-    const p = (await sessionRef().get()).get('pronunciation')
-    expect(p.turns).toEqual([{ turn: 1, score: 70, scores: null, reliable: true, mispronounced: [] }])
-    expect(p.reliableAverage).toBe(70)
     expect((await sessionRef().collection('turnAudio').get()).size).toBe(0)
+    expect(await scoreTurnPronunciation(deps, uid, { sessionId: 's1', turn: r.turn, audioBase64: 'QUJD', format: 'm4a' })).toEqual({ scored: true })
+    expect(deps.speech.pronounce).toHaveBeenCalledWith('QUJD', 'm4a', 'Io volere un caffè')
+    expect((await sessionRef().get()).get('pronunciation.turns')).toEqual([{ turn: 1, score: 70, scores: null, reliable: true, mispronounced: [] }])
+    await expect(scoreTurnPronunciation(deps, uid, { sessionId: 's1', turn: 0, audioBase64: 'QUJD', format: 'm4a' })).rejects.toMatchObject({
+      code: 'failed-precondition',
+    })
   })
 
   it('asrDisagreement is a word error rate', () => {
@@ -184,32 +230,36 @@ describe('second ASR (E5)', () => {
 })
 
 describe('live corrections', () => {
-  it('the turn evaluator and the decision matrix add a "did you mean" for a meaning-breaking error', async () => {
-    create.mockImplementation(async (p: any) =>
-      p.output_config
-        ? {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  errors: [
-                    { span: 'Io volere', corrected: 'Vorrei', severity: 'high', tag: 'infinitive', conceptId: '', confidence: 0.9 },
-                  ],
-                }),
-              },
-            ],
-            stop_reason: 'end_turn',
-            usage: { input_tokens: 100, output_tokens: 20 },
-          }
-        : claudeReply('Un caffè? Certo!'),
+  it('a meaning-breaking error: the Director makes Gatto ask "Did you mean …?"', async () => {
+    fast.mockResolvedValueOnce(
+      evalReply({
+        errors: [{ span: 'Io volere', corrected: 'Vorrei', severity: 'high', tag: 'infinitive', conceptId: '', confidence: 0.9 }],
+        didYouMean: 'Vorrei un caffè?',
+      }),
     )
+    create.mockResolvedValueOnce(claudeReply('Did you mean "Vorrei un caffè?"'))
     const r = await chatTurn(deps, uid, { sessionId: 's1', text: 'Io volere un caffè' })
-    expect(r.replyText).toBe('Un caffè? Certo!')
     expect(r.correction).toEqual({ action: 'confirm', span: 'Io volere', corrected: 'Vorrei', showRuleCard: false })
+    expect((create.mock.calls[0][0] as any).messages.at(-1).content).toContain('Ask: Did you mean "Vorrei un caffè?"')
     const s = (await sessionRef().get()).data()!
     expect(s.liveCorrections).toBe(1)
     expect(s.turnErrorTags).toEqual(['infinitive'])
-    expect(s.turnEvals).toHaveLength(1)
+    expect(s.turnEvals[0].isCorrect).toBe(false)
+  })
+
+  it("an error on today's concept: Gatto nudges, without the answer", async () => {
+    await sessionRef().update({ concepts: [{ id: 'it.essere.present', name: 'Essere', ruleEn: 'Sono, sei, è.' }] })
+    fast.mockResolvedValueOnce(
+      evalReply({
+        errors: [{ span: 'io è', corrected: 'io sono', severity: 'medium', tag: 'essere_person', conceptId: 'it.essere.present', confidence: 0.9 }],
+      }),
+    )
+    const r = await chatTurn(deps, uid, { sessionId: 's1', text: 'Io è stanco' })
+    expect(r.correction).toMatchObject({ action: 'elicit', span: 'io è' })
+    const instruction = (create.mock.calls[0][0] as any).messages.at(-1).content
+    expect(instruction).toContain('Do not give the answer')
+    expect(instruction).not.toContain('io sono')
+    expect((await sessionRef().get()).get('elicitedTags')).toEqual(['essere_person'])
   })
 })
 

@@ -3,8 +3,8 @@
 /// are who you talk to there.
 enum SceneCharacter {
   /// Rome, where onboarding and the course begin.
-  marco(
-    name: 'Signor Marco',
+  paolo(
+    name: 'Signor Paolo',
     role: 'a warm barista at his morning bar',
     art: 'assets/characters/barista.jpg',
     regionId: 'rome',
@@ -43,7 +43,7 @@ enum SceneCharacter {
 
   final String name;
 
-  /// Who they are, to finish "Signor Marco, …".
+  /// Who they are, to finish "Signor Paolo, …".
   final String role;
   final String art;
 

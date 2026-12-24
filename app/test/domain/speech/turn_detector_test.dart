@@ -37,7 +37,7 @@ void main() {
 
   test('a turn is cut at the maximum length', () {
     final d = TurnDetector();
-    expect(feedFor(d, speech, 0, 30100), TurnSignal.turnEnded);
+    expect(feedFor(d, speech, 0, 60100), TurnSignal.turnEnded);
   });
 
   test('a single loud blip is not speech', () {

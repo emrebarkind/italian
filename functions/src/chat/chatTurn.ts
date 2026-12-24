@@ -1,6 +1,7 @@
 import { HttpsError } from 'firebase-functions/v2/https'
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
-import { decideCorrection, type CorrectionAction } from '../learner/correctionPolicy.js'
+import { decideCorrection, type CorrectionAction, type CorrectionDecision, type TurnError } from '../learner/correctionPolicy.js'
+import { shouldWrapUp, turnInstruction } from '../learner/turnDirective.js'
 import type { CorrectionStyle } from '../learner/director.js'
 import { evaluateTurn, TURN_MODEL } from './turnEvaluator.js'
 import type { SessionConcept } from './prompt.js'
@@ -22,6 +23,12 @@ export const MAX_AUDIO_BASE64 = 3_000_000
 export const MAX_TEXT_CHARS = 500
 /** Extra seconds after maxCallSeconds for the last turn in flight. */
 export const GRACE_SECONDS = 30
+/** Owner rule: a whole turn should stay under 4 s. */
+export const TURN_BUDGET_MS = 4000
+/** Typical Sonnet reply plus TTS, reserved from the budget. */
+export const REPLY_AND_VOICE_MS = 2200
+export const MIN_EVAL_BUDGET_MS = 600
+export const MAX_EVAL_BUDGET_MS = 1500
 
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/
 const FORMATS: readonly AudioFormat[] = ['m4a', 'wav', 'mp3', 'aac', 'webm', 'ogg', 'flac']
@@ -41,6 +48,8 @@ export interface Speech {
 export interface ChatTurnDeps {
   db: Firestore
   anthropic: MessagesClient
+  /** Fast model client for the turn evaluator (Haiku via OpenRouter); defaults to [anthropic]. */
+  fastLlm?: MessagesClient
   speech: Speech
   now(): Date
 }
@@ -55,6 +64,8 @@ export interface ChatTurnResult {
   ended: boolean
   /** The live correction the decision matrix chose for this turn, if any. */
   correction?: LiveCorrection | null
+  /** Index of the learner's turn, for scoreTurnPronunciation. */
+  turn?: number
 }
 
 export interface LiveCorrection {
@@ -94,7 +105,10 @@ const elapsedSecs = (s: Session, now: Date): number =>
   s.startedAt instanceof Timestamp ? Math.max(0, (now.getTime() - s.startedAt.toMillis()) / 1000) : 0
 
 /** Claude messages from the turns: user first, alternating, same-role turns merged. */
-export function claudeMessages(turns: TranscriptTurn[]): { role: 'user' | 'assistant'; content: string }[] {
+export function claudeMessages(
+  turns: TranscriptTurn[],
+  instruction?: string,
+): { role: 'user' | 'assistant'; content: string }[] {
   const out: { role: 'user' | 'assistant'; content: string }[] = [{ role: 'user', content: CHAT_START }]
   for (const t of turns) {
     const role = t.role === 'gatto' ? 'assistant' : 'user'
@@ -102,6 +116,9 @@ export function claudeMessages(turns: TranscriptTurn[]): { role: 'user' | 'assis
     if (last.role === role) last.content = `${last.content}\n${t.text}`
     else out.push({ role, content: t.text })
   }
+  // The Director's instruction rides on the newest learner message only.
+  const last = out[out.length - 1]
+  if (instruction && last.role === 'user') last.content = `${last.content}\n\n<turn_instruction>${instruction}</turn_instruction>`
   return out
 }
 
@@ -138,6 +155,7 @@ export function asrDisagreement(a: string, b: string): number {
  */
 export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data: unknown): Promise<ChatTurnResult> {
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
+  const turnStarted = Date.now()
   const sessionId = sessionIdFrom(data)
   const d = data as Record<string, unknown>
   const { db } = deps
@@ -178,7 +196,6 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
 
   let userText: string
   let asr: { alt: string; disagreement: number } | null = null
-  let audioForScoring: { audioBase64: string; format: AudioFormat } | null = null
   if (hasAudio) {
     const audio = d.audioBase64
     const format = d.format as AudioFormat
@@ -201,8 +218,6 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
       asr = { alt: alt.text.trim().slice(0, 500), disagreement: asrDisagreement(heard.text, alt.text) }
     }
     userText = heard.text.trim()
-    // Kept until the chat ends, then scored for pronunciation and deleted.
-    if (userText && deps.speech.pronounce) audioForScoring = { audioBase64: audio, format }
     if (!userText) return { userText: '', replyText: null, replyAudioBase64: null, ended: false }
   } else {
     userText = typeof d.text === 'string' ? d.text.trim() : ''
@@ -214,42 +229,65 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
   const history = [...turns, { role: 'user' as const, text: userText }]
   const concepts = (Array.isArray(s.concepts) ? s.concepts : []) as SessionConcept[]
   const lastGatto = [...turns].reverse().find((t) => t.role === 'gatto')?.text
-  // The turn Evaluator runs alongside the reply, so it adds no latency.
-  const [replyResult, turnEval] = await Promise.all([
-    deps.anthropic.messages
-      .create({
-        model: CHAT_MODEL,
-        max_tokens: 300,
-        system: typeof s.systemPrompt === 'string' ? s.systemPrompt : '',
-        messages: claudeMessages(history),
-      })
-      .then((r) => ({ ok: true as const, r }))
-      .catch((e: unknown) => ({ ok: false as const, e })),
-    evaluateTurn(deps.anthropic, { learnerText: userText, gattoBefore: lastGatto, concepts }),
-  ])
-  if (turnEval.usage) {
-    await log({
-      kind: 'llm_tokens',
-      amount: turnEval.usage.input_tokens + turnEval.usage.output_tokens,
-      usd: anthropicUsd(turnEval.usage, TURN_MODEL),
+  const director = (s.director ?? {}) as { correctionStyle?: CorrectionStyle; winCondition?: string }
+  const userTurns = history.filter((t) => t.role === 'user').length
+
+  // 1. The fast turn Evaluator runs first, within the latency budget, so the
+  //    Director's decision steers what Gatto says (owner rule: turns < 4 s).
+  //    If it is late, Gatto follows the previous turn's pending decision and
+  //    this one is applied next turn.
+  const evalStarted = Date.now()
+  const evalPromise = evaluateTurn(deps.fastLlm ?? deps.anthropic, {
+    learnerText: userText,
+    gattoBefore: lastGatto,
+    concepts,
+    userTask: director.winCondition ?? (typeof s.userTask === 'string' ? s.userTask : undefined),
+    history: history.slice(-6).map((t) => `${t.role === 'gatto' ? 'Gatto' : 'Learner'}: ${t.text}`).join('\n'),
+  })
+  const budget = Math.max(MIN_EVAL_BUDGET_MS, Math.min(MAX_EVAL_BUDGET_MS, TURN_BUDGET_MS - (Date.now() - turnStarted) - REPLY_AND_VOICE_MS))
+  const onTime = await Promise.race([evalPromise, new Promise<null>((r) => setTimeout(() => r(null), budget))])
+  const evalMs = Date.now() - evalStarted
+
+  const style = director.correctionStyle ?? 'balanced'
+  const cefr = typeof s.cefr === 'string' ? s.cefr : 'A0'
+  const earlierTags: string[] = Array.isArray(s.turnErrorTags) ? s.turnErrorTags : []
+  const elicitedTags: string[] = Array.isArray(s.elicitedTags) ? s.elicitedTags : []
+  const correctionsSoFar = typeof s.liveCorrections === 'number' ? s.liveCorrections : 0
+  const decide = (errors: TurnError[]) =>
+    decideCorrection({ style, cefr, errors, earlierTags, elicitedTags, correctionsSoFar })
+  const pending = (s.pendingCorrection ?? null) as { decision: CorrectionDecision; didYouMean?: string } | null
+  // This turn's decision when it came in time; otherwise (or when this turn
+  // is clean) the previous turn's late decision, applied now.
+  const fresh = onTime ? decide(onTime.errors) : null
+  const usePending = (!fresh || fresh.action === 'none') && pending !== null
+  const decision: CorrectionDecision = usePending ? pending.decision : (fresh ?? { action: 'none', showRuleCard: false })
+  const didYouMean = usePending ? pending.didYouMean : onTime?.didYouMean
+  const elapsed = elapsedSecs(s, deps.now())
+  const wrapUp = shouldWrapUp({
+    taskComplete: onTime?.taskComplete ?? false,
+    userTurns,
+    elapsedSecs: elapsed,
+    maxCallSeconds,
+    maxUserTurns: MAX_USER_TURNS,
+  })
+  const conceptName = concepts.find((c) => c.id === decision.error?.conceptId)?.name
+  const instruction = turnInstruction({ decision, wrapUp, conceptName, didYouMean })
+
+  // 2. Gatto phrases the Director's decision.
+  const replyStarted = Date.now()
+  let res
+  try {
+    res = await deps.anthropic.messages.create({
+      model: CHAT_MODEL,
+      max_tokens: 300,
+      system: typeof s.systemPrompt === 'string' ? s.systemPrompt : '',
+      messages: claudeMessages(history, instruction),
     })
-  }
-  if (!replyResult.ok) {
-    console.error('chat reply failed', sessionId, replyResult.e)
+  } catch (e) {
+    console.error('chat reply failed', sessionId, e)
     throw new HttpsError('unavailable', UNAVAILABLE)
   }
-  const res = replyResult.r
-  const decision = decideCorrection({
-    style: ((s.director as { correctionStyle?: CorrectionStyle } | undefined)?.correctionStyle ?? 'balanced'),
-    cefr: typeof s.cefr === 'string' ? s.cefr : 'A0',
-    errors: turnEval.errors,
-    earlierTags: Array.isArray(s.turnErrorTags) ? s.turnErrorTags : [],
-    correctionsSoFar: typeof s.liveCorrections === 'number' ? s.liveCorrections : 0,
-  })
-  const correction: LiveCorrection | null =
-    decision.action === 'none' || !decision.error
-      ? null
-      : { action: decision.action, span: decision.error.span, corrected: decision.error.corrected, showRuleCard: decision.showRuleCard }
+  const replyMs = Date.now() - replyStarted
   await log({
     kind: 'llm_tokens',
     amount: res.usage.input_tokens + res.usage.output_tokens,
@@ -259,64 +297,90 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
     .flatMap((b) => (b.type === 'text' ? [b.text] : []))
     .join('')
     .trim()
-  const ended = raw.includes(END_MARKER)
+  // Only the Director ends a chat: a marker Gatto adds on its own is dropped.
+  const ended = wrapUp && raw.includes(END_MARKER)
   const replyText = raw.split(END_MARKER).join('').trim() || (ended ? 'Ciao, a presto!' : '')
   if (!replyText) throw new HttpsError('unavailable', UNAVAILABLE)
+
+  // 3. A late evaluation becomes the pending decision for the next turn.
+  const turnEval = onTime ?? (await evalPromise)
+  if (turnEval.usage) {
+    await log({
+      kind: 'llm_tokens',
+      amount: turnEval.usage.input_tokens + turnEval.usage.output_tokens,
+      usd: anthropicUsd(turnEval.usage, TURN_MODEL),
+    })
+  }
+  const late = onTime ? null : decide(turnEval.errors)
+  const nextPending = late && late.action !== 'none' ? { decision: late, didYouMean: turnEval.didYouMean } : null
+
+  const correction: LiveCorrection | null =
+    decision.action === 'none' || !decision.error
+      ? null
+      : { action: decision.action, span: decision.error.span, corrected: decision.error.corrected, showRuleCard: decision.showRuleCard }
+
+  const voiceStarted = Date.now()
+  const replyAudioBase64 = await voice(replyText)
+  const timing = { evalMs, replyMs, voiceMs: Date.now() - voiceStarted, totalMs: Date.now() - turnStarted, evalMode: onTime ? 'sequential' : 'deferred' }
 
   await db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref)
     if (fresh.get('status') !== 'started' || turnsOf(fresh.data() ?? {}).length !== turns.length) {
       throw new HttpsError('aborted', 'This chat moved on. Try again.')
     }
-    if (audioForScoring) {
-      tx.set(ref.collection('turnAudio').doc(String(history.length - 1)), { ...audioForScoring, text: userText })
-    }
     tx.update(ref, {
       turns: [...history, { role: 'gatto', text: replyText }],
       ...(turnEval.errors.length ? { turnErrorTags: FieldValue.arrayUnion(...turnEval.errors.map((e) => e.tag)) } : {}),
       ...(correction ? { liveCorrections: FieldValue.increment(1) } : {}),
+      ...(decision.action === 'elicit' && decision.error ? { elicitedTags: FieldValue.arrayUnion(decision.error.tag) } : {}),
+      pendingCorrection: nextPending,
+      ...(turnEval.taskComplete ? { taskComplete: true } : {}),
       turnEvals: FieldValue.arrayUnion({
         turn: history.length - 1,
         errors: turnEval.errors,
+        intendedMeaningEn: turnEval.intendedMeaningEn,
+        isCorrect: turnEval.errors.length === 0,
+        taskComplete: turnEval.taskComplete,
         correction,
+        wrapUp,
+        timing,
         ...(asr ? { asr } : {}),
       }),
     })
   })
 
-  return { userText, replyText, replyAudioBase64: await voice(replyText), ended, correction }
+  return { userText, replyText, replyAudioBase64, ended, correction, turn: history.length - 1 }
 }
 
 /**
- * Scores each stored learner turn for pronunciation (in parallel), writes
- * `pronunciation` on the session and deletes the audio. Never throws.
- * Scores are kept for validation, not shown (owner decision).
+ * Pronunciation of one learner turn (owner rule: v1 never stores learner
+ * audio). The app sends the turn's audio right after the turn, it is scored
+ * in memory and only the scores are kept (`pronunciation.turns`). Scores are
+ * stored for validation, never shown. Never throws for scoring failures.
  */
-export async function scorePronunciation(deps: ChatTurnDeps, uid: string, sessionId: string): Promise<void> {
-  const pronounce = deps.speech.pronounce
-  const ref = deps.db.doc(`users/${uid}/chatSessions/${sessionId}`)
-  try {
-    const audio = await ref.collection('turnAudio').get()
-    if (audio.empty) return
-    const turns = await Promise.all(
-      audio.docs.map(async (d) => {
-        const { audioBase64, format, text } = d.data() as { audioBase64: string; format: AudioFormat; text: string }
-        const r = pronounce ? await pronounce(audioBase64, format, text).catch(() => null) : null
-        return r ? { turn: Number(d.id), ...r } : null
-      }),
-    )
-    const scored = turns.filter((t): t is NonNullable<typeof t> => t !== null).sort((a, b) => a.turn - b.turn)
-    const reliable = scored.filter((t) => t.reliable)
-    await ref.update({
-      pronunciation: {
-        turns: scored,
-        reliableAverage: reliable.length ? reliable.reduce((n, t) => n + t.score, 0) / reliable.length : null,
-      },
-    })
-    await Promise.all(audio.docs.map((d) => d.ref.delete()))
-  } catch (e) {
-    console.warn('pronunciation scoring failed', sessionId, e)
+export async function scoreTurnPronunciation(
+  deps: ChatTurnDeps,
+  uid: string | undefined,
+  data: unknown,
+): Promise<{ scored: boolean }> {
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
+  const sessionId = sessionIdFrom(data)
+  const d = data as Record<string, unknown>
+  const turn = d.turn
+  const audio = d.audioBase64
+  const format = d.format as AudioFormat
+  if (!Number.isInteger(turn) || (turn as number) < 0) throw new HttpsError('invalid-argument', 'invalid turn.')
+  if (typeof audio !== 'string' || !audio || audio.length > MAX_AUDIO_BASE64) {
+    throw new HttpsError('invalid-argument', 'Audio is missing or too long.')
   }
+  if (!FORMATS.includes(format)) throw new HttpsError('invalid-argument', 'Unsupported audio format.')
+  const { ref, s } = await pushToTalkSession(deps.db, uid, sessionId)
+  const said = turnsOf(s)[turn as number]
+  if (!said || said.role !== 'user') throw new HttpsError('failed-precondition', 'No such learner turn.')
+  const scored = deps.speech.pronounce ? await deps.speech.pronounce(audio, format, said.text).catch(() => null) : null
+  if (!scored) return { scored: false }
+  await ref.update({ 'pronunciation.turns': FieldValue.arrayUnion({ turn, ...scored }) })
+  return { scored: true }
 }
 
 /**
@@ -337,9 +401,7 @@ export async function endChat(
   const maxCallSeconds = typeof s.maxCallSeconds === 'number' ? s.maxCallSeconds : 0
   const durationSecs = Math.round(Math.min(elapsedSecs(s, deps.now()), maxCallSeconds + GRACE_SECONDS))
   const transcript = turnsOf(s)
-  // Summary first (the learner is waiting for it), then pronunciation.
   await finishSession(deps, { uid, sessionId, transcript, durationSecs, voiceUsd: 0, conversationId: null })
-  await scorePronunciation(deps, uid, sessionId)
   const after = await deps.db.doc(`users/${uid}/chatSessions/${sessionId}`).get()
   return { status: String(after.get('status')) }
 }

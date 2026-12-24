@@ -30,6 +30,14 @@ class FakeTurnApi implements TurnApi {
 
   @override
   Future<void> end(String sessionId) async => ended.add(sessionId);
+
+  final scored = <(String, int, Uint8List)>[];
+  @override
+  Future<void> scorePronunciation(
+    String sessionId,
+    int turn,
+    Uint8List audio,
+  ) async => scored.add((sessionId, turn, audio));
 }
 
 class FakeRecorder implements VoiceRecorder {
@@ -138,6 +146,43 @@ void main() {
       isA<GattoSpeaking>().having((e) => e.text, 'text', 'Perfetto!'),
     );
     expect(player.played, hasLength(2));
+  });
+
+  test(
+    'a spoken turn is sent for pronunciation scoring after the reply',
+    () async {
+      await begin();
+      api.replies.add(
+        const TurnReply(userText: 'Ciao', replyText: 'Ciao!', turn: 1),
+      );
+      await transport.setMicMuted(false);
+      await transport.setMicMuted(true);
+      await pumpEventQueue();
+      expect(api.scored.single.$1, 's1');
+      expect(api.scored.single.$2, 1);
+      expect(api.scored.single.$3, recorder.next);
+    },
+  );
+
+  test('typed turns are not scored for pronunciation', () async {
+    await begin();
+    api.replies.add(
+      const TurnReply(userText: 'Ciao', replyText: 'Ciao!', turn: 1),
+    );
+    await transport.sendText('Ciao');
+    await pumpEventQueue();
+    expect(api.scored, isEmpty);
+  });
+
+  test('elicitation labels never give the answer', () {
+    expect(
+      const LiveCorrection(
+        action: 'elicit',
+        corrected: 'io sono',
+        span: 'io è',
+      ).label,
+      'Try again: "io è"',
+    );
   });
 
   test('a very short press sends nothing', () async {

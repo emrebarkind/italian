@@ -44,6 +44,7 @@ class FirebaseTurnApi implements TurnApi {
         replyAudio: b64 is String && b64.isNotEmpty ? base64Decode(b64) : null,
         ended: m['ended'] == true,
         correction: _correction(m['correction']),
+        turn: m['turn'] is int ? m['turn'] as int : null,
       );
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'failed-precondition') throw const ChatTimeUp();
@@ -61,9 +62,27 @@ class FirebaseTurnApi implements TurnApi {
     return LiveCorrection(
       action: action,
       corrected: corrected,
+      span: raw['span'] is String ? raw['span'] as String : '',
       showRuleCard: raw['showRuleCard'] == true,
     );
   }
+
+  @override
+  Future<void> scorePronunciation(
+    String sessionId,
+    int turn,
+    Uint8List audio,
+  ) => _functions
+      .httpsCallable(
+        'scoreTurnPronunciation',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 120)),
+      )
+      .call({
+        'sessionId': sessionId,
+        'turn': turn,
+        'audioBase64': base64Encode(audio),
+        'format': 'm4a',
+      });
 
   @override
   Future<void> end(String sessionId) => _functions

@@ -10,4 +10,4 @@ export const END_MARKER = '<end/>'
 export const PUSH_TO_TALK_ADDENDUM = `
 
 ## Push to talk
-{{user_name}} holds a button to talk, so each of their turns arrives as one finished message. Their words come from speech recognition: if a turn is unclear, ask them to say it again. When you say goodbye at the end, write ${END_MARKER} after your last word.`
+{{user_name}} holds a button to talk, so each of their turns arrives as one finished message. Their words come from speech recognition: if a turn is unclear, ask them to say it again. Only when the <turn_instruction> tells you to wrap up, say goodbye and write ${END_MARKER} after your last word.`

@@ -15,6 +15,7 @@ class TurnReply {
     this.replyAudio,
     this.ended = false,
     this.correction,
+    this.turn,
   });
 
   /// What the learner said; null for the opener, empty when nothing was heard.
@@ -29,6 +30,9 @@ class TurnReply {
 
   /// The live correction for this turn, if the server chose one.
   final LiveCorrection? correction;
+
+  /// Index of the learner's turn, for pronunciation scoring.
+  final int? turn;
 }
 
 /// The chat's time is up on the server (`failed-precondition`).
@@ -48,6 +52,10 @@ abstract class TurnApi {
 
   /// Ends the chat; the server then writes the summary.
   Future<void> end(String sessionId);
+
+  /// Pronunciation of one turn. The audio is scored in memory on the server
+  /// and never stored (v1 privacy rule). Best effort.
+  Future<void> scorePronunciation(String sessionId, int turn, Uint8List audio);
 }
 
 abstract class VoiceRecorder {
@@ -274,6 +282,11 @@ class PushToTalkTransport implements ChatTransport {
         return;
       }
       _emit(UserTranscript(said));
+      if (audio != null && r.turn != null) {
+        unawaited(
+          api.scorePronunciation(sessionId, r.turn!, audio).catchError((_) {}),
+        );
+      }
       if (r.correction != null) _emit(r.correction!);
       _emit(GattoSpeaking(r.replyText!, null));
       if (r.ended) {

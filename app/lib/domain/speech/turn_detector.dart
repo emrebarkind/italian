@@ -11,7 +11,9 @@ class TurnDetector {
     this.minSpeech = const Duration(milliseconds: 300),
     this.endSilence = const Duration(milliseconds: 2200),
     this.noSpeechTimeout = const Duration(seconds: 15),
-    this.maxTurn = const Duration(seconds: 30),
+    // A safety net only: long answers are fine (architecture: never cut
+    // a learner off mid-sentence).
+    this.maxTurn = const Duration(seconds: 60),
   });
 
   /// Louder than this counts as voice.

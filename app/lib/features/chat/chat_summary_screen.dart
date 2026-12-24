@@ -174,37 +174,18 @@ class _SummaryView extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         Center(child: GattoAvatar(mood: mood, size: 96)),
-        if (score != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Conversation score',
-            style: text.titleLarge,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox.square(
-                dimension: 80,
-                child: CircularProgressIndicator(
-                  key: const ValueKey('summary-score'),
-                  value: score / 100,
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHighest,
-                  strokeWidth: 6,
-                ),
-              ),
-              Text('$score', style: text.headlineMedium),
-            ],
-          ),
-          if (summary.scoreReason case final reason?)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(reason, textAlign: TextAlign.center),
+        // Architecture Phase 1: the summary is built from the learner's real
+        // errors, not a general score. The task line is feedback, no number.
+        if (summary.scoreReason case final reason?)
+          Padding(
+            key: const ValueKey('summary-task'),
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              reason,
+              textAlign: TextAlign.center,
+              style: text.titleMedium,
             ),
-        ],
+          ),
         const SizedBox(height: 16),
         Text('Words you used', style: text.titleLarge),
         const SizedBox(height: 8),
@@ -247,8 +228,10 @@ class _SummaryView extends StatelessWidget {
         const SizedBox(height: 24),
         Text('Corrections', style: text.titleLarge),
         const SizedBox(height: 8),
-        if (summary.corrections.isEmpty)
+        if (summary.corrections.isEmpty && summary.primaryError == null)
           const Text('No corrections. Bravissimo!')
+        else if (summary.corrections.isEmpty)
+          const Text('Just the one above to work on.')
         else
           for (final (index, c) in summary.corrections.indexed)
             Card(

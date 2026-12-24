@@ -100,11 +100,11 @@ void main() {
   GattoMood mood(WidgetTester t) =>
       t.widget<GattoStage>(find.byType(GattoStage)).mood;
 
-  testWidgets("a Rome scene is with Signor Marco, the unit's character", (
+  testWidgets("a Rome scene is with Signor Paolo, the unit's character", (
     t,
   ) async {
     await pump(t);
-    expect(find.text('With Signor Marco'), findsOneWidget);
+    expect(find.text('With Signor Paolo'), findsOneWidget);
     expect(find.byKey(const ValueKey('chat-scene-art')), findsOneWidget);
     // Gatto is still the one on the stage.
     expect(find.byType(GattoStage), findsOneWidget);

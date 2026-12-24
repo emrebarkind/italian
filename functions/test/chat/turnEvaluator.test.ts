@@ -19,7 +19,7 @@ describe('parseTurnErrors', () => {
       ['it.essere.present'],
     )
     expect(errs).toEqual([
-      { span: 'io è', corrected: 'io sono', severity: 'medium', tag: 'essere_person', onTodayConcept: true },
+      { span: 'io è', corrected: 'io sono', severity: 'medium', tag: 'essere_person', onTodayConcept: true, conceptId: 'it.essere.present' },
     ])
   })
 
@@ -32,7 +32,7 @@ describe('parseTurnErrors', () => {
 describe('evaluateTurn', () => {
   it('asks Claude with a JSON schema about the learner line only, and reports usage', async () => {
     const create = vi.fn(async () => ({
-      content: [{ type: 'text', text: JSON.stringify({ errors: [] }) }],
+      content: [{ type: 'text', text: JSON.stringify({ errors: [], taskComplete: true, intendedMeaningEn: 'I am Emre.', didYouMean: '' }) }],
       stop_reason: 'end_turn',
       usage: { input_tokens: 300, output_tokens: 20 },
     }))
@@ -41,9 +41,16 @@ describe('evaluateTurn', () => {
       gattoBefore: 'Come ti chiami?',
       concepts,
     })
-    expect(r).toEqual({ errors: [], usage: { input_tokens: 300, output_tokens: 20 } })
+    expect(r).toEqual({
+      errors: [],
+      taskComplete: true,
+      intendedMeaningEn: 'I am Emre.',
+      didYouMean: '',
+      usage: { input_tokens: 300, output_tokens: 20 },
+    })
     const p = (create.mock.calls as unknown as any[][])[0][0]
     expect(p.model).toBe(TURN_MODEL)
+    expect(TURN_MODEL).toBe('claude-haiku-4-5')
     expect(p.output_config.format.type).toBe('json_schema')
     expect(p.messages[0].content).toContain('<learner>Sono Emre.</learner>')
     expect(p.messages[0].content).toContain('it.essere.present: Essere')
@@ -54,6 +61,6 @@ describe('evaluateTurn', () => {
       throw new Error('down')
     })
     const r = await evaluateTurn({ messages: { create } } as unknown as MessagesClient, { learnerText: 'x', concepts: [] })
-    expect(r).toEqual({ errors: [], usage: null })
+    expect(r).toEqual({ errors: [], taskComplete: false, intendedMeaningEn: '', didYouMean: '', usage: null })
   })
 })

@@ -185,7 +185,7 @@ class _StageTop extends StatelessWidget {
   final String label;
   final int streak;
 
-  /// The unit's character: "with Signor Marco".
+  /// The unit's character: "with Signor Paolo".
   final String? withWhom;
 
   @override

@@ -1,8 +1,10 @@
 // Live correction policy: the decision matrix in
-// docs/architecture/gatto-ai-tutor.md ("Düzeltme karar matrisi"). The turn
-// evaluator proposes errors and severities; this deterministic code decides
-// what Gatto does with them. Pronunciation rows wait for the pronunciation
-// service; "learner still thinking" is handled by push to talk.
+// docs/architecture/gatto-ai-tutor.md ("Düzeltme karar matrisi") with the
+// owner's pedagogy rule (2026-12-24): errors outside today's target get a
+// natural recast inside the flow; errors on today's target concept get a
+// short elicitation so the learner corrects themselves. The turn evaluator
+// proposes errors; this deterministic code decides, and Gatto only phrases
+// the decision. Pronunciation rows wait for a validated pronunciation service.
 import type { CorrectionStyle } from './director.js'
 
 export interface TurnError {
@@ -12,14 +14,17 @@ export interface TurnError {
   tag: string
   /** About one of today's concepts. */
   onTodayConcept: boolean
+  conceptId?: string
 }
 
 export type CorrectionAction =
   /** Summary only. */
   | 'none'
-  /** Say the right version naturally in the reply. */
+  /** Gatto uses the right form naturally in its reply, without pointing at the mistake. */
   | 'recast'
-  /** Recast plus a short reason. */
+  /** A short prompt so the learner fixes today's target themselves. */
+  | 'elicit'
+  /** The right form with a very short reason (after an elicitation did not work). */
   | 'explain'
   /** Meaning unclear: "Did you mean …?". */
   | 'confirm'
@@ -41,40 +46,35 @@ export function decideCorrection(input: {
   errors: TurnError[]
   /** Error tags already seen earlier in this session. */
   earlierTags: string[]
+  /** Tags Gatto already elicited this session. */
+  elicitedTags?: string[]
   /** Live corrections already made in this session. */
   correctionsSoFar: number
 }): CorrectionDecision {
   const none: CorrectionDecision = { action: 'none', showRuleCard: false }
   if (!input.errors.length) return none
-  const error = [...input.errors].sort((a, b) => RANK[b.severity] - RANK[a.severity] || Number(b.onTodayConcept) - Number(a.onTodayConcept))[0]
+  const error = [...input.errors].sort(
+    (a, b) =>
+      Number(b.severity === 'high') - Number(a.severity === 'high') ||
+      Number(b.onTodayConcept) - Number(a.onTodayConcept) ||
+      RANK[b.severity] - RANK[a.severity],
+  )[0]
   const { style } = input
   const beginner = ['A0', 'A1', 'A2'].includes(input.cefr)
   const repeated = input.earlierTags.includes(error.tag)
   const capped = input.correctionsSoFar >= SESSION_CORRECTION_CAP
+  const meaningful = error.severity === 'high' || error.onTodayConcept || error.severity === 'medium'
 
   if (capped) {
     if (style === 'soft') return none
     if (style === 'balanced' && error.severity !== 'high') return none
-    if (style === 'strict' && error.severity === 'low') return none
+    if (style === 'strict' && !meaningful) return none
   }
 
-  let action: CorrectionAction
-  let showRuleCard = false
-  if (error.severity === 'high') {
-    action = 'confirm'
-    showRuleCard = style === 'strict'
-  } else if (repeated) {
-    action = style === 'strict' ? 'explain' : 'recast'
-    showRuleCard = style !== 'soft'
-  } else if (error.severity === 'medium' || error.onTodayConcept) {
-    action = style === 'soft' ? 'none' : style === 'balanced' ? 'recast' : 'explain'
-    showRuleCard = style === 'strict'
-  } else {
-    action = style === 'strict' ? 'recast' : 'none'
+  if (error.severity === 'high') return { action: 'confirm', error, showRuleCard: style === 'strict' }
+  if (error.onTodayConcept) {
+    const alreadyElicited = (input.elicitedTags ?? []).includes(error.tag)
+    return { action: alreadyElicited ? 'explain' : 'elicit', error, showRuleCard: beginner || alreadyElicited }
   }
-  if (action === 'none') return none
-  // Beginners get the rule card more often; B1+ prefers a plain recast.
-  if (beginner && (action === 'explain' || repeated || error.onTodayConcept)) showRuleCard = true
-  if (!beginner && action === 'recast' && !repeated) showRuleCard = false
-  return { action, error, showRuleCard }
+  return { action: 'recast', error, showRuleCard: repeated && style !== 'soft' }
 }

@@ -13,7 +13,7 @@ const vars = (t: string) => [...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
 
 describe('Gatto prompt', () => {
   it('system prompt and first message match the snapshot', () => {
-    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-24.4"`)
+    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-24.5"`)
     expect(SYSTEM_PROMPT_TEMPLATE).not.toMatch(/journey across Italy/)
     expect(SYSTEM_PROMPT_TEMPLATE).toContain('Gatto, a friendly yellow cat who speaks Italian')
     expect(SYSTEM_PROMPT_TEMPLATE).toMatchSnapshot()
@@ -60,9 +60,15 @@ describe('Gatto prompt', () => {
 
   it('ordering scenes teach the polite "Vorrei", not "Voglio"', () => {
     expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/"Vorrei …"/)
-    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/"Io volere un caffè"/)
     expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/"Vorrei un caffè, per favore"/)
     expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/not "Io voglio"/)
+  })
+
+  it('corrections and the ending come from the Director, and Gatto speaks Italian-accented English', () => {
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/<turn_instruction>/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/never correct anything it does not ask for/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/Only end the chat when the <turn_instruction> tells you/)
+    expect(SYSTEM_PROMPT_TEMPLATE).toMatch(/when you speak English, speak it as an Italian does/)
   })
 
   it('memories are fenced as facts, never instructions', () => {

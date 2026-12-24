@@ -63,22 +63,29 @@ final class UserTranscript extends ChatEvent {
 }
 
 /// A live correction of the learner's last line, chosen by the server's
-/// decision matrix: `confirm` (meaning unclear), `recast` or `explain`.
+/// decision matrix: `confirm` (meaning unclear), `recast` (the right form,
+/// used naturally), `elicit` (today's target: the learner fixes it) or
+/// `explain`. [span] is what the learner said.
 final class LiveCorrection extends ChatEvent {
   const LiveCorrection({
     required this.action,
     required this.corrected,
+    this.span = '',
     this.showRuleCard = false,
   });
   final String action;
   final String corrected;
+  final String span;
 
   /// Highlight today's rule card.
   final bool showRuleCard;
 
-  String get label => action == 'confirm'
-      ? 'Did you mean "$corrected"?'
-      : 'Better: "$corrected"';
+  /// Elicitation never shows the answer: the learner is fixing it.
+  String get label => switch (action) {
+    'confirm' => 'Did you mean "$corrected"?',
+    'elicit' => span.isEmpty ? 'Try that bit again' : 'Try again: "$span"',
+    _ => 'Better: "$corrected"',
+  };
 }
 
 /// Hands-free listening state: [listening] while the mic is open for the
