@@ -64,7 +64,7 @@ export function day5Draft(): any {
         { box: { x: 0.5, y: 0.1, w: 0.3, h: 0.3 }, correctWordId: 'w_luce', optionWordIds: ['w_mano', 'w_quadro'] },
       ],
     },
-    chat: { giuliaRole: 'A friend', userTask: 'Name three things.', targetPhrases: ['Guarda la luce!'] },
+    chat: { giuliaRole: 'A friend', userTask: 'Name three things.', targetPhrases: ['Guarda la luce!', "C'è un uomo."] },
     cultureNotes: [{ title: 'San Luigi dei Francesi', body: 'A church near Piazza Navona.' }],
   }
 }

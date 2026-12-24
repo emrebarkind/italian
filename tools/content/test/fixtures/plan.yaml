@@ -11,7 +11,13 @@ days:
       - { italian: "l'acqua", english: "water" }
       - { italian: "il conto", english: "the bill" }
       - { italian: "vorrei", english: "I would like" }
-    phrases: ["Vorrei un caffè, per favore.", "Il conto, per favore."]
+    grammarFocus: vorrei + noun
+    notice:
+      question: What comes after "vorrei" each time in the story?
+      rule: '"Vorrei" means "I would like". Put the thing you want straight after it.'
+    patterns:
+      - { italian: "Vorrei un caffè, per favore.", english: "I'd like a coffee, please." }
+      - { italian: "Il conto, per favore.", english: "The bill, please." }
     game: wordMatch
     listenRound: true
     chat:
@@ -26,7 +32,13 @@ days:
       - { italian: "l'uomo", english: "man" }
       - { italian: "la mano", english: "hand" }
       - { italian: "guarda!", english: "look!" }
-    phrases: ["Guarda la luce!"]
+    grammarFocus: c'è / ci sono
+    notice:
+      question: When does the story say "c'è" and when "ci sono"?
+      rule: '"C''è" is for one thing, "ci sono" for several.'
+    patterns:
+      - { italian: "Guarda la luce!", english: "Look at the light!" }
+      - { italian: "C'è un uomo.", english: "There is a man." }
     game: painting
     painting:
       title: The Calling of Saint Matthew

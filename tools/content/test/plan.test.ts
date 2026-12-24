@@ -38,6 +38,9 @@ days:
   - number: 1
     theme: Ciao
     category: Social life
+    grammarFocus: essere
+    notice: {question: Q?, rule: R.}
+    patterns: [{italian: a, english: b}, {italian: c, english: d}]
     targetWords: [{italian: ciao, english: hi, id: w_ciao_ciao}, {italian: grazie, english: thanks}, {italian: piacere, english: nice to meet you}]
     game: wordMatch
     chat: {giuliaRole: Neighbour, userTask: Introduce yourself.}
@@ -54,6 +57,9 @@ days:
   - number: 4
     theme: Il Colosseo
     category: History
+    grammarFocus: essere
+    notice: {question: Q?, rule: R.}
+    patterns: [{italian: a, english: b}, {italian: c, english: d}]
     targetWords: [{italian: a destra, english: right}, {italian: a sinistra, english: left}, {italian: dritto, english: straight}]
     game: painting
     chat: {giuliaRole: Guide, userTask: Ask the way.}
@@ -68,7 +74,10 @@ cefr: A0
 days:
   - number: 1
     theme: T
-    category: C
+    category: Food
+    grammarFocus: essere
+    notice: {question: Q?, rule: R.}
+    patterns: [{italian: a, english: b}, {italian: c, english: d}]
     targetWords: [{italian: il caffè, english: a}, {italian: caffè, english: b}, {italian: x, english: c}]
     game: wordMatch
     chat: {giuliaRole: R, userTask: U}
@@ -79,5 +88,45 @@ days:
   it('fails clearly for a day that is not in the plan', async () => {
     const plan = await loadPlan(FIXTURE_PLAN)
     expect(() => planDay(plan, 9)).toThrow(/day 9/)
+  })
+
+  const day = (fields: string) => `
+region: rome
+cefr: A0
+days:
+  - number: 1
+    theme: Ciao
+    category: Social life
+    targetWords: [{italian: ciao, english: hi}, {italian: grazie, english: thanks}, {italian: piacere, english: nice to meet you}]
+    game: wordMatch
+    chat: {giuliaRole: Neighbour, userTask: Introduce yourself.}
+${fields}`
+  const ok = `    grammarFocus: essere
+    notice: {question: Q?, rule: R.}
+    patterns: [{italian: a, english: b}, {italian: c, english: d}]
+`
+
+  it('accepts a complete learning day', () => {
+    const d = planDay(parsePlan(day(ok)), 1)
+    expect(d.grammarFocus).toBe('essere')
+    expect(d.notice.question).toBe('Q?')
+    expect(d.patterns).toHaveLength(2)
+  })
+
+  it('requires grammarFocus and notice', () => {
+    expect(() => parsePlan(day(ok.replace('    grammarFocus: essere\n', '')))).toThrow(/grammarFocus/)
+    expect(() => parsePlan(day(ok.replace('    notice: {question: Q?, rule: R.}\n', '')))).toThrow(/notice/)
+  })
+
+  it('keeps the notice rule to three sentences', () => {
+    expect(() => parsePlan(day(ok.replace('rule: R.', 'rule: A. B. C. D.')))).toThrow(/rule/)
+  })
+
+  it('needs at least two patterns', () => {
+    expect(() => parsePlan(day(ok.replace(', {italian: c, english: d}', '')))).toThrow(/patterns/)
+  })
+
+  it('rejects categories outside the list, such as Travel', () => {
+    expect(() => parsePlan(day(ok).replace('category: Social life', 'category: Travel'))).toThrow(/category/)
   })
 })

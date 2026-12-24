@@ -1,68 +1,92 @@
-# Milan (A0), 7 days. Drafted for Task 5 (Venice and Amalfi swapped for
-# Naples and Milan on 2026-12-23); the editor confirms themes and the
-# painting file before generating. Word ids must be unique across the
-# dataset (checked by test/plans.test.ts).
+# Milan (A1), 7 days: daily routine and work; frequent irregular verbs and
+# prepositions (curriculum.yaml). Drafted on 2026-12-24 for the learning
+# plan; the editor confirms themes and the painting file before generating.
+# Word ids must be unique across the dataset (test/plans.test.ts).
 region: milan
-cefr: A0
+cefr: A1
 days:
   - number: 1
-    theme: Ciao, Milano!
+    theme: Il primo giorno
     category: Social life
+    grammarFocus: "fare: che lavoro fai?"
+    notice:
+      question: 'How do people in the story ask about someone''s job?'
+      rule: 'Ask "che lavoro fai?" with fare, to do. Answer with "faccio" or "lavoro in".'
+    patterns:
+      - { italian: "Che lavoro fai?", english: "What do you do for work?" }
+      - { italian: "Lavoro in un ufficio in centro.", english: "I work in an office in the centre." }
     targetWords:
       - { italian: "il lavoro", english: "work / job" }
       - { italian: "il collega", english: "colleague" }
-      - { italian: "piacere di conoscerla", english: "pleased to meet you (formal)" }
-      - { italian: "il biglietto da visita", english: "business card" }
       - { italian: "l'ufficio", english: "office" }
-    phrases: ["Piacere di conoscerla.", "Sono qui per lavoro."]
+      - { italian: "fare", english: "to do / to make" }
+      - { italian: "il progetto", english: "project" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A colleague meeting you at an office in Milan
-      userTask: Introduce yourself formally and say you are here for work.
+      giuliaRole: A colleague on your first day at an office in Milan
+      userTask: Introduce yourself and say what work you do.
 
   - number: 2
+    theme: La mia giornata
+    category: Daily life
+    grammarFocus: "andare and venire with a / in"
+    notice:
+      question: 'The story says "vado in ufficio" and "vado a casa". When is it "in" and when "a"?'
+      rule: 'Use "in" with places like ufficio and centro. Use "a" with casa and with cities.'
+    patterns:
+      - { italian: "La mattina vado in ufficio in tram.", english: "In the morning I go to the office by tram." }
+      - { italian: "Vengo a casa alle sette.", english: "I come home at seven." }
+    targetWords:
+      - { italian: "la mattina", english: "morning" }
+      - { italian: "il pomeriggio", english: "afternoon" }
+      - { italian: "andare", english: "to go" }
+      - { italian: "venire", english: "to come" }
+      - { italian: "presto", english: "early" }
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A friend asking about your week
+      userTask: Describe your day, saying where you go in the morning and in the afternoon.
+
+  - number: 3
     theme: L'aperitivo
     category: Food
+    grammarFocus: "volere and potere: vuoi? posso?"
+    notice:
+      question: 'How does the story offer a drink and ask for permission?'
+      rule: 'Offer with "vuoi …?" from volere. Ask for permission with "posso …?" from potere.'
+    patterns:
+      - { italian: "Vuoi un aperitivo?", english: "Do you want an aperitif?" }
+      - { italian: "Posso prendere un'oliva?", english: "Can I take an olive?" }
     targetWords:
       - { italian: "l'aperitivo", english: "aperitif (pre-dinner drink)" }
       - { italian: "il bicchiere", english: "glass" }
       - { italian: "le olive", english: "olives" }
-      - { italian: "il buffet", english: "buffet" }
-      - { italian: "incluso", english: "included" }
-    phrases: ["Due aperitivi, per favore.", "Il buffet è incluso?"]
-    game: wordMatch
-    listenRound: true
-    chat:
-      giuliaRole: A bartender on the Navigli at aperitivo time
-      userTask: Order two drinks and ask if the buffet is included.
-
-  - number: 3
-    theme: Il Duomo
-    category: Sightseeing
-    targetWords:
-      - { italian: "il tetto", english: "roof" }
-      - { italian: "la guglia", english: "spire" }
-      - { italian: "le scale", english: "stairs" }
-      - { italian: "l'ascensore", english: "lift / elevator" }
-      - { italian: "in cima", english: "at the top" }
-    phrases: ["C'è un ascensore?", "Che vista dal tetto!"]
+      - { italian: "volere", english: "to want" }
+      - { italian: "potere", english: "can / to be able to" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A ticket officer at the Duomo rooftop entrance
-      userTask: Ask for one ticket to the roof and whether there is a lift.
+      giuliaRole: A colleague at aperitivo time on the Navigli
+      userTask: Ask your colleague what they would like and offer them a drink.
 
   - number: 4
     theme: L'Ultima Cena
     category: Art
+    grammarFocus: "prepositions of place: al centro, dietro, su"
+    notice:
+      question: 'Where are Jesus and the window in the story? Find the little words that say it.'
+      rule: '"Al centro di" means in the middle of, "dietro" means behind, "su" means on.'
+    patterns:
+      - { italian: "Gesù è al centro della tavola.", english: "Jesus is in the middle of the table." }
+      - { italian: "Dietro c'è una finestra.", english: "Behind there is a window." }
     targetWords:
       - { italian: "la cena", english: "supper (here: the Last Supper)", id: w_ultima_cena }
       - { italian: "la tavola", english: "table (laid for a meal)" }
       - { italian: "il pane spezzato", english: "broken bread" }
       - { italian: "la finestra", english: "window" }
       - { italian: "gli apostoli", english: "apostles" }
-    phrases: ["Guarda la finestra!", "Quanti apostoli!"]
     game: painting
     painting:
       # Public-domain candidate; the editor confirms the exact file and licence.
@@ -72,52 +96,70 @@ days:
       imageSource: https://commons.wikimedia.org/wiki/Category:The_Last_Supper_by_Leonardo_da_Vinci
     chat:
       giuliaRole: A guide at Santa Maria delle Grazie
-      userTask: Name three things you see in the painting.
+      userTask: Describe where the people and things are in the painting.
 
   - number: 5
-    theme: Shopping in centro
-    category: Shopping
+    theme: Il Duomo dall'alto
+    category: History
+    grammarFocus: "salire and uscire (irregular verbs)"
+    notice:
+      question: 'The story says "saliamo" and "usciamo". What do they mean?'
+      rule: 'Salire means to go up, uscire means to go out. Both are irregular, so learn them as you meet them.'
+    patterns:
+      - { italian: "Saliamo sul tetto del Duomo.", english: "We go up onto the Duomo roof." }
+      - { italian: "In cima c'è la Madonnina.", english: "At the top there is the Madonnina." }
     targetWords:
-      - { italian: "la giacca", english: "jacket" }
-      - { italian: "le scarpe", english: "shoes" }
-      - { italian: "la taglia", english: "size (clothes)" }
-      - { italian: "il camerino", english: "fitting room" }
-      - { italian: "provare", english: "to try on" }
-    phrases: ["Posso provare questa giacca?", "Dov'è il camerino?"]
+      - { italian: "il tetto", english: "roof" }
+      - { italian: "la guglia", english: "spire" }
+      - { italian: "le scale", english: "stairs" }
+      - { italian: "in cima", english: "at the top" }
+      - { italian: "la statua", english: "statue" }
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: A shop assistant in a boutique near the Galleria
-      userTask: Ask to try on a jacket in your size and where the fitting room is.
+      giuliaRole: A friend who has just come down from the Duomo roof
+      userTask: Ask what she saw at the top and say what you like most about the Duomo.
 
   - number: 6
-    theme: In metro
-    category: Travel
+    theme: Moda e design
+    category: Leisure
+    grammarFocus: "adjective agreement: elegante, rosso / rossa"
+    notice:
+      question: 'The story says "le scarpe rosse" and "il cappotto rosso". Why do the endings differ?'
+      rule: 'Adjectives match their noun in gender and number. Adjectives in -e, like elegante, only change in the plural.'
+    patterns:
+      - { italian: "Questa giacca è elegante.", english: "This jacket is elegant." }
+      - { italian: "Mi piacciono le scarpe rosse.", english: "I like the red shoes." }
     targetWords:
-      - { italian: "la metropolitana", english: "underground / metro" }
-      - { italian: "il tornello", english: "ticket gate" }
-      - { italian: "cambiare", english: "to change (lines)" }
-      - { italian: "l'uscita", english: "exit" }
-      - { italian: "il tram", english: "tram" }
-    phrases: ["Dove devo cambiare?", "Qual è l'uscita per il Duomo?"]
+      - { italian: "la giacca", english: "jacket" }
+      - { italian: "le scarpe", english: "shoes" }
+      - { italian: "il colore", english: "colour" }
+      - { italian: "elegante", english: "elegant" }
+      - { italian: "provare", english: "to try (on)" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A station attendant at Cadorna metro station
-      userTask: Ask where to change for the Duomo and which exit to take.
+      giuliaRole: A designer friend showing you her studio
+      userTask: Describe clothes you like, with their colour and style.
 
   - number: 7
-    theme: Il risotto
+    theme: Il risotto alla milanese
     category: Food
+    grammarFocus: "present tense with noi: cuciniamo, mettiamo"
+    notice:
+      question: 'How does the cook say "we cook" and "we put"?'
+      rule: 'For "we", verbs end in -iamo: cucinare becomes cuciniamo, mettere becomes mettiamo.'
+    patterns:
+      - { italian: "Cuciniamo il risotto insieme.", english: "We cook the risotto together." }
+      - { italian: "Lo zafferano dà il colore giallo.", english: "Saffron gives the yellow colour." }
     targetWords:
       - { italian: "il risotto", english: "risotto" }
       - { italian: "lo zafferano", english: "saffron" }
       - { italian: "la cotoletta", english: "breaded veal cutlet" }
-      - { italian: "consigliare", english: "to recommend" }
-      - { italian: "il secondo", english: "main course" }
-    phrases: ["Cosa mi consiglia?", "Prendo il risotto allo zafferano."]
+      - { italian: "cucinare", english: "to cook" }
+      - { italian: "il brodo", english: "broth" }
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: A waiter at a traditional Milanese trattoria
-      userTask: Ask for a recommendation and order the saffron risotto.
+      giuliaRole: A friend teaching you to cook risotto at home
+      userTask: Say what you cook at home and ask how to make risotto.

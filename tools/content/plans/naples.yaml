@@ -1,68 +1,92 @@
-# Naples (A0), 7 days. Drafted for Task 5 (Venice and Amalfi swapped for
-# Naples and Milan on 2026-12-23); the editor confirms themes and the
-# painting file before generating. Word ids must be unique across the
-# dataset (checked by test/plans.test.ts).
+# Naples (A2), 7 days: telling what happened, food stories and festivals;
+# passato prossimo and imperfetto (curriculum.yaml). Drafted on 2026-12-24
+# for the learning plan; the editor confirms themes and the painting file
+# before generating. Word ids must be unique across the dataset.
 region: naples
-cefr: A0
+cefr: A2
 days:
   - number: 1
-    theme: Benvenuti a Napoli
+    theme: Il primo giorno a Napoli
     category: Social life
+    grammarFocus: "passato prossimo with avere: ho visto"
+    notice:
+      question: 'The story says "ho visto" and "abbiamo camminato". When did these things happen?'
+      rule: 'For finished past actions, use avere plus the past participle. Visto comes from vedere.'
+    patterns:
+      - { italian: "Oggi ho visto il golfo.", english: "Today I saw the bay." }
+      - { italian: "Abbiamo camminato nei vicoli.", english: "We walked through the alleys." }
     targetWords:
-      - { italian: "benvenuto", english: "welcome" }
       - { italian: "la città", english: "city" }
       - { italian: "il vicolo", english: "alley" }
       - { italian: "il vulcano", english: "volcano" }
       - { italian: "il golfo", english: "gulf / bay" }
-    phrases: ["Benvenuti a Napoli!", "Che bella città!"]
+      - { italian: "visitare", english: "to visit" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A friendly shop owner in the Spanish Quarter of Naples
-      userTask: Say hello, say where you are from and say the city is beautiful.
+      giuliaRole: A friend from Naples calling you in the evening
+      userTask: Tell your friend what you saw and did today.
 
   - number: 2
-    theme: In pizzeria
+    theme: La storia della pizza
     category: Food
+    grammarFocus: "passato prossimo with essere: è nata"
+    notice:
+      question: 'The story says "la pizza è nata". Why "è" and not "ha"?'
+      rule: 'Verbs of birth, movement and change use essere. The participle then matches the subject: nato, nata.'
+    patterns:
+      - { italian: "La margherita è nata a Napoli.", english: "The margherita was born in Naples." }
+      - { italian: "Il pizzaiolo ha messo la pizza nel forno.", english: "The pizzaiolo put the pizza in the oven." }
     targetWords:
       - { italian: "la pizza", english: "pizza" }
       - { italian: "la margherita", english: "margherita pizza" }
       - { italian: "la mozzarella", english: "mozzarella" }
       - { italian: "il forno", english: "oven" }
-      - { italian: "la birra", english: "beer" }
-    phrases: ["Una margherita, per favore.", "Una birra piccola, grazie."]
+      - { italian: "nascere", english: "to be born" }
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: A pizzaiolo at a busy pizzeria in Naples
-      userTask: Order a margherita and a small beer.
+      giuliaRole: A pizzaiolo telling the story of his family's pizzeria
+      userTask: Ask how the pizzeria started and tell him about a great meal you had.
 
   - number: 3
-    theme: Caffè e sfogliatella
-    category: Food
+    theme: Il caffè sospeso
+    category: Traditions
+    grammarFocus: "passato prossimo with essere: sono entrato"
+    notice:
+      question: 'Find "sono entrato" and "ho offerto" in the story. Which verb takes essere?'
+      rule: 'Entrare is movement, so it takes essere. Offrire takes avere.'
+    patterns:
+      - { italian: "Ho offerto un caffè sospeso.", english: "I paid for a coffee for a stranger." }
+      - { italian: "Siamo entrati in un bar antico.", english: "We went into an old café." }
     targetWords:
+      - { italian: "sospeso", english: "paid forward (a coffee left for someone)" }
       - { italian: "la sfogliatella", english: "sfogliatella (shell-shaped pastry)" }
       - { italian: "il babà", english: "rum baba" }
-      - { italian: "sospeso", english: "paid forward (a coffee left for someone)" }
-      - { italian: "zucchero", english: "sugar" }
-      - { italian: "caldo", english: "hot" }
-    phrases: ["Un caffè e una sfogliatella, per favore.", "Senza zucchero, grazie."]
+      - { italian: "offrire", english: "to offer / to treat" }
+      - { italian: "lo zucchero", english: "sugar" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A barista at a historic café near Piazza del Plebiscito
-      userTask: Order a coffee without sugar and a pastry.
+      giuliaRole: A barista explaining the tradition of the caffè sospeso
+      userTask: Tell about a time someone was kind to you.
 
   - number: 4
     theme: Pompei
     category: History
+    grammarFocus: "imperfetto for description: c'era, era"
+    notice:
+      question: 'The story describes the city with "era" and "c''erano". Is it telling events or setting the scene?'
+      rule: 'Use the imperfetto to describe how things were in the past. "Era" means it was, "c''erano" means there were.'
+    patterns:
+      - { italian: "Il cielo era nero.", english: "The sky was black." }
+      - { italian: "C'erano molte persone in strada.", english: "There were many people in the street." }
     targetWords:
       - { italian: "le rovine", english: "ruins" }
       - { italian: "la strada", english: "road / street" }
       - { italian: "il muro", english: "wall" }
       - { italian: "la colonna", english: "column" }
       - { italian: "il fumo", english: "smoke" }
-    phrases: ["Guarda il Vesuvio!", "Che antiche rovine!"]
     game: painting
     painting:
       # Public-domain candidate; the editor confirms the exact file and licence.
@@ -71,53 +95,71 @@ days:
       year: 1833
       imageSource: https://commons.wikimedia.org/wiki/Category:The_Last_Day_of_Pompeii_(Bryullov)
     chat:
-      giuliaRole: A guide at the entrance of Pompeii
-      userTask: Name three things you see in the painting.
+      giuliaRole: A guide at Pompeii, beside a copy of Bryullov's painting
+      userTask: Describe the painting, saying what there was and what people were doing.
 
   - number: 5
-    theme: In Circumvesuviana
-    category: Travel
+    theme: Da bambino
+    category: Family
+    grammarFocus: "imperfetto for habits: giocavo, andavamo"
+    notice:
+      question: 'The grandfather says "giocavo" and "andavamo". Did this happen once or many times?'
+      rule: 'The imperfetto tells what used to happen again and again. "Da bambino giocavo" means as a child I used to play.'
+    patterns:
+      - { italian: "Da bambino giocavo nel cortile.", english: "As a child I used to play in the courtyard." }
+      - { italian: "La domenica andavamo dal nonno.", english: "On Sundays we used to go to Grandpa's." }
     targetWords:
-      - { italian: "il capolinea", english: "end of the line" }
-      - { italian: "la direzione", english: "direction" }
-      - { italian: "il posto", english: "seat" }
-      - { italian: "il ritardo", english: "delay" }
-      - { italian: "libero", english: "free (not taken)" }
-    phrases: ["È libero questo posto?", "Questo treno va in direzione Sorrento?"]
+      - { italian: "il nonno", english: "grandfather" }
+      - { italian: "giocare", english: "to play" }
+      - { italian: "il cortile", english: "courtyard" }
+      - { italian: "la domenica", english: "Sunday / on Sundays" }
+      - { italian: "ricordare", english: "to remember" }
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: A passenger on the Circumvesuviana train to Pompeii
-      userTask: Ask if a seat is free and whether the train goes to Pompeii.
+      giuliaRole: Your friend's grandfather in his kitchen in Naples
+      userTask: Tell him what you used to do on Sundays when you were a child.
 
   - number: 6
-    theme: Al mercato
-    category: Shopping
+    theme: La festa di San Gennaro
+    category: Traditions
+    grammarFocus: "passato prossimo and imperfetto together"
+    notice:
+      question: 'In the story, which verbs tell events and which describe the scene?'
+      rule: 'The passato prossimo tells what happened. The imperfetto describes the scene around it.'
+    patterns:
+      - { italian: "C'era tanta gente alla festa.", english: "There were so many people at the festival." }
+      - { italian: "Abbiamo seguito la processione.", english: "We followed the procession." }
     targetWords:
-      - { italian: "il pesce", english: "fish" }
-      - { italian: "la frutta", english: "fruit" }
-      - { italian: "il chilo", english: "kilo" }
-      - { italian: "maturo", english: "ripe" }
-      - { italian: "il sacchetto", english: "small bag" }
-    phrases: ["Mezzo chilo di pomodorini, per favore.", "Sono maturi?"]
+      - { italian: "la festa", english: "festival / party" }
+      - { italian: "la processione", english: "procession" }
+      - { italian: "il santo", english: "saint" }
+      - { italian: "la folla", english: "crowd" }
+      - { italian: "celebrare", english: "to celebrate" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A loud and cheerful stallholder at the Pignasecca market
-      userTask: Buy half a kilo of fruit and ask if it is ripe.
+      giuliaRole: A neighbour coming back from the festival of San Gennaro
+      userTask: Tell her about a festival you went to, what happened and what it was like.
 
   - number: 7
     theme: Sul lungomare
     category: Leisure
+    grammarFocus: "review: passato prossimo and imperfetto"
+    notice:
+      question: 'Find one verb that tells an event and one that describes the evening.'
+      rule: 'Events take the passato prossimo; descriptions and feelings take the imperfetto.'
+    patterns:
+      - { italian: "Ieri sera abbiamo fatto una passeggiata.", english: "Last night we went for a walk." }
+      - { italian: "Il tramonto era bellissimo.", english: "The sunset was beautiful." }
     targetWords:
       - { italian: "il lungomare", english: "seafront promenade" }
       - { italian: "il tramonto", english: "sunset" }
       - { italian: "la passeggiata", english: "walk / stroll" }
       - { italian: "il castello", english: "castle" }
       - { italian: "a presto", english: "see you soon" }
-    phrases: ["Facciamo una passeggiata?", "A presto, Napoli!"]
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: A new friend walking along the seafront at sunset
-      userTask: Suggest a walk to the castle and say goodbye until next time.
+      giuliaRole: A new friend on the seafront at sunset
+      userTask: Tell your friend about your favourite evening this week and say goodbye.

@@ -13,12 +13,19 @@ days:
       - { italian: "per favore", english: "please" }
       - { italian: "mi chiamo", english: "my name is" }
       - { italian: "piacere", english: "nice to meet you" }
-    phrases: ["Ciao, mi chiamo …", "Piacere!", "Grazie mille!"]
+    grammarFocus: "essere: io sono, tu sei"
+    notice:
+      question: 'How do people in the story say who they are? Find two ways.'
+      rule: '"Mi chiamo" and "sono" both tell your name. "Sono" comes from essere, to be.'
+    patterns:
+      - { italian: "Ciao, mi chiamo Sam.", english: "Hi, my name is Sam." }
+      - { italian: "Piacere!", english: "Nice to meet you!" }
+      - { italian: "Grazie mille!", english: "Thanks a lot!" }
     game: wordMatch
     listenRound: false
     chat:
       giuliaRole: Your new neighbour on the stairs of your building in Rome
-      userTask: Say hello, tell Giulia your name and say thank you.
+      userTask: Say hello, tell your neighbour your name and say thank you.
 
   - number: 2
     theme: Al bar
@@ -29,7 +36,13 @@ days:
       - { italian: "l'acqua", english: "water" }
       - { italian: "il conto", english: "the bill" }
       - { italian: "vorrei", english: "I would like" }
-    phrases: ["Vorrei un caffè, per favore.", "Il conto, per favore."]
+    grammarFocus: "vorrei + un / una"
+    notice:
+      question: 'What comes right after "vorrei" each time in the story?'
+      rule: '"Vorrei" means "I would like". Put "un" before a masculine word and "una" before a feminine one.'
+    patterns:
+      - { italian: "Vorrei un caffè, per favore.", english: "I'd like a coffee, please." }
+      - { italian: "Il conto, per favore.", english: "The bill, please." }
     game: wordMatch
     listenRound: true
     chat:
@@ -37,7 +50,7 @@ days:
       userTask: Order an espresso and a cornetto, then ask for the bill.
 
   - number: 3
-    theme: Campo de' Fiori
+    theme: Al mercato con un'amica
     category: Social life
     targetWords:
       - { italian: "quanto costa?", english: "how much is it?" }
@@ -45,23 +58,36 @@ days:
       - { italian: "la mela", english: "apple" }
       - { italian: "il pomodoro", english: "tomato" }
       - { italian: "due", english: "two" }
-    phrases: ["Quanto costa?", "Due mele, per favore.", "Uno, due, tre…"]
+    grammarFocus: "numbers 0-20 and plurals"
+    notice:
+      question: 'The story says "una mela" and "due mele". What changes when there is more than one?'
+      rule: 'Many feminine words end in -a and change to -e in the plural. Masculine words in -o change to -i.'
+    patterns:
+      - { italian: "Ho comprato due mele.", english: "I bought two apples." }
+      - { italian: "Quanto costa?", english: "How much is it?" }
+      - { italian: "Tre pomodori costano due euro.", english: "Three tomatoes cost two euros." }
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: A friendly stallholder at the Campo de' Fiori market
-      userTask: Ask the price of two things and buy two apples.
+      giuliaRole: Your friend, who meets you after the market
+      userTask: Tell your friend what you bought, how many, and what it cost.
 
   - number: 4
     theme: Il Colosseo
     category: History
     targetWords:
-      - { italian: "dov'è?", english: "where is?" }
-      - { italian: "a destra", english: "on the right" }
-      - { italian: "a sinistra", english: "on the left" }
-      - { italian: "dritto", english: "straight on" }
-      - { italian: "il biglietto", english: "ticket" }
-    phrases: ["Dov'è il Colosseo?", "Sempre dritto!", "Un biglietto, per favore."]
+      - { italian: "c'è", english: "there is" }
+      - { italian: "ci sono", english: "there are" }
+      - { italian: "grande", english: "big" }
+      - { italian: "antico", english: "ancient / old" }
+      - { italian: "la gente", english: "people" }
+    grammarFocus: "c'è / ci sono"
+    notice:
+      question: 'When does the story say "c''è" and when "ci sono"?'
+      rule: 'Use "c''è" for one thing and "ci sono" for more than one.'
+    patterns:
+      - { italian: "C'è un'arena grande.", english: "There is a big arena." }
+      - { italian: "Ci sono tante persone.", english: "There are lots of people." }
     game: painting
     painting:
       # Public-domain candidate; the editor confirms the exact file and licence.
@@ -70,8 +96,8 @@ days:
       year: 1832
       imageSource: https://commons.wikimedia.org/wiki/Category:Colosseum_in_art
     chat:
-      giuliaRole: A tour guide near the Colosseum
-      userTask: Ask the way to the Colosseum and buy one ticket.
+      giuliaRole: A friend on a video call who has never seen the Colosseum
+      userTask: Describe the Colosseum to your friend, saying what there is and what it is like.
 
   - number: 5
     theme: Caravaggio a San Luigi
@@ -82,7 +108,13 @@ days:
       - { italian: "l'uomo", english: "man" }
       - { italian: "la mano", english: "hand" }
       - { italian: "guarda!", english: "look!" }
-    phrases: ["Guarda la luce!", "Che bello!"]
+    grammarFocus: "il, la, l' (definite articles)"
+    notice:
+      question: 'Find "il", "la" and "l''" in the story. Which words follow each one?'
+      rule: 'Masculine words take "il", feminine words take "la". Before a vowel both become "l''".'
+    patterns:
+      - { italian: "Guarda la luce!", english: "Look at the light!" }
+      - { italian: "Che bello!", english: "How beautiful!" }
     game: painting
     painting:
       title: The Calling of Saint Matthew
@@ -102,12 +134,18 @@ days:
       - { italian: "il vino", english: "wine" }
       - { italian: "buono", english: "good, tasty" }
       - { italian: "il cameriere", english: "waiter" }
-    phrases: ["Vorrei la carbonara, per favore.", "È buonissimo!"]
+    grammarFocus: "buono / buona (adjective agreement)"
+    notice:
+      question: 'The story says "buono" and "buona". What decides the ending?'
+      rule: 'Adjectives match their noun: -o for masculine, -a for feminine.'
+    patterns:
+      - { italian: "Vorrei la carbonara, per favore.", english: "I'd like the carbonara, please." }
+      - { italian: "È buonissimo!", english: "It's delicious!" }
     game: wordMatch
     listenRound: false
     chat:
       giuliaRole: A waiter in a small trattoria in Trastevere
-      userTask: Order a dish and a drink, then tell Giulia the food is good.
+      userTask: Order a dish and a drink, then say the food is good.
 
   - number: 7
     theme: La passeggiata a Trastevere
@@ -118,9 +156,16 @@ days:
       - { italian: "andiamo", english: "let's go" }
       - { italian: "bello", english: "beautiful" }
       - { italian: "a domani", english: "see you tomorrow" }
-    phrases: ["Andiamo in piazza!", "Che bella sera!", "Ciao, a domani!"]
+    grammarFocus: "andiamo and basic questions (dove? quando?)"
+    notice:
+      question: 'How do the friends suggest doing something together?'
+      rule: '"Andiamo" means "let''s go". Ask with "dove?" for where and "quando?" for when.'
+    patterns:
+      - { italian: "Andiamo in piazza!", english: "Let's go to the square!" }
+      - { italian: "Che bella sera!", english: "What a lovely evening!" }
+      - { italian: "Ciao, a domani!", english: "Bye, see you tomorrow!" }
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: Your friend Giulia on an evening walk in Trastevere
+      giuliaRole: Your friend on an evening walk in Trastevere
       userTask: Suggest going to the square, say it is beautiful and say goodbye until tomorrow.

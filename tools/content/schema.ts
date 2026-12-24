@@ -3,7 +3,7 @@
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import * as z from 'zod'
 import { MAX_STORY_WORDS, MIN_STORY_WORDS, STORY_MARKER, validateStoryBody } from '../../cms/schemaTypes/storyBody'
-import { wordIdsOf, type Plan, type PlanDay } from './plan'
+import { patternPhrases, wordIdsOf, type Plan, type PlanDay } from './plan'
 
 /** Articles the cms `word.article` field allows; "" means none. */
 export const ARTICLES = ['il', 'lo', 'la', "l'", 'i', 'gli', 'le', 'un', 'uno', 'una', "un'"] as const
@@ -153,7 +153,7 @@ export function checkDraft(d: Draft, ctx: DraftContext): string[] {
   if (!d.chat.userTask.trim()) errors.push('chat.userTask: must not be empty.')
   const norm = (s: string) => s.trim().toLowerCase()
   const phrases = new Set(d.chat.targetPhrases.map(norm))
-  for (const p of ctx.day.phrases) {
+  for (const p of patternPhrases(ctx.day)) {
     if (!phrases.has(norm(p))) errors.push(`chat.targetPhrases: must include the plan phrase "${p}".`)
   }
 
