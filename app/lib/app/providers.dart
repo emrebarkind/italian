@@ -10,6 +10,11 @@ import 'package:material_ui/material_ui.dart'
 import '../data/analytics.dart';
 import '../data/content_repository.dart';
 import '../data/user_repository.dart';
+import '../domain/assessment/level_exam.dart';
+import '../domain/assessment/skill.dart';
+import '../domain/curriculum/cefr.dart';
+import '../domain/curriculum/units.dart';
+import '../domain/assessment/unit_exam.dart';
 import '../domain/content/models.dart';
 import '../domain/time/local_date.dart';
 import '../domain/user/user_profile.dart';
@@ -20,6 +25,7 @@ import '../features/chat/push_to_talk_transport.dart';
 import '../features/onboarding/first_words_scene.dart';
 import '../features/reminders/reminder_scheduler.dart';
 import '../features/story/narration_controller.dart';
+import '../features/writing/writing_api.dart';
 
 /// The signed-in user's repository. Overridden by app/bootstrap.dart after
 /// anonymous sign-in (and in tests with a fake Firestore).
@@ -209,3 +215,60 @@ final latestCorrectionProvider =
           .watch(userRepositoryProvider)
           .latestCorrection(ref.watch(nowProvider)()),
     );
+
+/// The weekly writing feedback callable; tests override it with a fake.
+final writingApiProvider = Provider<WritingApi>(
+  (ref) => FirebaseWritingApi(FirebaseFunctions.instance),
+);
+
+/// When the learner last did the weekly writing (local), or null.
+final lastWritingProvider = StreamProvider<DateTime?>(
+  (ref) => ref.watch(userRepositoryProvider).watchLastWriting(),
+);
+
+/// Every piece of skill evidence the learner has.
+final skillEvidenceProvider = StreamProvider<List<SkillEvidence>>(
+  (ref) => ref.watch(userRepositoryProvider).watchSkillEvidence(),
+);
+
+/// Each skill's level (average of its latest 20 pieces of evidence).
+final skillLevelsProvider = Provider<Map<Skill, double?>>(
+  (ref) => skillLevels(ref.watch(skillEvidenceProvider).value ?? const []),
+);
+
+/// Records skill evidence without ever breaking the screen that earned it.
+Future<void> recordSkillEvidence(WidgetRef ref, SkillEvidence e) async {
+  try {
+    await ref.read(userRepositoryProvider).addSkillEvidence(e);
+  } on Object {
+    // Evidence is best effort: a lost measurement is not worth an error.
+  }
+}
+
+/// A unit's approved exam; fails with ContentNotApproved when there is none.
+/// No automatic retry: "none approved" is an answer, and the screen offers
+/// Retry for real failures.
+final unitExamProvider = FutureProvider.family<UnitExam, String>(
+  retry: (_, _) => null,
+  (ref, unitId) => ref.watch(contentRepositoryProvider).unitExam(unitId),
+);
+
+/// Every unit's kept exam result, keyed by unit id.
+final examResultsProvider = StreamProvider<Map<String, ExamResult>>(
+  (ref) => ref.watch(userRepositoryProvider).watchExamResults(),
+);
+
+/// A level's exam, mixed from the approved exams of every unit at that
+/// level. Fails with ContentNotApproved while one of them is missing.
+final levelExamProvider = FutureProvider.family<UnitExam, Cefr>(
+  retry: (_, _) => null,
+  (ref, level) async {
+    final content = ref.watch(contentRepositoryProvider);
+    final units = courseUnits.where((u) => u.level == level).toList();
+    final exams = [for (final u in units) await content.unitExam(u.id)];
+    if (exams.isEmpty) {
+      throw ContentNotApproved('No units at ${level.label}.');
+    }
+    return buildLevelExam(level, exams);
+  },
+);

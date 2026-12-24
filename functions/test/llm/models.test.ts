@@ -24,11 +24,17 @@ describe('claudeModel (one config for every Claude role)', () => {
   })
 
   it('documents the 5.6 target and switches with one env var per role', () => {
-    expect(TARGET_MODELS).toEqual({ summary: 'claude-sonnet-5-6', translate: 'claude-sonnet-5-6', chat: 'claude-sonnet-5-6' })
+    expect(TARGET_MODELS).toEqual({
+      summary: 'claude-sonnet-5-6',
+      translate: 'claude-sonnet-5-6',
+      chat: 'claude-sonnet-5-6',
+      writingFeedback: 'claude-sonnet-5-6',
+    })
     expect(MODEL_ENV).toEqual({
       summary: 'CLAUDE_MODEL_SUMMARY',
       translate: 'CLAUDE_MODEL_TRANSLATE',
       chat: 'CLAUDE_MODEL_CHAT',
+      writingFeedback: 'CLAUDE_MODEL_WRITING',
     })
     expect(claudeModel('summary', { CLAUDE_MODEL_SUMMARY: 'claude-sonnet-5-6' })).toBe('claude-sonnet-5-6')
     expect(claudeModel('translate', { CLAUDE_MODEL_SUMMARY: 'claude-sonnet-5-6' })).toBe('claude-sonnet-4-6')

@@ -15,9 +15,19 @@ import { DEFAULT_MAX_CALL_SECONDS } from './chat/agentConfig.js'
 import { handlePostCall } from './chat/postCallWebhook.js'
 import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
-import { speak, transcribe } from './voice/openrouter.js'
+import { ALT_STT_MODEL, speak, transcribe } from './voice/openrouter.js'
 import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
-import { createLlmClient, DEFAULT_AWS_REGION, llmProviderFromEnv, llmSecretNames } from './llm/client.js'
+import { cachedSpeak } from './voice/ttsCache.js'
+import { assessPronunciation, warmUp } from './voice/pronunciation.js'
+import { writingFeedback as writingFeedbackCore } from './writing/writingFeedback.js'
+import {
+  createLlmClient,
+  createOpenRouterClaude,
+  DEFAULT_AWS_REGION,
+  llmProviderFromEnv,
+  llmSecretNames,
+  withFallback,
+} from './llm/client.js'
 
 initializeApp()
 
@@ -32,13 +42,18 @@ initializeApp()
 const LLM_PROVIDER = llmProviderFromEnv()
 const AWS_REGION = defineString('AWS_REGION', { default: DEFAULT_AWS_REGION })
 const LLM_SECRETS = new Map(llmSecretNames(LLM_PROVIDER).map((n) => [n, defineSecret(n)]))
-const llmSecrets = [...LLM_SECRETS.values()]
+/** OpenRouter key: push-to-talk speech, and Claude when Bedrock is out of capacity. Server-side only. */
+const OPENROUTER_API_KEY = defineSecret('OPENROUTER_API_KEY')
+const llmSecrets = [...LLM_SECRETS.values(), OPENROUTER_API_KEY]
 const llmClient = () =>
-  createLlmClient({
-    provider: LLM_PROVIDER,
-    awsRegion: AWS_REGION.value(),
-    secret: (name) => LLM_SECRETS.get(name)?.value() ?? '',
-  })
+  withFallback(
+    createLlmClient({
+      provider: LLM_PROVIDER,
+      awsRegion: AWS_REGION.value(),
+      secret: (name) => LLM_SECRETS.get(name)?.value() ?? '',
+    }),
+    OPENROUTER_API_KEY.value() ? createOpenRouterClaude(OPENROUTER_API_KEY.value()) : null,
+  )
 const ELEVENLABS_API_KEY = defineSecret('ELEVENLABS_API_KEY')
 const REVENUECAT_WEBHOOK_AUTH = defineSecret('REVENUECAT_WEBHOOK_AUTH')
 
@@ -53,6 +68,8 @@ const ELEVENLABS_WEBHOOK_SECRET = defineSecret('ELEVENLABS_WEBHOOK_SECRET')
 const ELEVENLABS_AGENT_ID = defineString('ELEVENLABS_AGENT_ID')
 const SANITY_PROJECT_ID = defineString('SANITY_PROJECT_ID')
 const SANITY_DATASET = defineString('SANITY_DATASET', { default: 'production' })
+/** Private OpenPronounce Cloud Run URL; empty turns pronunciation scoring off. */
+const PRONUNCIATION_URL = defineString('PRONUNCIATION_URL', { default: '' })
 const VOICE_USD_PER_MIN = defineString('VOICE_USD_PER_MIN', { default: String(DEFAULT_VOICE_USD_PER_MIN) })
 /**
  * Before the Gatto migration:
@@ -64,8 +81,10 @@ const VOICE_USD_PER_MIN = defineString('VOICE_USD_PER_MIN', { default: String(DE
  */
 const MAX_CALL_SECONDS = defineInt('MAX_CALL_SECONDS', { default: DEFAULT_MAX_CALL_SECONDS })
 
-export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (request) =>
-  createChatSessionCore(
+export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (request) => {
+  // Wake the pronunciation service before the learner's first turn.
+  if (PRONUNCIATION_URL.value()) void warmUp(PRONUNCIATION_URL.value())
+  return createChatSessionCore(
     {
       db: getFirestore(),
       content: new SanityContentSource(SANITY_PROJECT_ID.value(), SANITY_DATASET.value()),
@@ -77,8 +96,8 @@ export const createChatSession = onCall({ secrets: [ELEVENLABS_API_KEY] }, (requ
     },
     request.auth?.uid,
     request.data,
-  ),
-)
+  )
+})
 
 export const flagMessage = onCall((request) =>
   flagMessageCore({ db: getFirestore(), now: () => new Date() }, request.auth?.uid, request.data),
@@ -86,6 +105,15 @@ export const flagMessage = onCall((request) =>
 
 export const translateLine = onCall({ secrets: llmSecrets }, (request) =>
   translateLineCore(
+    { db: getFirestore(), anthropic: llmClient(), now: () => new Date() },
+    request.auth?.uid,
+    request.data,
+  ),
+)
+
+/** Weekly writing feedback: one LLM call per submission (cost logged). */
+export const writingFeedback = onCall({ secrets: llmSecrets, timeoutSeconds: 60, invoker: 'public' }, (request) =>
+  writingFeedbackCore(
     { db: getFirestore(), anthropic: llmClient(), now: () => new Date() },
     request.auth?.uid,
     request.data,
@@ -114,24 +142,28 @@ export const postCallWebhook = onRequest(
   },
 )
 
-/** OpenRouter key for push-to-talk speech (Whisper STT, MAI-Voice TTS). Server-side only. */
-const OPENROUTER_API_KEY = defineSecret('OPENROUTER_API_KEY')
 
 const chatTurnDeps = (): ChatTurnDeps => ({
   db: getFirestore(),
   anthropic: llmClient(),
   speech: {
     transcribe: (audioBase64, format) => transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value() }),
-    speak: (text) => speak({ text, apiKey: OPENROUTER_API_KEY.value() }),
+    transcribeAlt: (audioBase64, format) =>
+      transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value(), model: ALT_STT_MODEL }),
+    pronounce: (audioBase64, format, text) =>
+      PRONUNCIATION_URL.value()
+        ? assessPronunciation({ url: PRONUNCIATION_URL.value(), audioBase64, format, text })
+        : Promise.resolve(null),
+    speak: (text) => cachedSpeak({ db: getFirestore(), speak: (t) => speak({ text: t, apiKey: OPENROUTER_API_KEY.value() }) }, text),
   },
   now: () => new Date(),
 })
 
-export const chatTurn = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 60, invoker: 'public' }, (request) =>
+export const chatTurn = onCall({ secrets: llmSecrets, timeoutSeconds: 60, invoker: 'public' }, (request) =>
   chatTurnCore(chatTurnDeps(), request.auth?.uid, request.data),
 )
 
-export const endChat = onCall({ secrets: [...llmSecrets, OPENROUTER_API_KEY], timeoutSeconds: 120, invoker: 'public' }, (request) =>
+export const endChat = onCall({ secrets: llmSecrets, timeoutSeconds: 120, invoker: 'public' }, (request) =>
   endChatCore(chatTurnDeps(), request.auth?.uid, request.data),
 )
 

@@ -199,6 +199,30 @@ void main() {
     expect(router.state.uri.path, '/today');
   });
 
+  testWidgets('listening to the story, then Done, is listening evidence', (
+    t,
+  ) async {
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('narration-play')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    final ev = (await db.collection('users/u1/skills').get()).docs;
+    expect(ev, hasLength(1));
+    expect(ev.single.data(), containsPair('skill', 'listening'));
+    expect(ev.single.data(), containsPair('score', 1.0));
+    expect(ev.single.data(), containsPair('source', 'story:rome-1'));
+  });
+
+  testWidgets('Done without listening records no evidence', (t) async {
+    await pump(t);
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    expect((await db.collection('users/u1/skills').get()).docs, isEmpty);
+  });
+
   testWidgets('opened without history, the back arrow goes to Today', (
     t,
   ) async {

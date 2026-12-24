@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import 'chat_transport.dart';
 import 'push_to_talk_transport.dart';
 
 /// [TurnApi] over the `chatTurn` and `endChat` callables.
@@ -42,11 +43,26 @@ class FirebaseTurnApi implements TurnApi {
         replyText: m['replyText'] as String?,
         replyAudio: b64 is String && b64.isNotEmpty ? base64Decode(b64) : null,
         ended: m['ended'] == true,
+        correction: _correction(m['correction']),
       );
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'failed-precondition') throw const ChatTimeUp();
       rethrow;
     }
+  }
+
+  static LiveCorrection? _correction(Object? raw) {
+    if (raw is! Map) return null;
+    final action = raw['action'];
+    final corrected = raw['corrected'];
+    if (action is! String || corrected is! String || corrected.isEmpty) {
+      return null;
+    }
+    return LiveCorrection(
+      action: action,
+      corrected: corrected,
+      showRuleCard: raw['showRuleCard'] == true,
+    );
   }
 
   @override
@@ -88,6 +104,11 @@ class RecordVoiceRecorder implements VoiceRecorder {
     unawaited(file.delete().then((_) {}, onError: (_) {}));
     return bytes;
   }
+
+  @override
+  Stream<double> amplitude() => _recorder
+      .onAmplitudeChanged(const Duration(milliseconds: 100))
+      .map((a) => a.current);
 
   @override
   Future<void> dispose() => _recorder.dispose();

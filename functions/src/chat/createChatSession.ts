@@ -4,6 +4,8 @@ import { costDate } from '../cost/constants.js'
 import { freeChatLimitFor } from '../billing/entitlement.js'
 import { DEFAULT_MAX_CALL_SECONDS } from './agentConfig.js'
 import { maxCallSecondsFor } from './sessionLimits.js'
+import { directLesson } from '../learner/director.js'
+import { masteryFromDoc } from './postCallWebhook.js'
 import type { ContentSource } from './content.js'
 import { PUSH_TO_TALK_ADDENDUM } from './pushToTalk.js'
 import {
@@ -158,6 +160,16 @@ export async function createChatSession(
       : []
   })
 
+  // Director (D2): today's choices from the student model.
+  const masterySnap = await db.collection(`users/${uid}/concept_mastery`).limit(200).get()
+  const plan = directLesson({
+    cefr: typeof p.measuredLevel === 'string' ? p.measuredLevel : 'A0',
+    dayConcepts: scenario?.concepts ?? [],
+    mastery: masterySnap.docs.map((d) => ({ ...masteryFromDoc(d.id, d.data(), deps.now()), name: d.get('name') })),
+    userTask: scenario?.userTask,
+    now: deps.now(),
+  })
+
   const ref = db.collection(`users/${uid}/chatSessions`).doc()
   const dynamicVariables = buildDynamicVariables({
     uid,
@@ -172,6 +184,7 @@ export async function createChatSession(
     memories,
     learningGoal: typeof p.goal === 'string' ? p.goal : undefined,
     recentMistakes,
+    plan,
   })
 
   const ceiling = deps.maxCallSeconds ?? DEFAULT_MAX_CALL_SECONDS
@@ -192,6 +205,9 @@ export async function createChatSession(
     userSpoke: false,
     ...(scenario ? { userTask: scenario.userTask } : {}),
     targetWords: sessionTargetWords({ scenario, focusWord }),
+    concepts: scenario?.concepts ?? [],
+    director: plan,
+    cefr: typeof p.measuredLevel === 'string' ? p.measuredLevel : 'A0',
     promptVersion: PROMPT_VERSION,
   }
 

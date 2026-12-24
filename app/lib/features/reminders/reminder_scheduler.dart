@@ -15,6 +15,19 @@ const List<String> gattoReminderLines = [
   'Eccomi! Your cards are ready and I promise they are gentle today.',
 ];
 
+/// The weekly lines with the learner's progress first: concepts due for
+/// review (weakest first) replace the first days' generic lines.
+List<String> progressReminderLines(List<String> dueConcepts) {
+  final lines = [...gattoReminderLines];
+  final named = dueConcepts.take(2).toList();
+  for (var i = 0; i < named.length; i++) {
+    lines[i] = i == 0
+        ? 'Gatto saved ${named[i]} for you: two minutes today and it sticks.'
+        : "${named[i]} is due for a quick review. Ready when you are!";
+  }
+  return lines;
+}
+
 /// Parses "HH:mm".
 TimeOfDay parseReminderTime(String hhmm) {
   final parts = hhmm.split(':');
@@ -103,12 +116,13 @@ class LocalReminderScheduler implements ReminderScheduler {
 /// a null timezone when it cannot be read).
 Future<({bool granted, String? timezone})> applyReminder(
   ReminderScheduler scheduler,
-  String hhmm,
-) async {
+  String hhmm, {
+  List<String> lines = gattoReminderLines,
+}) async {
   var granted = false;
   String? timezone;
   try {
-    granted = await scheduler.schedule(parseReminderTime(hhmm));
+    granted = await scheduler.schedule(parseReminderTime(hhmm), lines: lines);
   } catch (_) {}
   try {
     timezone = await scheduler.localTimezone();

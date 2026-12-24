@@ -78,6 +78,26 @@ describe('createChatSession', () => {
     })
   })
 
+  it('Director: reviews a weak earlier concept and stores the plan', async () => {
+    await db.doc(`users/${uid}/concept_mastery/it.avere.present`).set({
+      name: 'Avere',
+      pKnown: 0.1,
+      attempts: 2,
+      correct: 0,
+      errors: 2,
+      stabilityDays: 1,
+      due: new Date('2026-12-20T00:00:00Z'),
+      recentErrorTags: ['avere_wrong_person'],
+    })
+    const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2', transport: 'push_to_talk' })
+    expect(r.dynamicVariables.review_focus).toBe('- Avere (recent slips: avere_wrong_person)')
+    expect(r.dynamicVariables.correction_style).toMatch(/^Balanced/)
+    expect(r.dynamicVariables.win_condition).toBe('Order an espresso and ask for the bill.')
+    const s = (await db.doc(`users/${uid}/chatSessions/${r.sessionId}`).get()).data()!
+    expect(s.director.reviewConcepts.map((c: { id: string }) => c.id)).toEqual(['it.avere.present'])
+    expect(s.systemPrompt).toContain('- Avere (recent slips: avere_wrong_person)')
+  })
+
   it('requires sign-in', async () => {
     await expect(createChatSession(deps, undefined, { mode: 'free' })).rejects.toMatchObject({
       code: 'unauthenticated',

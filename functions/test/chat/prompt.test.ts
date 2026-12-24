@@ -13,7 +13,7 @@ const vars = (t: string) => [...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
 
 describe('Gatto prompt', () => {
   it('system prompt and first message match the snapshot', () => {
-    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-24.3"`)
+    expect(PROMPT_VERSION).toMatchInlineSnapshot(`"gatto-2026-12-24.4"`)
     expect(SYSTEM_PROMPT_TEMPLATE).not.toMatch(/journey across Italy/)
     expect(SYSTEM_PROMPT_TEMPLATE).toContain('Gatto, a friendly yellow cat who speaks Italian')
     expect(SYSTEM_PROMPT_TEMPLATE).toMatchSnapshot()

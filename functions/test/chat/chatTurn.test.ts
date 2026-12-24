@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CHAT_MODEL, MAX_USER_TURNS, chatTurn, endChat, type ChatTurnDeps } from '../../src/chat/chatTurn.js'
+import { CHAT_MODEL, MAX_USER_TURNS, asrDisagreement, chatTurn, endChat, type ChatTurnDeps } from '../../src/chat/chatTurn.js'
 import type { MessagesClient } from '../../src/chat/summarize.js'
 import { testDb, uniqueUid } from '../support/emulator.js'
 
@@ -68,8 +68,9 @@ describe('chatTurn', () => {
       replyText: 'Perfetto! Un caffè. Altro?',
       replyAudioBase64: 'BwgJ',
       ended: false,
+      correction: null,
     })
-    const req = create.mock.calls[0][0]
+    const req = create.mock.calls.map((c: unknown[]) => c[0] as any).find((p: any) => !p.output_config)
     expect(req.model).toBe(CHAT_MODEL)
     expect(req.system).toBe('You are Gatto.')
     expect(req.messages).toEqual([
@@ -153,6 +154,65 @@ describe('chatTurn', () => {
   })
 })
 
+describe('second ASR (E5)', () => {
+  it('stores how much a second transcript disagrees, without using it', async () => {
+    deps.speech.transcribeAlt = vi.fn(async () => ({ text: 'Io voglio un caffè', seconds: 2, costUsd: 0.0001 }))
+    const r = await chatTurn(deps, uid, { sessionId: 's1', audioBase64: 'QUJD', format: 'm4a' })
+    expect(r.userText).toBe('Io volere un caffè')
+    const ev = (await sessionRef().get()).get('turnEvals')[0]
+    expect(ev.asr).toEqual({ alt: 'Io voglio un caffè', disagreement: 0.25 })
+  })
+
+  it('keeps the turn audio and scores pronunciation only when the chat ends', async () => {
+    deps.speech.pronounce = vi.fn(async () => ({ score: 70, scores: null, reliable: true, mispronounced: [] }))
+    await chatTurn(deps, uid, { sessionId: 's1', audioBase64: 'QUJD', format: 'm4a' })
+    expect(deps.speech.pronounce).not.toHaveBeenCalled()
+    expect((await sessionRef().collection('turnAudio').get()).size).toBe(1)
+    await endChat(deps, uid, { sessionId: 's1' })
+    expect(deps.speech.pronounce).toHaveBeenCalledWith('QUJD', 'm4a', 'Io volere un caffè')
+    const p = (await sessionRef().get()).get('pronunciation')
+    expect(p.turns).toEqual([{ turn: 1, score: 70, scores: null, reliable: true, mispronounced: [] }])
+    expect(p.reliableAverage).toBe(70)
+    expect((await sessionRef().collection('turnAudio').get()).size).toBe(0)
+  })
+
+  it('asrDisagreement is a word error rate', () => {
+    expect(asrDisagreement('Io sono qui', 'io sono qui!')).toBe(0)
+    expect(asrDisagreement('a b c d', 'a x c d')).toBe(0.25)
+    expect(asrDisagreement('', '')).toBe(0)
+  })
+})
+
+describe('live corrections', () => {
+  it('the turn evaluator and the decision matrix add a "did you mean" for a meaning-breaking error', async () => {
+    create.mockImplementation(async (p: any) =>
+      p.output_config
+        ? {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({
+                  errors: [
+                    { span: 'Io volere', corrected: 'Vorrei', severity: 'high', tag: 'infinitive', conceptId: '', confidence: 0.9 },
+                  ],
+                }),
+              },
+            ],
+            stop_reason: 'end_turn',
+            usage: { input_tokens: 100, output_tokens: 20 },
+          }
+        : claudeReply('Un caffè? Certo!'),
+    )
+    const r = await chatTurn(deps, uid, { sessionId: 's1', text: 'Io volere un caffè' })
+    expect(r.replyText).toBe('Un caffè? Certo!')
+    expect(r.correction).toEqual({ action: 'confirm', span: 'Io volere', corrected: 'Vorrei', showRuleCard: false })
+    const s = (await sessionRef().get()).data()!
+    expect(s.liveCorrections).toBe(1)
+    expect(s.turnErrorTags).toEqual(['infinitive'])
+    expect(s.turnEvals).toHaveLength(1)
+  })
+})
+
 describe('endChat', () => {
   it('ends the session once with the turns as transcript and the real duration', async () => {
     await chatTurn(deps, uid, { sessionId: 's1', text: 'Un caffè' })
@@ -175,3 +235,41 @@ describe('endChat', () => {
     expect(await endChat(deps, uid, { sessionId: 's1' })).toEqual({ status: 'empty' })
   })
 })
+
+describe('student model', () => {
+  it('endChat turns concept evidence into concept_mastery', async () => {
+    await sessionRef().update({ concepts: [{ id: 'it.essere.present', name: 'Essere', ruleEn: 'Sono, sei, è.' }] })
+    await chatTurn(deps, uid, { sessionId: 's1', text: 'Io è stanco' })
+    create.mockResolvedValueOnce({
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            score: 60,
+            scoreReason: 'Good effort.',
+            savedPhrases: [],
+            usedWordIds: [],
+            corrections: [],
+            memories: [],
+            errors: [{ span: 'Io è', type: 'grammar', tag: 'essere_wrong_person', severity: 'medium', confidence: 0.9 }],
+            primaryError: null,
+            conceptUpdates: [
+              { conceptId: 'it.essere.present', outcome: 'error', evidence: 'Io è stanco', errorTag: 'essere_wrong_person' },
+            ],
+          }),
+        },
+      ],
+      stop_reason: 'end_turn',
+      usage: { input_tokens: 10, output_tokens: 10 },
+    })
+    await endChat(deps, uid, { sessionId: 's1' })
+    const m = (await db.doc(`users/${uid}/concept_mastery/it.essere.present`).get()).data()!
+    expect(m.errors).toBe(1)
+    expect(m.pKnown).toBeLessThan(0.2)
+    expect(m.recentErrorTags).toEqual(['essere_wrong_person'])
+    expect(m.lastSessionId).toBe('s1')
+    const ev = await db.collection(`users/${uid}/concept_evidence`).get()
+    expect(ev.docs.map((d) => d.get('outcome'))).toEqual(['error'])
+  })
+})
+

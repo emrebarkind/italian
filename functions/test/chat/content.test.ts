@@ -10,6 +10,10 @@ describe('SanityContentSource', () => {
       ok({
         result: {
           grammarFocus: "c'è / ci sono",
+          concepts: [
+            { id: 'it.essere.present', name: 'Essere', ruleEn: 'Sono, sei, è.' },
+            { id: 'bad' },
+          ],
           chat: {
             gattoRole: 'Barista',
             userTask: 'Order',
@@ -32,7 +36,8 @@ describe('SanityContentSource', () => {
     expect(s?.gattoRole).toBe('Barista')
     expect(s?.grammarFocus).toBe("c'è / ci sono")
     expect(q).toContain('grammarFocus')
-    expect(q.match(/status == "approved"/g)?.length).toBe(4)
+    expect(q.match(/status == "approved"/g)?.length).toBe(5)
+    expect(s?.concepts).toEqual([{ id: 'it.essere.present', name: 'Essere', ruleEn: 'Sono, sei, è.' }])
   })
 
   it('returns null when nothing approved exists', async () => {

@@ -32,6 +32,10 @@ Paths are relative to `tools/content/`. `--force` re-narrates documents that alr
 - `narrate` reads the published day document and its referenced story and words, and narrates only those whose published status is `approved`. It sends their text to ElevenLabs (`POST /v1/text-to-speech/{voice_id}/with-timestamps`, model `eleven_multilingual_v2`) and uploads the mp3 to Sanity. It never changes a published document: it writes `audio` (and, for stories, `alignment`: word-start character offsets in the story's surface text, `[[id|surface]]` markers replaced by their surface text, with start times in seconds) onto `drafts.<id>`, copying the published document when no draft exists. Only those two fields change. Listen in Studio and publish to release the audio. Documents whose draft has different text are skipped. A dry run (no `--yes`) needs no ElevenLabs keys.
 - Each run appends its token and character costs to `tools/content/runs/<yyyy-mm-dd>.json` (gitignored).
 
+## Hand-written drafts
+
+`drafts/` holds content written by hand (no LLM), e.g. `drafts/unit-exam-rome.json`, the Rome unit exam. An editor writes it to Sanity as a draft with `npm run editor -- put --file drafts/unit-exam-rome.json`, then sets its region in Studio. The app shows the exam only after the owner approves it and its story is narrated.
+
 ## Plan file
 
 One YAML file per unit, e.g. `plans/rome.yaml`. Gatto teaches; days never set tourist tasks (tickets, directions, shopping deals):

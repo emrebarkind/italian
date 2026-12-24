@@ -7,13 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/user_repository.dart';
+import '../../domain/assessment/skill.dart';
+import '../../domain/cards/prioritize.dart';
 import '../../domain/cards/sm2.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
 import '../journey/journey_progress.dart';
-import '../me/region_stamp.dart';
 import '../story/narration_controller.dart';
 import '../../domain/content/models.dart';
 
@@ -45,7 +46,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
   bool _finished = false;
   bool _celebrate = false;
   int _streak = 0;
-  bool _romeStamp = false;
+  bool _romeFinished = false;
 
   @override
   void initState() {
@@ -76,12 +77,19 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     final due = dueToday([for (final c in stored) c.schedule], now);
     bool isPattern(StoredCard c) =>
         c.kind == CardKind.pattern && c.front != null && c.back != null;
+    // Adaptive order: frequent mistakes, then the weakest skill's cards.
+    final evidence = await _skillEvidence();
+    final ordered = prioritizeDue(
+      [for (final s in due) byId[s.cardId]!],
+      weakest: weakestSkill(skillLevels(evidence)),
+      errorCounts: errorCountsOf(stored),
+    );
     final items = <_Item>[
-      for (final s in due)
-        if (isPattern(byId[s.cardId]!))
-          (card: byId[s.cardId]!, word: null)
-        else if (words[s.cardId] != null)
-          (card: byId[s.cardId]!, word: words[s.cardId]!),
+      for (final c in ordered)
+        if (isPattern(c))
+          (card: c, word: null)
+        else if (words[c.schedule.cardId] != null)
+          (card: c, word: words[c.schedule.cardId]!),
     ];
     // A due card whose word did not load must not look like "nothing due":
     // that would complete the day without a review. But once every day
@@ -100,6 +108,19 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       _queue = items;
       _phase = _Phase.reviewing;
     });
+  }
+
+  /// Skill evidence for the adaptive order; none when it cannot load.
+  Future<List<SkillEvidence>> _skillEvidence() async {
+    try {
+      return await ref
+          .read(userRepositoryProvider)
+          .watchSkillEvidence()
+          .first
+          .timeout(const Duration(seconds: 3));
+    } on Object {
+      return const [];
+    }
   }
 
   void _grade(ReviewGrade grade) {
@@ -180,7 +201,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       _finished = true;
       _celebrate = dayId != null && !already;
       _streak = streak;
-      _romeStamp = stamp;
+      _romeFinished = stamp;
     });
   }
 
@@ -273,7 +294,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
         body = _celebrate
             ? _Celebration(
                 streak: _streak,
-                romeStamp: _romeStamp,
+                romeFinished: _romeFinished,
                 onContinue: _leave,
               )
             : Center(
@@ -559,12 +580,12 @@ class _ImagePlaceholder extends StatelessWidget {
 class _Celebration extends StatelessWidget {
   const _Celebration({
     required this.streak,
-    required this.romeStamp,
+    required this.romeFinished,
     required this.onContinue,
   });
 
   final int streak;
-  final bool romeStamp;
+  final bool romeFinished;
   final VoidCallback onContinue;
 
   @override
@@ -579,17 +600,10 @@ class _Celebration extends StatelessWidget {
           children: [
             const GattoAvatar(mood: GattoMood.happy, size: 140, animate: false),
             const SizedBox(height: 16),
-            if (romeStamp) ...[
-              const RegionStamp(
-                regionId: 'rome',
-                label: 'Rome',
-                earned: true,
-                size: 120,
-              ),
-              const SizedBox(height: 16),
+            if (romeFinished) ...[
               Text(
-                "Complimenti! You finished Rome. Rome's stamp is on your "
-                'course map!',
+                "Complimenti! You finished Rome's seven days. "
+                'Pass the Rome exam to earn its stamp.',
                 style: text.titleLarge,
                 textAlign: TextAlign.center,
               ),

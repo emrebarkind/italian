@@ -78,6 +78,10 @@ const askLevel = ScriptLine(
   'level',
   "Let's see which words you already know. Careful: a few are invented, and they only look Italian!",
 );
+const askGrammar = ScriptLine(
+  'grammar',
+  'Two quick ones about grammar. Pick the word that fits.',
+);
 const askMinutes = ScriptLine(
   'minutes',
   'How much time can you give me each day?',

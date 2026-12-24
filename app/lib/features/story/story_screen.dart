@@ -8,6 +8,7 @@ import '../../app/progress_retry.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/card_helpers.dart';
+import '../../domain/assessment/skill.dart';
 import '../../domain/content/models.dart';
 import '../../domain/content/story_markup.dart';
 import '../../domain/progress/daily_flow.dart';
@@ -106,6 +107,9 @@ class _StoryViewState extends ConsumerState<_StoryView> {
   NarrationPlayer? _wordPlayer;
   bool _showTranslation = false;
   bool _playing = false;
+
+  /// The narration was played: finishing the story is listening evidence.
+  bool _listened = false;
   StreamSubscription<bool>? _playingSub;
 
   @override
@@ -146,6 +150,7 @@ class _StoryViewState extends ConsumerState<_StoryView> {
         await n.pause();
       } else {
         await n.play(widget.story.audioUrl!);
+        _listened = true;
       }
     } catch (_) {
       _audioUnavailable();
@@ -232,6 +237,19 @@ class _StoryViewState extends ConsumerState<_StoryView> {
           .read(userRepositoryProvider)
           .markStepDone(widget.dayId, FlowStep.listen),
     );
+    if (_listened) {
+      unawaited(
+        recordSkillEvidence(
+          ref,
+          SkillEvidence(
+            skill: Skill.listening,
+            score: 1,
+            at: ref.read(nowProvider)(),
+            source: 'story:${widget.dayId}',
+          ),
+        ),
+      );
+    }
     context.go('/today');
   }
 

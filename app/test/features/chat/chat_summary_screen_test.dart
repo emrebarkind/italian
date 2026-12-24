@@ -1,3 +1,4 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
+import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
 import 'package:viaggio/features/chat/chat_summary_screen.dart';
 import 'package:viaggio/features/gatto/gatto_avatar.dart';
@@ -16,7 +18,7 @@ void main() {
 
   setUp(() => api = FakeChatApi());
 
-  Future<void> pump(WidgetTester t) async {
+  Future<void> pump(WidgetTester t, {UserRepository? repo}) async {
     final router = GoRouter(
       initialLocation: '/chat/summary/s1',
       routes: [
@@ -30,7 +32,11 @@ void main() {
     );
     await t.pumpWidget(
       ProviderScope(
-        overrides: [chatApiProvider.overrideWithValue(api)],
+        overrides: [
+          chatApiProvider.overrideWithValue(api),
+          if (repo != null) userRepositoryProvider.overrideWithValue(repo),
+          nowProvider.overrideWithValue(() => DateTime(2026, 12, 24, 9)),
+        ],
         child: MaterialApp.router(
           theme: buildTheme(RegionPalette.rome),
           routerConfig: router,
@@ -179,5 +185,27 @@ void main() {
         );
     await t.pump();
     expect(find.byKey(const ValueKey('summary-did-you-mean')), findsNothing);
+  });
+
+  testWidgets('a scored summary is speaking evidence (score / 100)', (t) async {
+    final db = FakeFirebaseFirestore();
+    await pump(
+      t,
+      repo: UserRepository(firestore: db, uid: 'u1'),
+    );
+    api
+        .session('s1')
+        .add(
+          ChatSessionDoc.fromMap({
+            'status': 'ended',
+            'summary': {'score': 80, 'scoreReason': 'Bravo!'},
+          }),
+        );
+    await t.pump();
+    await t.pump();
+    final ev = (await db.collection('users/u1/skills').get()).docs.single;
+    expect(ev.data(), containsPair('skill', 'speaking'));
+    expect(ev.data(), containsPair('score', 0.8));
+    expect(ev.data(), containsPair('source', 'chat:s1'));
   });
 }
