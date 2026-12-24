@@ -520,6 +520,46 @@ void main() {
     expect(find.byKey(const ValueKey('chat-see-scenes')), findsNothing);
   });
 
+  testWidgets('with only played scenes the minute limit leads to no other '
+      'limit', (t) async {
+    api.limitReached = true;
+    await finishRome();
+    for (var n = 1; n <= 7; n++) {
+      await repo.markStepDone('rome-$n', FlowStep.use);
+    }
+    await pump(t, location: '/chat', lessonDone: false);
+    expect(find.textContaining('neighbourhood'), findsNothing);
+    expect(
+      find.text(
+        "Today's free chat minutes are used up. "
+        'Come back tomorrow and we can talk again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('chat-see-scenes')), findsNothing);
+    expect(find.byKey(const ValueKey('chat-to-course')), findsNothing);
+    await tapKey(t, 'chat-back');
+    expect(find.text('at /speak'), findsOneWidget);
+  });
+
+  testWidgets('with a lesson to play the minute limit suggests it', (t) async {
+    api.limitReached = true;
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 20));
+    await repo.markStepDone('rome-1', FlowStep.use);
+    await pump(t, location: '/chat', lessonDone: false);
+    expect(
+      find.text(
+        "Today's free chat minutes are used up. "
+        'Come back tomorrow, or go on with your lesson.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('chat-see-scenes')), findsNothing);
+    expect(find.byKey(const ValueKey('chat-back')), findsOneWidget);
+    await tapKey(t, 'chat-to-course');
+    expect(find.text('at /course'), findsOneWidget);
+  });
+
   testWidgets('leaving a chat with no history goes to Speak', (t) async {
     api.limitReached = true;
     await pump(t, location: '/chat', lessonDone: false);
@@ -798,8 +838,13 @@ void main() {
     });
 
     testWidgets('typed: three accepted lines are enough', (t) async {
+      transport.acceptsText = true;
       await pump(t, micGranted: false);
-      speak(3);
+      for (final line in ['Buongiorno', 'Mi chiamo Emre', 'Grazie']) {
+        await t.enterText(find.byKey(const ValueKey('chat-text-field')), line);
+        await tapKey(t, 'chat-send');
+      }
+      expect(transport.sent, ['Buongiorno', 'Mi chiamo Emre', 'Grazie']);
       await tapKey(t, 'chat-end');
       expect(await doneSteps(), contains('use'));
     });

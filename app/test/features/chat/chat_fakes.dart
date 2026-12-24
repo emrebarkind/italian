@@ -9,6 +9,9 @@ class FakeChatTransport implements ChatTransport {
   final _events = StreamController<ChatEvent>.broadcast(sync: true);
   final started = <ChatSessionInfo>[];
   final sent = <String>[];
+
+  /// Answers every typed line like a server that accepts it.
+  bool acceptsText = false;
   final micChanges = <bool>[];
   int endCalls = 0;
 
@@ -29,7 +32,12 @@ class FakeChatTransport implements ChatTransport {
   Future<void> setMicMuted(bool muted) async => micChanges.add(muted);
 
   @override
-  Future<void> sendText(String text) async => sent.add(text);
+  Future<void> sendText(String text) async {
+    sent.add(text);
+    if (!acceptsText) return;
+    emit(UserTranscript(text));
+    emit(const GattoSpeaking('Bene!', null));
+  }
 
   @override
   Future<void> end() async {

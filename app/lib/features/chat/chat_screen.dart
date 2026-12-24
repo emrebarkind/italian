@@ -29,8 +29,9 @@ import '../paywall/paywall_attributes.dart';
 import 'chat_api.dart';
 import 'chat_transport.dart';
 
-/// Leaves a conversation: back to the screen that opened it, else to Speak.
-void _leaveChat(BuildContext context) =>
+/// Leaves a conversation or its summary: back to the screen that opened it,
+/// else to Speak.
+void leaveChat(BuildContext context) =>
     context.canPop() ? context.pop() : context.go('/speak');
 
 /// Voice (or typed) conversation with Gatto.
@@ -171,7 +172,7 @@ class _BackButton extends StatelessWidget {
         backgroundColor: Colors.black.withValues(alpha: 0.28),
         foregroundColor: Colors.white,
       ),
-      onPressed: () => _leaveChat(context),
+      onPressed: () => leaveChat(context),
       icon: const Icon(CupertinoIcons.chevron_down, size: 20),
     ),
   );
@@ -523,17 +524,19 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     }
   }
 
+  static bool _lessonToPlay(Map<String, DayProgress> days, DateTime now) =>
+      hasLessonToPlay(
+        regionAvailability(regionId: 'rome', progress: days, now: now),
+      );
+
   Future<void> _keepStreak(DateTime endedAt) async {
     final progress = _progress.read();
     final days = progress.value;
     // Unknown progress: there may be a lesson to play, so do not guess.
     if (days == null || progress.hasError) return;
-    final lessonToPlay = hasLessonToPlay(
-      regionAvailability(regionId: 'rome', progress: days, now: endedAt),
-    );
     if (!conversationKeepsStreak(
       learnerTurns: _learnerTurns,
-      lessonToPlay: lessonToPlay,
+      lessonToPlay: _lessonToPlay(days, endedAt),
     )) {
       return;
     }
@@ -560,7 +563,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       if (s != null) {
         _finish(s.sessionId);
       } else {
-        _leaveChat(context);
+        leaveChat(context);
       }
       return;
     }
@@ -703,7 +706,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
     final back = (
       key: const ValueKey('chat-back'),
       label: 'Back',
-      onPressed: () => _leaveChat(context),
+      onPressed: () => leaveChat(context),
     );
     if (widget.mode == ChatMode.daily) {
       return _Notice(
@@ -724,22 +727,37 @@ class _ChatViewState extends ConsumerState<_ChatView> {
       );
     }
     final used = _limitMessage ?? "Today's free chat minutes are used up.";
+    // Only a scene not played yet: replays have a daily limit of their own,
+    // so promising one could send the learner from limit to limit.
     final scenes = ref.watch(courseScenesProvider).value ?? const [];
-    final open = scenes.any((s) => s.access != SceneAccess.locked);
-    return _Notice(
-      key: key,
-      text: open
-          ? '$used Your scenes in the neighbourhood are still open.'
-          : '$used Come back tomorrow and we can talk again.',
-      actions: [
-        if (open)
+    if (scenes.any((s) => s.access == SceneAccess.fresh)) {
+      return _Notice(
+        key: key,
+        text: '$used Your scenes in the neighbourhood are still open.',
+        actions: [
           (
             key: const ValueKey('chat-see-scenes'),
             label: 'See the scenes',
             onPressed: () => context.go('/speak'),
-          )
-        else
-          back,
+          ),
+        ],
+      );
+    }
+    final days = ref.watch(daysProgressProvider).value;
+    final lesson = days != null && _lessonToPlay(days, _now());
+    return _Notice(
+      key: key,
+      text: lesson
+          ? '$used Come back tomorrow, or go on with your lesson.'
+          : '$used Come back tomorrow and we can talk again.',
+      actions: [
+        if (lesson)
+          (
+            key: const ValueKey('chat-to-course'),
+            label: 'Go to Course',
+            onPressed: () => context.go('/course'),
+          ),
+        back,
       ],
     );
   }

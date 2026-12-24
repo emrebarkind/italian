@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,6 +125,46 @@ void main() {
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(find.text('at /speak'), findsOneWidget);
+  });
+
+  testWidgets('Continue returns to the screen the chat was opened from', (
+    t,
+  ) async {
+    for (final origin in ['/story', '/speak']) {
+      final router = GoRouter(
+        initialLocation: origin,
+        routes: [
+          GoRoute(path: '/story', builder: (_, _) => const Text('at /story')),
+          GoRoute(path: '/speak', builder: (_, _) => const Text('at /speak')),
+          GoRoute(path: '/chat', builder: (_, _) => const Text('at /chat')),
+          GoRoute(
+            path: '/chat/summary/:sessionId',
+            builder: (_, s) =>
+                ChatSummaryScreen(sessionId: s.pathParameters['sessionId']!),
+          ),
+        ],
+      );
+      await t.pumpWidget(
+        ProviderScope(
+          key: ValueKey(origin),
+          overrides: [chatApiProvider.overrideWithValue(api)],
+          child: MaterialApp.router(
+            theme: buildTheme(RegionPalette.rome),
+            routerConfig: router,
+          ),
+        ),
+      );
+      unawaited(router.push('/chat'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      unawaited(router.pushReplacement('/chat/summary/s1'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Continue'));
+      await t.pumpAndSettle();
+      expect(find.text('at $origin'), findsOneWidget);
+      expect(router.canPop(), isFalse);
+    }
   });
 
   testWidgets('times out after ~20 s with a Continue button', (t) async {
