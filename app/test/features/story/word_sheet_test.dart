@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/domain/content/models.dart';
@@ -56,7 +57,34 @@ void main() {
   testWidgets('no article: plain word; no audio: no play button', (t) async {
     await pump(t, noun.copyNoArticle());
     expect(find.text('caffè'), findsOneWidget);
-    expect(find.byIcon(Icons.volume_up_outlined), findsNothing);
+    expect(find.byIcon(CupertinoIcons.speaker_2), findsNothing);
+  });
+
+  testWidgets('a chunk around the word is shown under it, with Save phrase', (
+    t,
+  ) async {
+    var saved = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WordSheet(
+            word: noun,
+            onAddToCards: () {},
+            onAskGatto: () {},
+            chunk: const LessonPattern(
+              italian: 'Un caffè, per favore.',
+              english: 'A coffee, please.',
+            ),
+            onSaveChunk: () => saved++,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('il caffè'), findsOneWidget);
+    expect(find.text('Un caffè, per favore.'), findsOneWidget);
+    expect(find.text('A coffee, please.'), findsOneWidget);
+    await t.tap(find.text('Save phrase'));
+    expect(saved, 1);
   });
 
   testWidgets('buttons fire their callbacks', (t) async {
@@ -70,7 +98,7 @@ void main() {
     );
     await t.tap(find.text('Add to cards'));
     await t.tap(find.text('Ask Gatto'));
-    await t.tap(find.byIcon(Icons.volume_up_outlined));
+    await t.tap(find.byIcon(CupertinoIcons.speaker_2));
     expect([add, ask, play], [1, 1, 1]);
   });
 }

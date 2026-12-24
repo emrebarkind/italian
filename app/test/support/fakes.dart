@@ -24,6 +24,7 @@ class FakeContentRepository implements ContentRepository {
     this.wordsWithoutMedia = false,
     this.withNotice = false,
     this.withBridge = true,
+    this.patterns,
     this.exam,
     Set<int>? failDays,
     Set<int>? notApprovedDays,
@@ -44,6 +45,9 @@ class FakeContentRepository implements ContentRepository {
 
   /// With [withNotice], keeps the fixture's Notice bridge too.
   final bool withBridge;
+
+  /// The day's patterns, whatever [withNotice] says.
+  final List<LessonPattern>? patterns;
 
   /// The approved unit exam; null means none is approved.
   final UnitExam? exam;
@@ -119,7 +123,7 @@ class FakeContentRepository implements ContentRepository {
       grammarFocus: withNotice ? base.grammarFocus : null,
       notice: withNotice ? base.notice : null,
       bridge: withNotice && withBridge ? base.bridge : null,
-      patterns: withNotice ? base.patterns : const [],
+      patterns: patterns ?? (withNotice ? base.patterns : const []),
     );
   }
 }

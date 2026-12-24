@@ -5,6 +5,8 @@ import 'package:just_audio/just_audio.dart';
 import '../../domain/content/models.dart';
 import '../../domain/content/story_reading.dart';
 
+export '../../domain/content/story_reading.dart' show sentenceStarts;
+
 /// The slice of an audio player the story screen needs. Tests fake it so no
 /// platform channel is touched.
 abstract class NarrationPlayer {
@@ -52,23 +54,6 @@ class JustAudioNarrationPlayer implements NarrationPlayer {
 
   @override
   Future<void> dispose() => _player.dispose();
-}
-
-/// Character offsets where each sentence starts. Sentences end at `.`, `!`
-/// or `?`; the next one starts at the first non-space character after it.
-List<int> sentenceStarts(String text) {
-  final starts = <int>[];
-  var atStart = true;
-  for (var i = 0; i < text.length; i++) {
-    final ch = text[i];
-    final isSpace = ch.trim().isEmpty;
-    if (atStart && !isSpace) {
-      starts.add(i);
-      atStart = false;
-    }
-    if (ch == '.' || ch == '!' || ch == '?') atStart = true;
-  }
-  return starts;
 }
 
 /// Speeds the learner can pick. just_audio keeps the pitch natural.
