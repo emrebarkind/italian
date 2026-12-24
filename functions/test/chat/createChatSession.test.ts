@@ -179,43 +179,100 @@ describe('createChatSession', () => {
     await db.doc(`users/${uid}/chatSessions/${sessionId}`).update({ userSpoke: true })
   }
 
-  async function finishChatStep(dayId = 'rome-2') {
-    await db.doc(`users/${uid}/days/${dayId}`).set({ doneSteps: ['game', 'story', 'chat'] }, { merge: true })
+  async function finishScene(dayId = 'rome-2', step = 'use') {
+    await db.doc(`users/${uid}/days/${dayId}`).set({ doneSteps: ['game', 'story', step] }, { merge: true })
   }
 
-  it('daily: never capped while the chat step is not done, even after many spoken sessions', async () => {
-    for (let i = 0; i < 5; i++) {
-      const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
-      await markSpoke(r.sessionId)
-    }
-    await expect(createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })).resolves.toBeTruthy()
+  const daily = (dayId = 'rome-2', d = deps) =>
+    createChatSession(d, uid, { mode: 'daily', dayId, transport: 'push_to_talk' })
+
+  async function spokenSessions(count: number, dayId = 'rome-2') {
+    for (let i = 0; i < count; i++) await markSpoke((await daily(dayId)).sessionId)
+  }
+
+  const refused = {
+    code: 'resource-exhausted',
+    message: "You've played this a lot today. Talk with Gatto, or come back tomorrow.",
+  }
+
+  // Istanbul is already on 2026-12-23 after 21:00Z.
+  const tomorrow = () => ({ ...deps, now: () => new Date('2026-12-22T22:00:00Z') })
+
+  it('daily: stores whether the session replays a played scene; free chat never does', async () => {
+    const stored = async (id: string) => (await db.doc(`users/${uid}/chatSessions/${id}`).get()).get('replay')
+    expect(await stored((await daily()).sessionId)).toBe(false)
+    await finishScene()
+    expect(await stored((await daily()).sessionId)).toBe(true)
+    expect(await stored((await createChatSession(deps, uid, { mode: 'free' })).sessionId)).toBe(false)
+  })
+
+  it.each(['use', 'chat'])('daily replays: with "%s" done, the fourth spoken replay of the day is refused', async (step) => {
+    await finishScene('rome-2', step)
+    await spokenSessions(3)
+    await expect(daily()).rejects.toMatchObject(refused)
+    // Free chat (minutes-based) is still available.
+    await expect(createChatSession(deps, uid, { mode: 'free' })).resolves.toBeTruthy()
+    await expect(daily('rome-2', tomorrow())).resolves.toBeTruthy()
+  })
+
+  it('daily replays: the attempts that finished the scene do not count as replays', async () => {
+    await spokenSessions(2)
+    await finishScene()
+    await spokenSessions(3)
+    await expect(daily()).rejects.toMatchObject(refused)
   })
 
   it('daily replays: sessions where the learner never spoke do not count', async () => {
-    await finishChatStep()
-    for (let i = 0; i < 5; i++) {
-      await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
-    }
-    await expect(createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })).resolves.toBeTruthy()
+    await finishScene()
+    for (let i = 0; i < 5; i++) await daily()
+    await expect(daily()).resolves.toBeTruthy()
   })
 
-  it('daily replays: at most 3 spoken sessions per scene and local date once the step is done', async () => {
-    await finishChatStep()
-    for (let i = 0; i < 3; i++) {
-      const r = await createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' })
-      await markSpoke(r.sessionId)
-    }
-    await expect(
-      createChatSession(deps, uid, { mode: 'daily', dayId: 'rome-2' }),
-    ).rejects.toMatchObject({
-      code: 'resource-exhausted',
-      message: "You've practised this scene a lot today — try free chat or come back tomorrow.",
+  describe('across scenes', () => {
+    beforeEach(async () => {
+      const scenario = (await content.dailyScenario('rome-2'))!
+      deps.content = { ...content, dailyScenario: async () => scenario }
+      for (const dayId of ['rome-2', 'rome-3', 'rome-4']) await finishScene(dayId)
     })
-    // Free chat (minutes-based) is still available.
-    await expect(createChatSession(deps, uid, { mode: 'free' })).resolves.toBeTruthy()
-    // Next local day (Istanbul: 2026-12-23 after 21:00Z) resets the count.
-    const tomorrow = { ...deps, now: () => new Date('2026-12-22T22:00:00Z') }
-    await expect(createChatSession(tomorrow, uid, { mode: 'daily', dayId: 'rome-2' })).resolves.toBeTruthy()
+
+    it('free account: three replays spread over two scenes use up the day', async () => {
+      await spokenSessions(2, 'rome-2')
+      await spokenSessions(1, 'rome-3')
+      await expect(daily('rome-4')).rejects.toMatchObject(refused)
+    })
+
+    it('entitled: the limit is per scene', async () => {
+      deps.entitled = async () => true
+      await spokenSessions(2, 'rome-2')
+      await spokenSessions(1, 'rome-3')
+      await expect(daily('rome-4')).resolves.toBeTruthy()
+      await spokenSessions(1, 'rome-2')
+      await expect(daily('rome-2')).rejects.toMatchObject(refused)
+    })
+  })
+
+  it('daily unplayed scene: the fourth spoken attempt of the day is refused', async () => {
+    await spokenSessions(3)
+    await expect(daily()).rejects.toMatchObject(refused)
+    await expect(daily('rome-2', tomorrow())).resolves.toBeTruthy()
+  })
+
+  it('daily unplayed scene: attempts where the learner never spoke do not count', async () => {
+    for (let i = 0; i < 5; i++) await daily()
+    await expect(daily()).resolves.toBeTruthy()
+  })
+
+  it('reads the app spelling of the level: a0 still gets the beginner rules', async () => {
+    await db.doc(`users/${uid}`).update({ measuredLevel: 'a0' })
+    const concepts = [{ id: 'it.essere.present', name: 'Essere', ruleEn: 'Sono, sei, è.' }]
+    const scenario = (await content.dailyScenario('rome-2'))!
+    deps.content = { ...content, dailyScenario: async () => ({ ...scenario, concepts }) }
+    await db.doc(`users/${uid}/concept_mastery/it.essere.present`).set({ pKnown: 0.9 })
+    const r = await daily()
+    const s = (await db.doc(`users/${uid}/chatSessions/${r.sessionId}`).get()).data()!
+    expect(s.cefr).toBe('A0')
+    expect(s.director.correctionStyle).toBe('balanced')
+    expect(r.dynamicVariables.cefr).toBe('A0')
   })
 
   it('fails closed when the token has no conversation id', async () => {
