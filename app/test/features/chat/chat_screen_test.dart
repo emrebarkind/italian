@@ -99,6 +99,11 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<Set<String>> doneSteps() async {
+    final d = (await db.doc('users/u1/days/rome-1').get()).data() ?? {};
+    return {...(d['doneSteps'] as List? ?? const []).cast<String>()};
+  }
+
   GattoMood mood(WidgetTester t) =>
       t.widget<GattoStage>(find.byType(GattoStage)).mood;
 
@@ -311,16 +316,40 @@ void main() {
   });
 
   testWidgets('daily chat is locked until the whole lesson is done', (t) async {
-    await repo.markStepDone('rome-1', FlowStep.listen);
-    await repo.markStepDone('rome-1', FlowStep.say);
-    await pump(t, lessonDone: false);
+    await repo.markStepDone('rome-2', FlowStep.listen);
+    await repo.markStepDone('rome-2', FlowStep.say);
+    await pump(t, location: '/day/rome-2/chat', lessonDone: false);
     expect(find.byKey(const ValueKey('chat-locked')), findsOneWidget);
-    expect(
-      find.text('Finish the lesson first to unlock this chat.'),
-      findsOneWidget,
-    );
+    expect(find.text('Finish lesson 2 to meet them.'), findsOneWidget);
     expect(api.created, isEmpty);
     expect(transport.started, isEmpty);
+    await t.tap(find.byKey(const ValueKey('chat-to-course')));
+    await t.pumpAndSettle();
+    expect(find.text('at /course'), findsOneWidget);
+  });
+
+  testWidgets('a finished day opens its scene, whatever steps it names', (
+    t,
+  ) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 21, 20));
+    await pump(t, lessonDone: false, withNotice: true);
+    expect(api.created.single.dayId, 'rome-1');
+  });
+
+  testWidgets('an old record with only the scene played opens it again', (
+    t,
+  ) async {
+    await repo.markStepDone('rome-1', FlowStep.use);
+    await pump(t, lessonDone: false);
+    expect(api.created.single.dayId, 'rome-1');
+  });
+
+  testWidgets('the back button with no history goes to Speak', (t) async {
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('chat-close')));
+    await t.pumpAndSettle();
+    expect(find.text('at /speak'), findsOneWidget);
+    expect(await doneSteps(), isNot(contains('use')));
   });
 
   testWidgets('free chat limit shows a friendly message', (t) async {
@@ -386,92 +415,100 @@ void main() {
     expect(find.text('Translate'), findsOneWidget);
   });
 
-  testWidgets('daily replay limit shows the server message', (t) async {
+  testWidgets('a scene limit says the server line once and offers Gatto', (
+    t,
+  ) async {
+    const line =
+        "You've played this a lot today. "
+        'Talk with Gatto, or come back tomorrow.';
     api
       ..limitReached = true
-      ..limitMessage = "You've practised this scene a lot today — try free chat or come back tomorrow.";
+      ..limitMessage = line;
     await pump(t);
+    final before = await doneSteps();
     expect(find.byKey(const ValueKey('chat-limit')), findsOneWidget);
+    expect(find.text(line), findsOneWidget);
+    expect(find.textContaining('come back tomorrow'), findsOneWidget);
+    expect(find.text('Finish this step'), findsNothing);
+    expect(await doneSteps(), before);
+    expect(before, isNot(contains('use')));
+    expect(analytics.named('flow_step_complete'), isEmpty);
+
+    api.limitReached = false;
+    await t.tap(find.byKey(const ValueKey('chat-talk-with-gatto')));
+    await t.pumpAndSettle();
+    expect(api.created.single.mode, 'free');
+  });
+
+  testWidgets('leaving a scene limit goes to Speak, still unplayed', (t) async {
+    api.limitReached = true;
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('chat-back')));
+    await t.pumpAndSettle();
+    expect(find.text('at /speak'), findsOneWidget);
+    expect(await doneSteps(), isNot(contains('use')));
+  });
+
+  testWidgets('the free minute limit suggests the open scenes', (t) async {
+    api
+      ..limitReached = true
+      ..limitMessage = "Today's free chat minutes are used up.";
+    await pump(t, location: '/chat');
     expect(
       find.text(
-        "You've practised this scene a lot today — try free chat or come back tomorrow.",
+        "Today's free chat minutes are used up. "
+        'Your scenes in the neighbourhood are still open.',
       ),
       findsOneWidget,
     );
+    await t.tap(find.byKey(const ValueKey('chat-see-scenes')));
+    await t.pumpAndSettle();
+    expect(find.text('at /speak'), findsOneWidget);
   });
 
-  Future<Set<String>> doneSteps() async {
-    final d = (await db.doc('users/u1/days/rome-1').get()).data() ?? {};
-    return {...(d['doneSteps'] as List? ?? const []).cast<String>()};
-  }
+  testWidgets('with no open scene the minute limit does not promise one', (
+    t,
+  ) async {
+    api.limitReached = true;
+    await pump(t, location: '/chat', lessonDone: false);
+    expect(find.textContaining('neighbourhood'), findsNothing);
+    expect(find.textContaining('Come back tomorrow'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-see-scenes')), findsNothing);
+  });
 
   testWidgets('leaving a chat with no history goes to Speak', (t) async {
     api.limitReached = true;
-    await pump(t, location: '/chat');
+    await pump(t, location: '/chat', lessonDone: false);
     await t.tap(find.byKey(const ValueKey('chat-back')));
     await t.pumpAndSettle();
     expect(find.text('at /speak'), findsOneWidget);
   });
 
-  testWidgets('daily limit offers "Finish this step", which marks it done', (
-    t,
-  ) async {
-    api.limitReached = true;
-    await pump(t);
-    expect(find.byKey(const ValueKey('chat-limit')), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('chat-finish-step')));
-    await t.pumpAndSettle();
-    expect(await doneSteps(), contains('use'));
-    expect(find.text('at /course'), findsOneWidget);
-  });
+  testWidgets(
+    'Gatto unavailable: clear message and Try again, scene unplayed',
+    (t) async {
+      api.failCreate = true;
+      await pump(t);
+      expect(
+        find.text(
+          "Gatto can't take calls right now \u2014 please try again later or "
+          'continue by typing.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('chat-retry')), findsOneWidget);
+      expect(find.text('Finish this step'), findsNothing);
+      expect(await doneSteps(), isNot(contains('use')));
+      expect(analytics.named('flow_step_complete'), isEmpty);
 
-  testWidgets('free chat limit offers no "Finish this step"', (t) async {
-    api.limitReached = true;
-    await pump(t, location: '/chat');
-    expect(find.byKey(const ValueKey('chat-limit')), findsOneWidget);
-    expect(find.byKey(const ValueKey('chat-finish-step')), findsNothing);
-  });
-
-  testWidgets('Gatto unavailable: clear message, Try again and Finish step', (
-    t,
-  ) async {
-    api.failCreate = true;
-    await pump(t);
-    expect(
-      find.text(
-        "Gatto can't take calls right now \u2014 please try again later or "
-        'continue by typing.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('chat-retry')), findsOneWidget);
-    expect(find.byKey(const ValueKey('chat-finish-step')), findsOneWidget);
-
-    // Try again works once the server recovers.
-    api.failCreate = false;
-    await t.tap(find.byKey(const ValueKey('chat-retry')));
-    await t.pumpAndSettle();
-    expect(transport.started, hasLength(1));
-    expect(find.byKey(const ValueKey('chat-end')), findsOneWidget);
-  });
-
-  testWidgets('Gatto unavailable: Finish this step completes the chat step', (
-    t,
-  ) async {
-    api.failCreate = true;
-    await pump(t);
-    await t.tap(find.byKey(const ValueKey('chat-finish-step')));
-    await t.pumpAndSettle();
-    expect(await doneSteps(), contains('use'));
-    expect(analytics.named('flow_step_complete'), isNotEmpty);
-  });
-
-  testWidgets('free chat unavailable offers Try again but no step', (t) async {
-    api.failCreate = true;
-    await pump(t, location: '/chat');
-    expect(find.byKey(const ValueKey('chat-retry')), findsOneWidget);
-    expect(find.byKey(const ValueKey('chat-finish-step')), findsNothing);
-  });
+      // Try again works once the server recovers.
+      api.failCreate = false;
+      await t.tap(find.byKey(const ValueKey('chat-retry')));
+      await t.pumpAndSettle();
+      expect(transport.started, hasLength(1));
+      expect(find.byKey(const ValueKey('chat-end')), findsOneWidget);
+    },
+  );
 
   testWidgets('a dropped call with no learner speech does not mark the step', (
     t,

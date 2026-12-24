@@ -9,6 +9,7 @@ import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/chat/chat_fakes.dart';
 import '../support/fakes.dart';
 
 const _profile = {
@@ -118,6 +119,57 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('screen-course')), findsOneWidget);
     expect(find.byKey(const ValueKey('screen-me')), findsNothing);
+  });
+
+  testWidgets('a conversation and its summary close back to Speak', (t) async {
+    final db = FakeFirebaseFirestore();
+    await db.doc('users/u1').set(_profile);
+    final api = FakeChatApi();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(
+            UserRepository(firestore: db, uid: 'u1'),
+          ),
+          contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+          reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),
+          chatApiProvider.overrideWithValue(api),
+          chatTransportFactoryProvider.overrideWithValue(FakeChatTransport.new),
+          micPermissionProvider.overrideWithValue(
+            FakeMicPermission(granted: true),
+          ),
+        ],
+        child: const GattoApp(),
+      ),
+    );
+    await settle(t);
+    await t.tap(inTabBar('Speak'));
+    await t.pumpAndSettle();
+
+    void expectSpeakTab() {
+      expect(find.byKey(const ValueKey('screen-speak')), findsOneWidget);
+      expect(find.byType(GattoTabBar), findsOneWidget);
+      expect(routerOf(t).canPop(), isFalse);
+    }
+
+    for (final end in [false, true]) {
+      await t.tap(find.byKey(const ValueKey('talk-with-gatto')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('screen-chat')), findsOneWidget);
+      if (end) {
+        await t.tap(find.byKey(const ValueKey('chat-end')));
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('screen-chat-summary')),
+          findsOneWidget,
+        );
+        await t.tap(find.text('Continue'));
+      } else {
+        await t.tap(find.byKey(const ValueKey('chat-close')));
+      }
+      await t.pumpAndSettle();
+      expectSpeakTab();
+    }
   });
 
   testWidgets('an old path without a profile still lands on onboarding', (

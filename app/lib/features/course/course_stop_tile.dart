@@ -9,8 +9,8 @@ import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/region_progress.dart';
-import '../../ui/gatto_bubble.dart';
 import '../../ui/gatto_button.dart';
+import '../../ui/gatto_says.dart';
 import '../../ui/gatto_stage.dart';
 import 'lesson_steps_row.dart';
 import 'writing_entry.dart';
@@ -256,7 +256,7 @@ class CourseStopTile extends ConsumerWidget {
       if (says != null) ...[
         const SizedBox(height: GattoSpace.md),
         // On the current stop Gatto is already beside the bubble.
-        _GattoSays(says, portrait: !current),
+        GattoSays(says, portrait: !current),
       ],
       if (playable && ready) ...[
         const SizedBox(height: GattoSpace.lg),
@@ -300,30 +300,4 @@ class CourseStopTile extends ConsumerWidget {
                 progress: progress,
               ),
       );
-}
-
-class _GattoSays extends StatelessWidget {
-  const _GattoSays(this.line, {required this.portrait});
-
-  final String line;
-  final bool portrait;
-
-  @override
-  Widget build(BuildContext context) {
-    final bubble = Semantics(
-      container: true,
-      liveRegion: true,
-      child: GattoBubble.text(line, fontSize: 15),
-    );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (portrait) ...[
-          const GattoPortrait(size: 36),
-          const SizedBox(width: GattoSpace.sm),
-        ],
-        Flexible(child: bubble),
-      ],
-    );
-  }
 }

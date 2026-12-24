@@ -13,6 +13,7 @@ import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/cards/card_schedule.dart';
+import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/domain/speech/speaking_ladder.dart';
@@ -96,6 +97,7 @@ void main() {
         ),
         GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
         GoRoute(path: '/keep', builder: (_, _) => const Text('at /keep')),
+        GoRoute(path: '/speak', builder: (_, _) => const Text('at /speak')),
       ],
     );
     await t.pumpWidget(
@@ -671,9 +673,72 @@ void main() {
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
     expect(find.text('1-day streak'), findsOneWidget);
     expect(find.byKey(const ValueKey('rome-stamp')), findsNothing);
-    await t.tap(find.byKey(const ValueKey('celebration-continue')));
+  });
+
+  /// Rome's stop 1 alone, with or without a scene.
+  FakeContentRepository stopOne({required bool hasScene}) =>
+      FakeContentRepository(
+        stops: [
+          CourseStop(
+            number: 1,
+            theme: 'Ciao, Roma!',
+            hasNotice: false,
+            lessonReady: true,
+            hasScene: hasScene,
+          ),
+        ],
+      );
+
+  for (final repeated in [false, true]) {
+    final which = repeated ? 'a repeated lesson' : 'the lesson';
+
+    Future<void> end(WidgetTester t, FakeContentRepository content) async {
+      await saveProfile();
+      if (repeated) await repo.completeDay('rome-1', DateTime(2026, 12, 21));
+      await pump(t, dayId: 'rome-1', content: content);
+    }
+
+    testWidgets('the end of $which leads to its scene in Speak', (t) async {
+      await end(t, stopOne(hasScene: true));
+      final button = find.widgetWithText(FilledButton, 'Go to Speak');
+      expect(find.byType(FilledButton), findsOneWidget);
+      await t.tap(button);
+      await settle(t);
+      expect(router.state.uri.path, '/speak');
+    });
+
+    testWidgets('the scene after $which can wait: Later opens Course', (
+      t,
+    ) async {
+      await end(t, stopOne(hasScene: true));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Later'));
+      await settle(t);
+      expect(router.state.uri.path, '/course');
+    });
+
+    for (final (why, content) in [
+      ('without a scene', stopOne(hasScene: false)),
+      ('with the course unknown', FakeContentRepository(stops: [])),
+    ]) {
+      testWidgets('the end of $which $why leads to Course', (t) async {
+        await end(t, content);
+        expect(find.text('Go to Speak'), findsNothing);
+        expect(find.text('Later'), findsNothing);
+        await t.tap(find.byType(FilledButton));
+        await settle(t);
+        expect(router.state.uri.path, '/course');
+      });
+    }
+  }
+
+  testWidgets('a review without a dayId never offers Speak', (t) async {
+    await saveProfile();
+    await repo.completeDay('rome-1', DateTime(2026, 12, 21));
+    await pump(t, content: stopOne(hasScene: true));
+    expect(find.text('Go to Speak'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('review-done')));
     await settle(t);
-    expect(router.state.uri.path, '/course');
+    expect(router.state.uri.path, '/keep');
   });
 
   testWidgets('daily flow with nothing due completes straight away', (t) async {

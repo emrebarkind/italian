@@ -340,14 +340,10 @@ void main() {
     print('REVIEW graded $graded cards');
     await must(keyIn(const {'celebration', 'review-done'}));
     await step('review-complete');
-    if (find
-        .byKey(const ValueKey('celebration-continue'))
-        .evaluate()
-        .isNotEmpty) {
-      await tap(find.byKey(const ValueKey('celebration-continue')));
-    } else {
-      await tap(find.byKey(const ValueKey('review-done')));
-    }
+    // "Later" when the lesson has a scene, else the only button.
+    await tap(
+      keyIn(const {'lesson-later', 'celebration-continue', 'review-done'}),
+    );
     await frames(const Duration(seconds: 2));
     await step('course-day-complete');
 

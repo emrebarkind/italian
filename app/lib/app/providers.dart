@@ -18,6 +18,7 @@ import '../domain/curriculum/cefr.dart';
 import '../domain/curriculum/units.dart';
 import '../domain/assessment/unit_exam.dart';
 import '../domain/content/models.dart';
+import '../domain/progress/scene_access.dart';
 import '../domain/time/local_date.dart';
 import '../domain/user/user_profile.dart';
 import '../features/chat/chat_api.dart';
@@ -172,6 +173,45 @@ final courseProvider = FutureProvider.family<List<CourseStop>, String>(
   retry: (_, _) => null,
   (ref, regionId) => ref.watch(contentRepositoryProvider).course(regionId),
 );
+
+/// The scenes Speak lists, in its order. Empty when the course has none. An
+/// error while the course or the progress cannot be loaded.
+final courseScenesProvider = Provider<AsyncValue<List<CourseScene>>>((ref) {
+  final regionId = courseUnits.first.id;
+  final course = ref.watch(courseProvider(regionId));
+  final progress = ref.watch(daysProgressProvider);
+  final stops = course.value;
+  // "Nothing approved" is an answer, not a failure.
+  if (course.error is ContentNotApproved ||
+      (stops != null && !stops.any((s) => s.hasScene))) {
+    return const AsyncData([]);
+  }
+  final days = progress.value;
+  if (stops != null && days != null) {
+    return AsyncData(courseScenes(regionId, stops, days));
+  }
+  for (final v in <AsyncValue<Object?>>[course, progress]) {
+    // While a retry is loading, the list is loading.
+    if (v case AsyncValue(
+      :final error?,
+      :final stackTrace?,
+      hasValue: false,
+      isLoading: false,
+    )) {
+      return AsyncError(error, stackTrace);
+    }
+  }
+  return const AsyncLoading();
+});
+
+/// Loads again whichever part of [courseScenesProvider] failed.
+void retryCourseScenes(WidgetRef ref) {
+  final course = courseProvider(courseUnits.first.id);
+  if (ref.read(course).hasError) ref.invalidate(course);
+  if (ref.read(daysProgressProvider).hasError) {
+    ref.invalidate(daysProgressProvider);
+  }
+}
 
 /// Every word of the Rome days, keyed by word id, and whether that answer is
 /// [complete]: every day either loaded or was authoritatively reported as not
