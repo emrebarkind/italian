@@ -236,6 +236,17 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
       const name = claim.concepts.find((c) => c.id === conceptIds[i])?.name
       tx.set(masteryRefs[i], { ...m, ...(name ? { name } : {}), lastSessionId: sessionId })
     })
+    // Ordered evidence log: the input for BKT calibration (Phase 4).
+    summary.conceptUpdates.forEach((u, i) => {
+      tx.set(db.collection(`users/${uid}/concept_evidence`).doc(), {
+        conceptId: u.conceptId,
+        outcome: u.outcome,
+        ...(u.errorTag ? { errorTag: u.errorTag } : {}),
+        sessionId,
+        order: i,
+        at: now,
+      })
+    })
     for (const fact of summary.memories) {
       tx.set(db.collection(`users/${uid}/memories`).doc(), {
         fact,

@@ -17,6 +17,7 @@ import { translateLine as translateLineCore } from './chat/translateLine.js'
 import { DEFAULT_VOICE_USD_PER_MIN } from './cost/constants.js'
 import { speak, transcribe } from './voice/openrouter.js'
 import { transcribeSpeech as transcribeSpeechCore } from './voice/transcribeSpeech.js'
+import { cachedSpeak } from './voice/ttsCache.js'
 import { createLlmClient, DEFAULT_AWS_REGION, llmProviderFromEnv, llmSecretNames } from './llm/client.js'
 
 initializeApp()
@@ -122,7 +123,7 @@ const chatTurnDeps = (): ChatTurnDeps => ({
   anthropic: llmClient(),
   speech: {
     transcribe: (audioBase64, format) => transcribe({ audioBase64, format, apiKey: OPENROUTER_API_KEY.value() }),
-    speak: (text) => speak({ text, apiKey: OPENROUTER_API_KEY.value() }),
+    speak: (text) => cachedSpeak({ db: getFirestore(), speak: (t) => speak({ text: t, apiKey: OPENROUTER_API_KEY.value() }) }, text),
   },
   now: () => new Date(),
 })

@@ -239,6 +239,8 @@ describe('student model', () => {
     expect(m.pKnown).toBeLessThan(0.2)
     expect(m.recentErrorTags).toEqual(['essere_wrong_person'])
     expect(m.lastSessionId).toBe('s1')
+    const ev = await db.collection(`users/${uid}/concept_evidence`).get()
+    expect(ev.docs.map((d) => d.get('outcome'))).toEqual(['error'])
   })
 })
 
