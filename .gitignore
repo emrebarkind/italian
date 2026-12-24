@@ -17,7 +17,7 @@ build/
 **/DerivedData/
 
 # Node
-node_modules/
+node_modules
 npm-debug.log*
 .firebase/
 *.log
