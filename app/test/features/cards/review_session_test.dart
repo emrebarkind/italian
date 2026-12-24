@@ -13,6 +13,7 @@ import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
 import 'package:viaggio/domain/cards/card_schedule.dart';
+import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/user/user_profile.dart';
 import 'package:viaggio/domain/speech/speaking_ladder.dart';
@@ -94,8 +95,9 @@ void main() {
           builder: (_, s) =>
               ReviewSession(dayId: s.uri.queryParameters['dayId']),
         ),
-        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
-        GoRoute(path: '/cards', builder: (_, _) => const Text('at /cards')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
+        GoRoute(path: '/keep', builder: (_, _) => const Text('at /keep')),
+        GoRoute(path: '/speak', builder: (_, _) => const Text('at /speak')),
       ],
     );
     await t.pumpWidget(
@@ -136,6 +138,17 @@ void main() {
     await saveProfile();
     await pump(t);
     expect(find.text('All caught up'), findsOneWidget);
+  });
+
+  testWidgets('Keep already stored but the day not closed: closes the day, '
+      'logs no second Keep', (t) async {
+    await saveProfile();
+    await repo.markStepDone('rome-1', FlowStep.keep);
+    await pump(t, dayId: 'rome-1');
+    final day = (await repo.watchDays().first)['rome-1']!;
+    expect(day.completedAtLocal, now);
+    expect(analytics.named('flow_step_complete'), isEmpty);
+    expect(analytics.named('day_complete'), hasLength(1));
   });
 
   testWidgets('a pattern card shows the mistake, then the better version', (
@@ -660,9 +673,72 @@ void main() {
     expect(find.byKey(const ValueKey('celebration')), findsOneWidget);
     expect(find.text('1-day streak'), findsOneWidget);
     expect(find.byKey(const ValueKey('rome-stamp')), findsNothing);
-    await t.tap(find.byKey(const ValueKey('celebration-continue')));
+  });
+
+  /// Rome's stop 1 alone, with or without a scene.
+  FakeContentRepository stopOne({required bool hasScene}) =>
+      FakeContentRepository(
+        stops: [
+          CourseStop(
+            number: 1,
+            theme: 'Ciao, Roma!',
+            hasNotice: false,
+            lessonReady: true,
+            hasScene: hasScene,
+          ),
+        ],
+      );
+
+  for (final repeated in [false, true]) {
+    final which = repeated ? 'a repeated lesson' : 'the lesson';
+
+    Future<void> end(WidgetTester t, FakeContentRepository content) async {
+      await saveProfile();
+      if (repeated) await repo.completeDay('rome-1', DateTime(2026, 12, 21));
+      await pump(t, dayId: 'rome-1', content: content);
+    }
+
+    testWidgets('the end of $which leads to its scene in Speak', (t) async {
+      await end(t, stopOne(hasScene: true));
+      final button = find.widgetWithText(FilledButton, 'Go to Speak');
+      expect(find.byType(FilledButton), findsOneWidget);
+      await t.tap(button);
+      await settle(t);
+      expect(router.state.uri.path, '/speak');
+    });
+
+    testWidgets('the scene after $which can wait: Later opens Course', (
+      t,
+    ) async {
+      await end(t, stopOne(hasScene: true));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Later'));
+      await settle(t);
+      expect(router.state.uri.path, '/course');
+    });
+
+    for (final (why, content) in [
+      ('without a scene', stopOne(hasScene: false)),
+      ('with the course unknown', FakeContentRepository(stops: [])),
+    ]) {
+      testWidgets('the end of $which $why leads to Course', (t) async {
+        await end(t, content);
+        expect(find.text('Go to Speak'), findsNothing);
+        expect(find.text('Later'), findsNothing);
+        await t.tap(find.byType(FilledButton));
+        await settle(t);
+        expect(router.state.uri.path, '/course');
+      });
+    }
+  }
+
+  testWidgets('a review without a dayId never offers Speak', (t) async {
+    await saveProfile();
+    await repo.completeDay('rome-1', DateTime(2026, 12, 21));
+    await pump(t, content: stopOne(hasScene: true));
+    expect(find.text('Go to Speak'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('review-done')));
     await settle(t);
-    expect(router.state.uri.path, '/today');
+    expect(router.state.uri.path, '/keep');
   });
 
   testWidgets('daily flow with nothing due completes straight away', (t) async {
@@ -703,6 +779,48 @@ void main() {
       day['completedAtLocal'],
       DateTime(2026, 12, 22, 7).toIso8601String(),
     );
+  });
+
+  Future<void> expectNoNewCompletion(DateTime completedAt) async {
+    final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
+    expect(day['completedAtLocal'], completedAt.toIso8601String());
+    expect(analytics.named('day_complete'), isEmpty);
+    expect(analytics.named('flow_step_complete'), isEmpty);
+  }
+
+  testWidgets('repeating Keep while a new lesson waits leaves the streak', (
+    t,
+  ) async {
+    await saveProfile();
+    final completedAt = DateTime(2026, 12, 21, 20);
+    await repo.completeDay('rome-1', completedAt);
+    await addCard('w_ciao');
+    await pump(t, dayId: 'rome-1');
+    await gradeGood(t);
+    expect((await profileData())['streak']['current'], 0);
+    await expectNoNewCompletion(completedAt);
+  });
+
+  testWidgets('repeating Keep with no new lesson keeps the streak', (t) async {
+    await saveProfile();
+    final completedAt = DateTime(2026, 12, 22, 7);
+    await repo.completeDay('rome-1', completedAt);
+    await addCard('w_ciao');
+    await pump(t, dayId: 'rome-1');
+    await gradeGood(t);
+    expect((await profileData())['streak']['current'], 1);
+    await expectNoNewCompletion(completedAt);
+  });
+
+  testWidgets('without dayId, next day tomorrow: a session keeps the streak', (
+    t,
+  ) async {
+    await saveProfile();
+    await repo.completeDay('rome-1', DateTime(2026, 12, 22, 7));
+    await addCard('w_ciao');
+    await pump(t);
+    await gradeGood(t);
+    expect((await profileData())['streak']['current'], 1);
   });
 
   test('FlowStep.keep exists', () => expect(FlowStep.keep.name, 'keep'));

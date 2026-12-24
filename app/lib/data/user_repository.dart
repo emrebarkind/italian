@@ -5,6 +5,7 @@ import '../domain/assessment/skill.dart';
 import '../domain/assessment/unit_exam.dart';
 import '../domain/cards/card_schedule.dart';
 import '../domain/cards/fsrs.dart';
+import '../domain/curriculum/cefr.dart';
 import '../domain/progress/daily_flow.dart';
 import '../domain/progress/streak.dart';
 import '../domain/speech/phrase_match.dart';
@@ -58,6 +59,12 @@ class DayProgress {
 
   /// Local calendar time the day was finished, as stored by `completeDay`.
   final DateTime? completedAtLocal;
+
+  /// Whether playing [step] now repeats it: it is stored as done, or the
+  /// whole day is finished (an old record may not name every step). A replay
+  /// is never a new start or completion.
+  bool isReplay(FlowStep step) =>
+      completedAtLocal != null || doneSteps.contains(step);
 }
 
 /// Reads and writes one user's tree under `users/{uid}`.
@@ -105,8 +112,38 @@ class UserRepository {
 
   /// Saves onboarding answers without touching the streak: a returning user
   /// who onboards again keeps it, and a new user reads back the initial one.
-  Future<void> saveOnboarding(UserProfile p) =>
-      _user.set(_profileFields(p), SetOptions(merge: true));
+  /// The first onboarding also stores the level the learner starts at, as
+  /// `placementLevel`; the success report reads it. It is never changed, and
+  /// [saveProfile] does not know it.
+  Future<void> saveOnboarding(UserProfile p) async {
+    var firstLevel = false;
+    try {
+      firstLevel = (await _user.get()).data()?['placementLevel'] == null;
+    } on Object {
+      // Unknown: [raiseLevel] fills it in when it is missing.
+    }
+    await _user.set({
+      ..._profileFields(p),
+      if (firstLevel) 'placementLevel': p.measuredLevel.toLowerCase(),
+    }, SetOptions(merge: true));
+  }
+
+  /// Raises the stored level after the [passed] level exam. Writes only the
+  /// level, and only when it changes; the old one becomes `placementLevel` if
+  /// none is stored (see [saveOnboarding]). A transaction, so a stale cache can
+  /// never lower a level another device has raised; it fails offline.
+  Future<void> raiseLevel(Cefr passed) => _db.runTransaction((tx) async {
+    final stored = (await tx.get(_user)).data();
+    final current = stored?['measuredLevel'];
+    if (current is! String) return;
+    final level = levelAfterPassing(passed, current);
+    if (level == current.toLowerCase()) return;
+    tx.update(_user, {
+      'measuredLevel': level,
+      if (stored?['placementLevel'] == null)
+        'placementLevel': current.toLowerCase(),
+    });
+  });
 
   static Map<String, Object?> _profileFields(UserProfile p) => {
     'name': p.name,
@@ -126,7 +163,7 @@ class UserRepository {
   };
 
   /// Records when a day was first opened. Write-only (no read, works
-  /// offline); the Today screen must call it once, when the day is first
+  /// offline); the Course screen must call it once, when the day is first
   /// opened, because repeating it overwrites `startedAt`.
   Future<void> startDay(String dayId) =>
       _user.collection('days').doc(dayId).set({
@@ -195,6 +232,15 @@ class UserRepository {
         'at': Timestamp.fromDate(e.at),
         'source': e.source,
       });
+
+  /// Stores [e] unless its skill and source already have evidence, so a
+  /// replay fills a gap but never replaces the first play's. Like
+  /// `addCardIfAbsent`, offline this checks the local cache.
+  Future<void> addSkillEvidenceIfAbsent(SkillEvidence e) async {
+    final stored = await watchSkillEvidence().first;
+    if (stored.any((s) => s.skill == e.skill && s.source == e.source)) return;
+    await addSkillEvidence(e);
+  }
 
   /// Every stored piece of skill evidence; unknown skills are skipped.
   Stream<List<SkillEvidence>> watchSkillEvidence() => _user
@@ -347,35 +393,6 @@ class UserRepository {
             ),
         ],
       );
-
-  /// The learner's latest chat correction of the last 7 days: the
-  /// evaluator's primary error when there is one, else the first correction.
-  Future<({String said, String better})?> latestCorrection(DateTime now) async {
-    final since = now.toUtc().subtract(const Duration(days: 7));
-    final q = await _user
-        .collection('chatSessions')
-        .where('startedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
-        .orderBy('startedAt', descending: true)
-        .limit(5)
-        .get();
-    for (final d in q.docs) {
-      final summary = d.data()['summary'];
-      if (summary is! Map) continue;
-      final p = summary['primaryError'];
-      if (p is Map && p['span'] is String && p['corrected'] is String) {
-        return (said: p['span'] as String, better: p['corrected'] as String);
-      }
-      final corrections = summary['corrections'];
-      if (corrections is List) {
-        for (final c in corrections) {
-          if (c is Map && c['said'] is String && c['better'] is String) {
-            return (said: c['said'] as String, better: c['better'] as String);
-          }
-        }
-      }
-    }
-    return null;
-  }
 
   Future<void> deleteMemory(String id) =>
       _user.collection('memories').doc(id).delete();

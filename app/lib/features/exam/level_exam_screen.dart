@@ -25,6 +25,7 @@ class LevelExamScreen extends ConsumerWidget {
     final results = ref.watch(examResultsProvider);
     // Watched so the certificate has the learner's name.
     ref.watch(profileProvider);
+    final repo = ref.watch(userRepositoryProvider);
     final Widget body;
     if (cefr == null) {
       body = const _Note(text: 'This level does not exist.');
@@ -55,6 +56,9 @@ class LevelExamScreen extends ConsumerWidget {
               title: '$label level exam',
               name: label,
               exam: exam,
+              // The repository, not a ref: it still finishes if the screen
+              // has been left. DailyUpkeep repairs a raise that fails.
+              onPassed: (_) => repo.raiseLevel(cefr),
               passedBadge: (result) => LevelCertificate(
                 name: ref.read(profileProvider).value?.name ?? '',
                 level: cefr,

@@ -1,5 +1,5 @@
 import '../../data/user_repository.dart';
-import '../../domain/progress/day_unlock_policy.dart';
+import 'day_unlock_policy.dart';
 
 /// Days per region in the MVP.
 const int daysPerRegion = 7;

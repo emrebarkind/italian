@@ -3,6 +3,7 @@ import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { decideCorrection, type CorrectionAction, type CorrectionDecision, type TurnError } from '../learner/correctionPolicy.js'
 import { shouldWrapUp, turnInstruction } from '../learner/turnDirective.js'
 import type { CorrectionStyle } from '../learner/director.js'
+import { normalizeCefr } from '../learner/level.js'
 import { evaluateTurn, TURN_MODEL } from './turnEvaluator.js'
 import type { SessionConcept } from './prompt.js'
 import { anthropicUsd, costDate } from '../cost/constants.js'
@@ -254,7 +255,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
   const evalMs = Date.now() - evalStarted
 
   const style = director.correctionStyle ?? 'balanced'
-  const cefr = typeof s.cefr === 'string' ? s.cefr : 'A0'
+  const cefr = normalizeCefr(s.cefr)
   const earlierTags: string[] = Array.isArray(s.turnErrorTags) ? s.turnErrorTags : []
   const elicitedTags: string[] = Array.isArray(s.elicitedTags) ? s.elicitedTags : []
   const correctionsSoFar = typeof s.liveCorrections === 'number' ? s.liveCorrections : 0
@@ -337,6 +338,8 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
     }
     tx.update(ref, {
       turns: [...history, { role: 'gatto', text: replyText }],
+      // Now, not at the end: a chat the app never closes still counts.
+      userSpoke: true,
       ...(turnEval.errors.length ? { turnErrorTags: FieldValue.arrayUnion(...turnEval.errors.map((e) => e.tag)) } : {}),
       ...(correction ? { liveCorrections: FieldValue.increment(1) } : {}),
       ...(decision.action === 'elicit' && decision.error ? { elicitedTags: FieldValue.arrayUnion(decision.error.tag) } : {}),

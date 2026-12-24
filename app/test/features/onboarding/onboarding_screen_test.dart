@@ -133,7 +133,7 @@ void main() {
       'timezone': 'UTC',
     });
     await pumpApp(t);
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-course')), findsOneWidget);
   });
 
   testWidgets('one question per screen, asked by Gatto on the stage', (
@@ -305,6 +305,7 @@ void main() {
     expect(d.containsKey('reason'), isFalse);
     expect(d['interests'], ['food', 'history']);
     expect(d['measuredLevel'], 'b1');
+    expect(d['placementLevel'], 'b1');
     expect(d['selfLevel'], 'few_words');
     expect(d['reviewPromptAnswer'], 'not_yet');
     expect(d['highlightedPlan'], 'annual');
@@ -314,7 +315,7 @@ void main() {
       expect(d.containsKey(key), isFalse, reason: key);
     }
     expect(scheduler.scheduled.first, '08:00');
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-course')), findsOneWidget);
     expect(chatApi.created, isEmpty);
   });
 
@@ -396,7 +397,7 @@ void main() {
       await tapText(t, 'Continue');
       await tapText(t, 'Yes, love it');
       expect(offers.calls, ['review', 'attributes', 'onboarding_win']);
-      expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+      expect(find.byKey(const ValueKey('screen-course')), findsOneWidget);
       final d = (await db.doc('users/u1').get()).data()!;
       expect(d['reviewPromptAnswer'], 'yes');
     });
@@ -504,7 +505,7 @@ void main() {
 
     await tapText(t, 'Try again');
     expect((await db.doc('users/u1').get()).exists, isTrue);
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-course')), findsOneWidget);
     expect(mic.requests, 1);
     expect(offers.calls, ['review', 'attributes', 'onboarding_win']);
     expect(analytics.named('onboarding_completed'), hasLength(1));
@@ -518,7 +519,7 @@ void main() {
     await tapText(t, 'Not yet');
     final d = (await db.doc('users/u1').get()).data()!;
     expect(d['reminderTime'], '08:00');
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-course')), findsOneWidget);
   });
 
   testWidgets('scheduler failure: no crash, profile still saved', (t) async {
@@ -527,7 +528,7 @@ void main() {
     await sceneToPlan(t);
     await tapText(t, 'Continue');
     await tapText(t, 'Not yet');
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-course')), findsOneWidget);
   });
 
   testWidgets('interests are limited to four', (t) async {

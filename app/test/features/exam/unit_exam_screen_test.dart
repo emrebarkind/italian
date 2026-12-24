@@ -64,7 +64,7 @@ void main() {
               UnitExamScreen(unitId: s.pathParameters['unitId']!),
         ),
         GoRoute(path: '/review', builder: (_, _) => const Text('at /review')),
-        GoRoute(path: '/journey', builder: (_, _) => const Text('at map')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
       ],
     );
     await t.pumpWidget(
@@ -122,6 +122,14 @@ void main() {
     t,
   ) async {
     await finishDays();
+    await db.doc('users/u1').set({
+      'name': 'Emre',
+      'interests': <String>[],
+      'measuredLevel': 'a0',
+      'dailyMinutes': 10,
+      'reminderTime': '08:00',
+      'timezone': 'UTC',
+    });
     await pump(t);
     await tapKey(t, 'exam-start');
 
@@ -165,6 +173,9 @@ void main() {
     final skills = await db.collection('users/u1/skills').get();
     expect(skills.docs, hasLength(4));
     expect(skills.docs.map((d) => d.data()['source']).toSet(), {'exam:rome'});
+    // Only a level exam raises the level.
+    final profile = (await db.doc('users/u1').get()).data()!;
+    expect(profile['measuredLevel'], 'a0');
   });
 
   testWidgets('failing: review pack ready, weak topics, no stamp', (t) async {
@@ -215,6 +226,34 @@ void main() {
     await tapKey(t, 'exam-review');
     await t.pumpAndSettle();
     expect(find.text('at /review'), findsOneWidget);
+  });
+
+  testWidgets('the result leads back to Course', (t) async {
+    await finishDays();
+    await pump(t);
+    await tapKey(t, 'exam-start');
+    await answer(t, exam.listeningQuestions);
+    await tapKey(t, 'exam-next');
+    await answer(t, exam.readingQuestions);
+    await tapKey(t, 'exam-next');
+    await t.enterText(
+      find.byKey(const ValueKey('exam-speaking-input')),
+      'Vorrei un caffè. Il conto, per favore.',
+    );
+    await t.pump();
+    await tapKey(t, 'exam-next');
+    await t.enterText(
+      find.byKey(const ValueKey('exam-writing-input')),
+      'Sono a Roma. Mangio la pizza. Bevo un caffè.',
+    );
+    await t.pump();
+    await tapKey(t, 'exam-writing-submit');
+    await settle(t);
+    final back = find.text('Back to Course');
+    await t.ensureVisible(back);
+    await t.tap(back);
+    await t.pumpAndSettle();
+    expect(find.text('at /course'), findsOneWidget);
   });
 
   test('speakingScore is the share of target phrases said', () {

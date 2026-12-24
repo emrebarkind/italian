@@ -95,8 +95,11 @@ class FileContentCache implements ContentCache {
 }
 
 abstract class ContentRepository {
-  Future<List<Region>> regions();
   Future<Day> day(String regionId, int number);
+
+  /// The approved days of a region as path stops, in order. Throws
+  /// [ContentNotApproved] when there is none.
+  Future<List<CourseStop>> course(String regionId);
 
   /// The approved exam of a unit. Throws [ContentNotApproved] when there is
   /// none, or a part of it (story, scenario) is not approved yet.
@@ -163,6 +166,23 @@ String approvedDayQuery(String regionId, int number) =>
 }'''
         .replaceAll(RegExp(r'\s+'), ' ');
 
+/// GROQ for a region's Course path: one row per approved day. A child only
+/// says that it is approved; none of its text is fetched.
+String approvedCourseQuery(String regionId) =>
+    '''
+*[_type == "day" && $_approved && region->slug.current == ${_lit(regionId)}] | order(number asc){
+  number,
+  theme,
+  goalEn,
+  noticeQuestion,
+  noticeRule,
+  "sample": patterns[0]{italian, english},
+  "story": select(story->$_approved => story->{"id": _id}),
+  "game": select(game->$_approved => game->{_type, "imageUrl": image.asset->url}),
+  "scene": select(chatScenario->$_approved => chatScenario->{"id": _id})
+}'''
+        .replaceAll(RegExp(r'\s+'), ' ');
+
 const String _questionProjection = '{prompt, options, answer, topic}';
 
 /// GROQ for a unit's exam: the exam, its story and its chat scenario must all
@@ -189,9 +209,6 @@ String approvedUnitExamQuery(String regionId) =>
 }'''
         .replaceAll(RegExp(r'\s+'), ' ');
 
-const String regionsQuery =
-    '*[_type == "region" && $_approved] | order(order){ "id": slug.current, name, order, cefr, isOpen }';
-
 class SanityContentRepository implements ContentRepository {
   /// Production uses a [FileContentCache] (see app/bootstrap.dart); tests
   /// use [InMemoryContentCache].
@@ -214,17 +231,6 @@ class SanityContentRepository implements ContentRepository {
   static const String apiVersion = 'v2025-02-19';
 
   @override
-  Future<List<Region>> regions() => _query('regions', regionsQuery, (result) {
-    if (result is! List) {
-      throw const ContentUnavailable('No regions available.');
-    }
-    return result
-        .cast<Map<String, dynamic>>()
-        .map(Region.fromJson)
-        .toList(growable: false);
-  });
-
-  @override
   Future<Day> day(String regionId, int number) => _query(
     'day:$regionId:$number',
     approvedDayQuery(regionId, number),
@@ -236,6 +242,19 @@ class SanityContentRepository implements ContentRepository {
       return Day.fromJson(result as Map<String, dynamic>);
     },
   );
+
+  @override
+  Future<List<CourseStop>> course(String regionId) =>
+      _query('course:$regionId', approvedCourseQuery(regionId), (result) {
+        final rows = result! as List;
+        if (rows.isEmpty) {
+          throw ContentNotApproved('No approved days for $regionId.');
+        }
+        return rows
+            .cast<Map<String, dynamic>>()
+            .map(CourseStop.fromJson)
+            .toList(growable: false);
+      });
 
   @override
   Future<UnitExam> unitExam(String regionId) =>

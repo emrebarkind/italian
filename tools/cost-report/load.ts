@@ -58,6 +58,7 @@ export async function loadProgress(db: Firestore): Promise<UserProgress[]> {
     byUid.set(u.id, {
       uid: u.id,
       measuredLevel: typeof x.measuredLevel === 'string' ? x.measuredLevel : undefined,
+      placementLevel: typeof x.placementLevel === 'string' ? x.placementLevel : undefined,
       timezone: typeof x.timezone === 'string' ? x.timezone : undefined,
       days: {},
     })

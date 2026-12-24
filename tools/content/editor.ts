@@ -71,6 +71,7 @@ export function checkDayDrafts(docs: Record<string, any>[], plan: Plan, day: Pla
   if (!dayDoc) {
     issues.push(`${draftId(ids.day)}: missing.`)
   } else {
+    if (!filled(dayDoc.goalEn)) issues.push(`${dayDoc._id}: goalEn is empty.`)
     if (!String(dayDoc.grammarFocus ?? '').trim()) issues.push(`${dayDoc._id}: grammarFocus is empty.`)
     if (!String(dayDoc.noticeQuestion ?? '').trim()) issues.push(`${dayDoc._id}: noticeQuestion is empty.`)
     const rule = String(dayDoc.noticeRule ?? '')

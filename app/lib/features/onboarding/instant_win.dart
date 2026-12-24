@@ -7,7 +7,7 @@ import 'onboarding_script.dart';
 
 /// The end of the onboarding first-words scene: a win, the phrases the learner
 /// used, and one way forward. [onContinue] is the hook the paywall will
-/// take over; today onboarding saves the profile and opens Today.
+/// take over; today onboarding saves the profile and opens Course.
 class InstantWin extends StatelessWidget {
   const InstantWin({
     super.key,

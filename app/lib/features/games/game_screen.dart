@@ -12,7 +12,7 @@ import '../../domain/content/models.dart';
 import '../../domain/progress/daily_flow.dart';
 import '../../domain/speech/speaking_ladder.dart';
 import '../../domain/user/user_profile.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 import 'game_result.dart';
 import 'painting_word_game.dart';
 import 'pattern_practice.dart';
@@ -50,6 +50,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     super.dispose();
   }
 
+  bool _isReplay(FlowStep step) =>
+      ref.read(daysProgressProvider).value?[widget.dayId]?.isReplay(step) ??
+      false;
+
   /// Scored spoken answers from the ladder are speaking evidence.
   void _spoken(SpeakingTally tally) {
     final score = tally.score;
@@ -63,6 +67,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           at: ref.read(nowProvider)(),
           source: 'say:${widget.dayId}',
         ),
+        replay: _isReplay(FlowStep.say),
       ),
     );
   }
@@ -72,13 +77,16 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     List<LessonPattern> patterns = const [],
   ]) async {
     if (_result != null) return;
-    // Show the result first: markStepDone flips progress to "already played".
+    // Read before markStepDone, which makes this very play look like one.
+    final replay = _isReplay(FlowStep.say);
     setState(() => _result = result);
     final repo = ref.read(userRepositoryProvider);
     final now = ref.read(nowProvider)();
     // Complete the step first, so a card failure can never lose it.
-    unawaited(repo.markStepDone(widget.dayId, FlowStep.say));
-    ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.say);
+    if (!replay) {
+      unawaited(repo.markStepDone(widget.dayId, FlowStep.say));
+      ref.read(flowTrackerProvider).stepCompleted(widget.dayId, FlowStep.say);
+    }
     final reading = gameAccuracy(result);
     if (reading != null) {
       unawaited(
@@ -90,9 +98,11 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             at: now,
             source: 'game:${widget.dayId}',
           ),
+          replay: replay,
         ),
       );
     }
+    // Cards are only ever added when missing, on a replay too.
     for (final id in result.introducedWordIds) {
       try {
         await addCardIfAbsent(repo, id, now, CardSource.game);
@@ -109,6 +119,15 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         // Best effort, like the word cards.
       }
     }
+  }
+
+  /// On to the lesson's last step. The finished game is replaced, so the
+  /// cards' back arrow returns to the screen that opened the game.
+  void _toKeep() {
+    if (!_isReplay(FlowStep.keep)) {
+      ref.read(flowTrackerProvider).stepStarted(widget.dayId, FlowStep.keep);
+    }
+    context.pushReplacement('/review?dayId=${widget.dayId}');
   }
 
   @override
@@ -153,7 +172,6 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                       )
                     : const Center(child: CircularProgressIndicator());
               }
-              final done = progress.value![widget.dayId]?.doneSteps ?? const {};
               final practising = _practising;
               if (practising != null) {
                 return PatternPractice(
@@ -172,13 +190,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               final result = _result;
               if (result != null) {
                 return _ResultView(
-                  dayId: widget.dayId,
                   day: day,
                   result: result,
+                  onContinue: _toKeep,
                 );
-              }
-              if (done.contains(FlowStep.say)) {
-                return _AlreadyPlayed(dayId: widget.dayId);
               }
               // Days with patterns practise them before the step is done.
               void wordGameDone(GameResult r) => day.patterns.isEmpty
@@ -207,48 +222,16 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   }
 }
 
-class _AlreadyPlayed extends StatelessWidget {
-  const _AlreadyPlayed({required this.dayId});
-
-  final String dayId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Already played — on to the chat!',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const ValueKey('game-to-chat'),
-              // Replace the finished game so the chat's back arrow returns to
-              // the screen that opened the game (Today).
-              onPressed: () => context.pushReplacement('/day/$dayId/chat'),
-              child: const Text('Continue to the chat'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ResultView extends StatelessWidget {
   const _ResultView({
-    required this.dayId,
     required this.day,
     required this.result,
+    required this.onContinue,
   });
 
-  final String dayId;
   final Day day;
   final GameResult result;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -278,10 +261,8 @@ class _ResultView extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton(
             key: const ValueKey('game-continue'),
-            // Replace the finished game so the chat's back arrow returns to
-            // the screen that opened the game (Today).
-            onPressed: () => context.pushReplacement('/day/$dayId/chat'),
-            child: const Text('Continue to the chat'),
+            onPressed: onContinue,
+            child: const Text('Continue'),
           ),
         ],
       ),

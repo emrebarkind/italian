@@ -323,7 +323,12 @@ void main() {
     await transport.sendText('Grazie');
     await pumpEventQueue();
     expect(api.ended, ['s1']);
-    expect(events.last, isA<Ended>());
+    expect(events.sublist(1).map((e) => e.runtimeType), [
+      UserTranscript,
+      GattoSpeaking,
+      DirectorEnded,
+      Ended,
+    ]);
   });
 
   test('end() ends once and emits Ended', () async {
@@ -332,6 +337,7 @@ void main() {
     await transport.end();
     expect(api.ended, ['s1']);
     expect(events.whereType<Ended>(), hasLength(1));
+    expect(events.whereType<DirectorEnded>(), isEmpty);
   });
 
   test('time up on the server ends the chat', () async {
@@ -341,6 +347,9 @@ void main() {
     await pumpEventQueue();
     expect(api.ended, ['s1']);
     expect(events.last, isA<Ended>());
+    // The line was refused, and time, not the Director, ended the chat.
+    expect(events.whereType<UserTranscript>(), isEmpty);
+    expect(events.whereType<DirectorEnded>(), isEmpty);
   });
 
   test('a failed turn fails the chat', () async {

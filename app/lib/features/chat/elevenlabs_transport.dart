@@ -15,6 +15,9 @@ import 'chat_transport.dart';
 /// - `onDisconnect(reason: 'user')` -> [Ended] (our `end()` or Gatto's
 ///   `end_call` tool, which the SDK turns into `endSession()`); any other
 ///   reason or a failed start -> [Failed]
+///
+/// It never sends [DirectorEnded]: the SDK reports Gatto's hang-up and ours
+/// alike.
 class ElevenLabsTransport implements ChatTransport {
   ElevenLabsTransport({
     ConversationClient Function(ConversationCallbacks)? client,

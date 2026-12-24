@@ -31,18 +31,19 @@ void main() {
     WidgetTester t, {
     bool withNotice = true,
     bool withBridge = true,
+    String dayId = 'rome-1',
   }) async {
     await repo.markStepDone('rome-1', FlowStep.listen);
     await t.binding.setSurfaceSize(const Size(430, 1400));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
-      initialLocation: '/day/rome-1/notice',
+      initialLocation: '/day/$dayId/notice',
       routes: [
         GoRoute(
           path: '/day/:dayId/notice',
           builder: (_, s) => NoticeScreen(dayId: s.pathParameters['dayId']!),
         ),
-        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
       ],
     );
     await t.pumpWidget(
@@ -65,6 +66,18 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+  }
+
+  for (final (name, dayId, withNotice) in [
+    ('a lesson that does not exist', 'nope', true),
+    ('a day with nothing to notice', 'rome-1', false),
+  ]) {
+    testWidgets('$name leads back to Course', (t) async {
+      await pump(t, dayId: dayId, withNotice: withNotice);
+      await t.tap(find.text('Back to Course'));
+      await t.pumpAndSettle();
+      expect(router.state.uri.path, '/course');
+    });
   }
 
   testWidgets('shows the question and story examples; the rule is hidden', (
@@ -98,7 +111,21 @@ void main() {
     final day = (await db.doc('users/u1/days/rome-1').get()).data()!;
     expect(day['doneSteps'], ['listen', 'notice']);
     expect(analytics.named('flow_step_complete').single['step'], 'notice');
-    expect(find.text('at /today'), findsOneWidget);
+    expect(find.text('at /course'), findsOneWidget);
+  });
+
+  testWidgets('a day finished before Notice existed: Got it logs and stores '
+      'nothing', (t) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+    await pump(t);
+    final before = (await db.doc('users/u1/days/rome-1').get()).data();
+    await t.tap(find.text('Show the rule'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Got it'));
+    await t.pumpAndSettle();
+    expect(find.text('at /course'), findsOneWidget);
+    expect(analytics.named('flow_step_complete'), isEmpty);
+    expect((await db.doc('users/u1/days/rome-1').get()).data(), before);
   });
 
   testWidgets('Gatto says the bridge at the top when the day has one', (

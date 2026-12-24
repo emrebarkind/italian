@@ -102,6 +102,13 @@ final class HandsFreeState extends ChatEvent {
   final bool paused;
 }
 
+/// The server's Director decided to end the conversation. Sent with its last
+/// line, before the goodbye is played and [Ended] follows. A time-up or the
+/// learner hanging up never sends it.
+final class DirectorEnded extends ChatEvent {
+  const DirectorEnded();
+}
+
 /// The conversation is over (learner, Gatto or the server ended it).
 final class Ended extends ChatEvent {
   const Ended(this.sessionId);

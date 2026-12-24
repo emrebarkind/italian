@@ -157,11 +157,14 @@ class ChatSessionDoc {
 /// Server calls for chat. The real one uses Cloud Functions callables and
 /// reads the session document; tests use a fake.
 abstract class ChatApi {
-  /// Throws [ChatLimitReached] when free-chat minutes are used up.
+  /// Throws [ChatLimitReached] when a daily limit is reached.
+  /// [continuesSessionId] names the dropped session this one goes on from,
+  /// so the server counts both as one attempt at a scene.
   Future<ChatSessionInfo> createSession({
     required ChatMode mode,
     String? dayId,
     String? focusWordId,
+    String? continuesSessionId,
   });
 
   /// Reports one of Gatto's replies for editor review. [messageIndex] is the
@@ -199,6 +202,7 @@ class FirebaseChatApi implements ChatApi {
     required ChatMode mode,
     String? dayId,
     String? focusWordId,
+    String? continuesSessionId,
   }) async {
     try {
       final res = await _functions.httpsCallable('createChatSession').call({
@@ -206,6 +210,7 @@ class FirebaseChatApi implements ChatApi {
         'transport': 'push_to_talk',
         'dayId': ?dayId,
         'focusWordId': ?focusWordId,
+        'continuesSessionId': ?continuesSessionId,
       });
       return ChatSessionInfo.fromMap(
         Map<String, dynamic>.from(res.data as Map),

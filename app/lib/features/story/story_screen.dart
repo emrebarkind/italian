@@ -19,7 +19,7 @@ import '../../ui/gatto_button.dart';
 import '../../ui/gatto_card.dart';
 import '../../ui/gatto_stage.dart';
 import '../../ui/gatto_state_view.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 import 'gloss_sheet.dart';
 import 'narration_controller.dart';
 import 'story_body.dart';
@@ -34,13 +34,13 @@ class StoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = parseDayId(dayId);
-    void toToday() => context.go('/today');
+    void toCourse() => context.go('/course');
     final Widget body;
     if (key == null) {
       body = GattoStateView(
         title: 'This day does not exist.',
-        actionLabel: 'Back to today',
-        onAction: toToday,
+        actionLabel: 'Back to Course',
+        onAction: toCourse,
       );
     } else {
       body = ref
@@ -57,8 +57,8 @@ class StoryScreen extends ConsumerWidget {
               if (day.story == null) {
                 return GattoStateView(
                   title: 'This story is not ready yet.',
-                  actionLabel: 'Back to today',
-                  onAction: toToday,
+                  actionLabel: 'Back to Course',
+                  onAction: toCourse,
                 );
               }
               final progress = ref.watch(daysProgressProvider);
@@ -82,11 +82,11 @@ class StoryScreen extends ConsumerWidget {
       key: const ValueKey('screen-story'),
       appBar: AppBar(
         // Opened by a deep link or `go` there is nothing to pop: fall back
-        // to Today so the reader is never stuck.
+        // to Course so the reader is never stuck.
         leading: BackButton(
           key: const ValueKey('story-back'),
           onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/today'),
+              context.canPop() ? context.pop() : context.go('/course'),
         ),
       ),
       body: body,
@@ -379,23 +379,22 @@ class _StoryViewState extends ConsumerState<_StoryView> {
   }
 
   void _done() {
-    final alreadyDone =
+    final replay =
         ref
             .read(daysProgressProvider)
             .value?[widget.dayId]
-            ?.doneSteps
-            .contains(FlowStep.listen) ??
+            ?.isReplay(FlowStep.listen) ??
         false;
-    if (!alreadyDone) {
+    if (!replay) {
       ref
           .read(flowTrackerProvider)
           .stepCompleted(widget.dayId, FlowStep.listen);
+      unawaited(
+        ref
+            .read(userRepositoryProvider)
+            .markStepDone(widget.dayId, FlowStep.listen),
+      );
     }
-    unawaited(
-      ref
-          .read(userRepositoryProvider)
-          .markStepDone(widget.dayId, FlowStep.listen),
-    );
     if (_listened) {
       unawaited(
         recordSkillEvidence(
@@ -406,10 +405,11 @@ class _StoryViewState extends ConsumerState<_StoryView> {
             at: ref.read(nowProvider)(),
             source: 'story:${widget.dayId}',
           ),
+          replay: replay,
         ),
       );
     }
-    context.go('/today');
+    context.go('/course');
   }
 
   /// The help bar under the selected sentence.

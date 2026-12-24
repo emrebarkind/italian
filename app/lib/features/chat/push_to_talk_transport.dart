@@ -26,7 +26,7 @@ class TurnReply {
   /// Gatto's reply as mp3; null when speech failed.
   final Uint8List? replyAudio;
 
-  /// Gatto said goodbye.
+  /// The server's Director ended the chat; [replyText] is the goodbye.
   final bool ended;
 
   /// The live correction for this turn, if the server chose one.
@@ -313,6 +313,7 @@ class PushToTalkTransport implements ChatTransport {
       if (r.correction != null) _emit(r.correction!);
       _emit(GattoSpeaking(r.replyText!, null));
       if (r.ended) {
+        _emit(const DirectorEnded());
         // Let the goodbye finish before closing.
         try {
           await _voice(r);

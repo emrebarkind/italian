@@ -1,7 +1,7 @@
 // Day-1 walkthrough on a real simulator, against the real Firebase project
-// and Sanity dataset. It drives onboarding, Rome day 1 (game, story, chat
-// fallback, review) and the Journey / Cards / Me tabs, printing a marker
-// line `STEP NN name @<epoch ms>` after each screen so screenshots taken
+// and Sanity dataset. It drives onboarding, Rome day 1 (story, notice when
+// the day has one, game and pattern practice, review), the chat fallback, the Speak / Keep / Course tabs and Me, printing a
+// marker line `STEP NN name @<epoch ms>` after each screen so screenshots taken
 // from outside (`xcrun simctl io <udid> screenshot`) can be matched to it.
 //
 // Run (see app/README.md for the dart-defines):
@@ -20,7 +20,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:viaggio/app/bootstrap.dart';
 import 'package:viaggio/app/providers.dart';
 import 'package:viaggio/features/chat/chat_api.dart';
+import 'package:viaggio/features/games/build_sentence_game.dart';
+import 'package:viaggio/features/games/fill_blank_game.dart';
 import 'package:viaggio/features/reminders/reminder_scheduler.dart';
+import 'package:viaggio/features/shell/app_shell.dart';
 import 'package:viaggio/firebase_options.dart';
 
 class _NoPromptReminders implements ReminderScheduler {
@@ -115,7 +118,7 @@ void main() {
     }
 
     Finder tab(String label) => find.descendant(
-      of: find.byType(NavigationBar),
+      of: find.byType(GattoTabBar),
       matching: find.text(label),
     );
 
@@ -203,21 +206,21 @@ void main() {
     await step('onboarding-finish');
     await tap(find.widgetWithText(FilledButton, "Let's go"));
 
-    // ---------------- Today ----------------
-    final todayAt = DateTime.now();
+    // ---------------- Course ----------------
+    final courseAt = DateTime.now();
     await must(
-      find.byKey(const ValueKey('step-listen')),
+      find.byKey(const ValueKey('lesson-step-listen')),
       timeout: const Duration(seconds: 45),
     );
     // ignore: avoid_print
     print(
       'TIMING day-1 steps visible '
-      '${DateTime.now().difference(todayAt).inMilliseconds} ms after save',
+      '${DateTime.now().difference(courseAt).inMilliseconds} ms after save',
     );
-    await step('today-day1');
+    await step('course-day1');
 
     // ---------------- Story ----------------
-    await tap(find.byKey(const ValueKey('step-listen')));
+    await tap(find.byKey(const ValueKey('lesson-step-listen')));
     await must(find.byKey(const ValueKey('screen-story')));
     final storyAt = DateTime.now();
     await must(
@@ -256,12 +259,25 @@ void main() {
     await frames(const Duration(milliseconds: 400));
     await step('story-end');
     await tap(find.byKey(const ValueKey('story-done')));
-    await must(find.byKey(const ValueKey('screen-today')));
-    await step('today-after-story');
+    await must(find.byKey(const ValueKey('screen-course')));
+    await step('course-after-story');
 
+    // ---------------- Notice ----------------
+    // Only days with notice content have the step; Say is locked until then.
+    final notice = find.byKey(const ValueKey('lesson-step-notice'));
+    if (notice.evaluate().isNotEmpty) {
+      await tap(notice);
+      await must(find.byKey(const ValueKey('notice-done')));
+      await step('notice');
+      await tap(find.text('Show the rule'));
+      await must(find.byKey(const ValueKey('notice-rule')));
+      await step('notice-rule');
+      await tap(find.byKey(const ValueKey('notice-done')));
+      await must(find.byKey(const ValueKey('screen-course')));
+    }
 
     // ---------------- Game ----------------
-    await tap(find.byKey(const ValueKey('step-say')));
+    await tap(find.byKey(const ValueKey('lesson-step-say')));
     await must(keyPrefix('match-image-'), timeout: const Duration(seconds: 30));
     await step('game-word-match');
     final ids = tester
@@ -313,41 +329,47 @@ void main() {
         }
       }
     }
+    // Days with patterns go on to the speaking ladder, then one production
+    // game per pattern. The mic is denied, so the ladder asks for typing;
+    // an empty answer still moves on.
+    final ladder = find.byKey(const ValueKey('speaking-ladder'));
+    if (await waitFor(ladder, timeout: const Duration(seconds: 3))) {
+      await step('game-speaking-ladder');
+      for (var i = 0; i < 80 && ladder.evaluate().isNotEmpty; i++) {
+        final action = keyIn(const {
+          'ladder-next',
+          'ladder-check',
+          'ladder-reveal',
+        });
+        await must(action);
+        await tap(action);
+        await frames(const Duration(milliseconds: 300));
+      }
+      final fill = find.byType(FillBlankGame);
+      final build = find.byType(BuildSentenceGame);
+      for (var i = 0; i < 20; i++) {
+        if (fill.evaluate().isNotEmpty) {
+          final game = tester.widget<FillBlankGame>(fill);
+          final word = game.pattern.italian.split(' ')[game.blankIndex];
+          await tap(find.widgetWithText(OutlinedButton, splitWord(word).$2));
+        } else if (build.evaluate().isNotEmpty) {
+          final game = tester.widget<BuildSentenceGame>(build);
+          for (final word in game.pattern.italian.split(' ')) {
+            await tap(find.byKey(ValueKey('tile-$word')));
+          }
+          await tap(find.widgetWithText(FilledButton, 'Check'));
+        } else {
+          break;
+        }
+        await frames(const Duration(milliseconds: 300));
+      }
+    }
     await must(find.byKey(const ValueKey('game-result')));
     await step('game-result');
 
     await tap(find.byKey(const ValueKey('game-continue')));
 
-    // ---------------- Chat ----------------
-    await must(find.byKey(const ValueKey('screen-chat')));
-    await step('chat-calling');
-    final chatAt = DateTime.now();
-    final gotError = await waitFor(
-      find.byKey(const ValueKey('chat-error')),
-      timeout: const Duration(seconds: 60),
-    );
-    // ignore: avoid_print
-    print(
-      'TIMING chat error after '
-      '${DateTime.now().difference(chatAt).inMilliseconds} ms '
-      '(got=$gotError)',
-    );
-    await step('chat-error');
-    if (gotError) {
-      await tap(find.byKey(const ValueKey('chat-finish-step')));
-    } else {
-      failures.add('Chat did not show the error notice');
-      await tap(find.byKey(const ValueKey('chat-end')));
-    }
-
     // ---------------- Review ----------------
-    await must(
-      find.byKey(const ValueKey('screen-today')),
-      timeout: const Duration(seconds: 20),
-    );
-    await must(find.byKey(const ValueKey('step-keep')));
-    await step('today-after-chat');
-    await tap(find.byKey(const ValueKey('step-keep')));
     await must(find.byKey(const ValueKey('screen-review')));
     var graded = 0;
     for (var i = 0; i < 40; i++) {
@@ -369,25 +391,48 @@ void main() {
     print('REVIEW graded $graded cards');
     await must(keyIn(const {'celebration', 'review-done'}));
     await step('review-complete');
-    if (find
-        .byKey(const ValueKey('celebration-continue'))
-        .evaluate()
-        .isNotEmpty) {
-      await tap(find.byKey(const ValueKey('celebration-continue')));
-    } else {
-      await tap(find.byKey(const ValueKey('review-done')));
-    }
+    // "Later" when the lesson has a scene, else the only button.
+    await tap(
+      keyIn(const {'lesson-later', 'celebration-continue', 'review-done'}),
+    );
     await frames(const Duration(seconds: 2));
-    await step('today-day-complete');
+    await step('course-day-complete');
+
+    // ---------------- Chat ----------------
+    await tap(tab('Speak'));
+    await must(find.byKey(const ValueKey('screen-speak')));
+    await step('speak');
+    await tap(find.byKey(const ValueKey('talk-with-gatto')));
+    await must(find.byKey(const ValueKey('screen-chat')));
+    await step('chat-calling');
+    final chatAt = DateTime.now();
+    final gotError = await waitFor(
+      find.byKey(const ValueKey('chat-error')),
+      timeout: const Duration(seconds: 60),
+    );
+    // ignore: avoid_print
+    print(
+      'TIMING chat error after '
+      '${DateTime.now().difference(chatAt).inMilliseconds} ms '
+      '(got=$gotError)',
+    );
+    await step('chat-error');
+    if (!gotError) failures.add('Chat did not show the error notice');
+    // The error notice has no end button: leave by the back button.
+    await tap(find.byKey(const ValueKey('chat-close')));
+    await must(
+      find.byKey(const ValueKey('screen-speak')),
+      timeout: const Duration(seconds: 20),
+    );
 
     // ---------------- Tabs ----------------
-    await tap(tab('Journey'));
+    await tap(tab('Keep'));
     await frames(const Duration(seconds: 2));
-    await step('journey');
-    await tap(tab('Cards'));
+    await step('keep');
+    await tap(tab('Course'));
     await frames(const Duration(seconds: 2));
-    await step('cards');
-    await tap(tab('Me'));
+    await step('course');
+    await tap(find.byKey(const ValueKey('open-profile')));
     await frames(const Duration(seconds: 2));
     await step('me');
 

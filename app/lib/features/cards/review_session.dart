@@ -13,6 +13,7 @@ import '../../domain/assessment/skill.dart';
 import '../../domain/cards/prioritize.dart';
 import '../../domain/cards/card_schedule.dart';
 import '../../domain/progress/daily_flow.dart';
+import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
 import '../../domain/content/pattern_audio.dart';
 import '../../domain/speech/phrase_match.dart';
@@ -22,7 +23,7 @@ import '../../ui/speak_controls.dart';
 import '../games/pattern_voice.dart';
 import '../../domain/user/user_profile.dart';
 import '../gatto/gatto_avatar.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 import '../story/narration_controller.dart';
 import '../../domain/content/models.dart';
 
@@ -68,6 +69,9 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
   bool _celebrate = false;
   int _streak = 0;
   bool _romeFinished = false;
+
+  /// The finished lesson has a scene waiting in Speak.
+  bool _sceneOpen = false;
 
   @override
   void initState() {
@@ -238,21 +242,20 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
     var record = false;
     final already = dayId != null && days[dayId]?.completedAtLocal != null;
 
-    if (dayId != null) {
+    if (dayId != null && !already) {
       record = true;
-      if (!already) {
-        unawaited(repo.markStepDone(dayId, FlowStep.keep));
-        unawaited(repo.completeDay(dayId, now));
+      unawaited(repo.markStepDone(dayId, FlowStep.keep));
+      unawaited(repo.completeDay(dayId, now));
+      if (!(days[dayId]?.isReplay(FlowStep.keep) ?? false)) {
         tracker.stepCompleted(dayId, FlowStep.keep);
-        tracker.dayCompleted(dayId);
       }
-    } else if (_reviewed > 0) {
-      // No new day to play: a finished review session keeps the streak alive.
-      final allDone = [
-        for (var n = 1; n <= daysPerRegion; n++)
-          days[dayIdFor('rome', n)]?.completedAtLocal,
-      ].every((d) => d != null);
-      record = allDone;
+      tracker.dayCompleted(dayId);
+    } else if (dayId != null || _reviewed > 0) {
+      // A repeated day or a free review keeps the streak alive only when
+      // there is no new lesson to play.
+      record = !hasLessonToPlay(
+        regionAvailability(regionId: 'rome', progress: days, now: now),
+      );
     }
 
     var streak = profile?.streak.current ?? 0;
@@ -277,6 +280,17 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       }
     }
 
+    // Whether the lesson was finished now or before, its scene is open.
+    var sceneOpen = false;
+    if (key != null) {
+      try {
+        final stops = await ref.read(courseProvider(key.regionId).future);
+        sceneOpen = stops.any((s) => s.number == key.number && s.hasScene);
+      } catch (_) {
+        // Course is the way on without it.
+      }
+    }
+
     var stamp = false;
     if (dayId != null) {
       final parsed = parseDayId(dayId);
@@ -292,6 +306,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
       _celebrate = dayId != null && !already;
       _streak = streak;
       _romeFinished = stamp;
+      _sceneOpen = sceneOpen;
       _dayPatterns = patterns;
     });
   }
@@ -313,13 +328,34 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
 
   void _leave() {
     if (widget.dayId != null) {
-      context.go('/today');
+      context.go('/course');
     } else if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/cards');
+      context.go('/keep');
     }
   }
+
+  /// The way on from the last screen: to the lesson's scene when it has one,
+  /// else the one button [label], which leaves.
+  Widget _next(String label, Key key) => _sceneOpen
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton(
+              key: const ValueKey('lesson-to-speak'),
+              onPressed: () => context.go('/speak'),
+              child: const Text('Go to Speak'),
+            ),
+            const SizedBox(height: GattoSpace.sm),
+            OutlinedButton(
+              key: const ValueKey('lesson-later'),
+              onPressed: _leave,
+              child: const Text('Later'),
+            ),
+          ],
+        )
+      : FilledButton(key: key, onPressed: _leave, child: Text(label));
 
   @override
   Widget build(BuildContext context) {
@@ -404,10 +440,10 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
                 onPlay: _voice == null
                     ? null
                     : (p) => unawaited(_playChunk(p.italian)),
-                onContinue: _leave,
+                next: _next('Continue', const ValueKey('celebration-continue')),
               )
             : Center(
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(32),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -420,6 +456,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
                       const SizedBox(height: 16),
                       Text(
                         caughtUp ? 'All caught up' : 'Session complete',
+                        textAlign: TextAlign.center,
                         style: text.headlineMedium,
                       ),
                       const SizedBox(height: 8),
@@ -430,11 +467,7 @@ class _ReviewSessionState extends ConsumerState<ReviewSession> {
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
-                      FilledButton(
-                        key: const ValueKey('review-done'),
-                        onPressed: _leave,
-                        child: const Text('Done'),
-                      ),
+                      _next('Done', const ValueKey('review-done')),
                     ],
                   ),
                 ),
@@ -830,14 +863,16 @@ class _Celebration extends StatelessWidget {
   const _Celebration({
     required this.streak,
     required this.romeFinished,
-    required this.onContinue,
+    required this.next,
     this.patterns = const [],
     this.onPlay,
   });
 
   final int streak;
   final bool romeFinished;
-  final VoidCallback onContinue;
+
+  /// The way on.
+  final Widget next;
 
   /// The day's patterns: "Today you can say:".
   final List<LessonPattern> patterns;
@@ -885,11 +920,7 @@ class _Celebration extends StatelessWidget {
               _CanSay(patterns: patterns, onPlay: onPlay),
             ],
             const SizedBox(height: 24),
-            FilledButton(
-              key: const ValueKey('celebration-continue'),
-              onPressed: onContinue,
-              child: const Text('Continue'),
-            ),
+            next,
           ],
         ),
       ),

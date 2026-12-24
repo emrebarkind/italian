@@ -19,6 +19,25 @@ void main() {
     UnitRef('milan', 'Milan', Cefr.a1),
   ];
 
+  test('the highest passed level exam, whatever else is stored', () {
+    expect(highestPassedLevel(const {}), isNull);
+    expect(
+      highestPassedLevel({
+        'rome': result(passed: true),
+        'level-a0': result(passed: false),
+      }),
+      isNull,
+    );
+    expect(
+      highestPassedLevel({
+        'level-a1': result(passed: true),
+        'level-a0': result(passed: true),
+        'level-a2': result(passed: false),
+      }),
+      Cefr.a1,
+    );
+  });
+
   test('locked while a unit of the level is not passed', () {
     expect(
       levelExamUnlocked(Cefr.a1, {'tuscany': result(passed: true)}, units),

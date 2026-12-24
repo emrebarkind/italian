@@ -30,7 +30,7 @@ import 'review_ask.dart';
 /// complete beginner), grammar (only when the word test reached A1 or
 /// higher), minutes, reminder, then micPriming, scene, win,
 /// plan, reviewAsk (not after a timed-out scene), the onboarding_win
-/// paywall, save, Today.
+/// paywall, save, Course.
 enum _Step {
   name,
   goal,
@@ -324,7 +324,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   );
 
   /// Shows the onboarding_win paywall once, then saves. Whatever the
-  /// outcome (bought, declined, skipped), onboarding continues to Today.
+  /// outcome (bought, declined, skipped), onboarding continues to Course.
   Future<void> _openPaywall() async {
     if (_saving) return;
     if (_paywallShown) return _save();
@@ -390,7 +390,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
     _logCompleted(profile);
-    router.go('/today');
+    router.go('/course');
   }
 
   @override

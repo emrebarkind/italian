@@ -142,7 +142,7 @@ void main() {
       ),
     );
     await settle(t);
-    expect(find.byKey(const ValueKey('screen-today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-course')), findsOneWidget);
     expect(find.text('Ciao, Roma!'), findsWidgets);
     expect(t.takeException(), isNull);
     // Analytics is the Firebase one (here: the recording fake), not a no-op.

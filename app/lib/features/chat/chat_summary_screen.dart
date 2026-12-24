@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../domain/assessment/skill.dart';
 import '../gatto/gatto_avatar.dart';
 import 'chat_api.dart';
+import 'chat_screen.dart';
 
 /// After a conversation: the words the learner used and Gatto's
 /// corrections, read from the session document once the server writes them.
@@ -125,7 +125,7 @@ class _ChatSummaryScreenState extends ConsumerState<ChatSummaryScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: () => context.go('/today'),
+                  onPressed: () => leaveChat(context),
                   child: const Text('Continue'),
                 ),
               ),

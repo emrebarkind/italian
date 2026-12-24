@@ -112,6 +112,7 @@ class ExamFlow extends ConsumerStatefulWidget {
     required this.name,
     required this.exam,
     required this.passedBadge,
+    this.onPassed,
   });
 
   /// Where the result is stored (`users/{uid}/exams/{examId}`) and the
@@ -125,6 +126,10 @@ class ExamFlow extends ConsumerStatefulWidget {
 
   /// Shown above the result when the exam is passed (stamp, certificate).
   final Widget Function(ExamResult result) passedBadge;
+
+  /// Runs once for each passed attempt, after its result is stored. The
+  /// result screen does not wait for it, and it may outlive the screen.
+  final Future<void> Function(ExamResult result)? onPassed;
 
   @override
   ConsumerState<ExamFlow> createState() => _ExamFlowState();
@@ -269,12 +274,24 @@ class _ExamFlowState extends ConsumerState<ExamFlow> {
       );
     }
     await repo.saveExamResult(widget.examId, result, now);
-    if (!result.passed) await repo.queueReviewPack(result.weakTopics, now);
+    if (result.passed) {
+      unawaited(_afterPass(result));
+    } else {
+      await repo.queueReviewPack(result.weakTopics, now);
+    }
     if (!mounted) return;
     setState(() {
       _result = result;
       _part = _Part.result;
     });
+  }
+
+  Future<void> _afterPass(ExamResult result) async {
+    try {
+      await widget.onPassed?.call(result);
+    } on Object catch (e) {
+      debugPrint('Exam ${widget.examId}: onPassed failed: $e');
+    }
   }
 
   Widget _questions(List<ExamQuestion> qs, Map<int, int> answers) {
@@ -501,8 +518,8 @@ class _ResultView extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         OutlinedButton(
-          onPressed: () => context.go('/journey'),
-          child: const Text('Back to the map'),
+          onPressed: () => context.go('/course'),
+          child: const Text('Back to Course'),
         ),
       ],
     );

@@ -111,6 +111,13 @@ describe('chatTurn', () => {
     expect(speak).not.toHaveBeenCalled()
   })
 
+  it('marks the session as spoken on the first learner turn, so a closed app still counts', async () => {
+    await chatTurn(deps, uid, { sessionId: 's1' })
+    expect((await sessionRef().get()).get('userSpoke')).toBeUndefined()
+    await chatTurn(deps, uid, { sessionId: 's1', text: 'Un caffè' })
+    expect((await sessionRef().get()).get('userSpoke')).toBe(true)
+  })
+
   it('accepts typed text without transcribing', async () => {
     const r = await chatTurn(deps, uid, { sessionId: 's1', text: '  Un caffè  ' })
     expect(transcribe).not.toHaveBeenCalled()
@@ -286,6 +293,19 @@ describe('live corrections', () => {
     expect(instruction).toContain('Do not give the answer')
     expect(instruction).not.toContain('io sono')
     expect((await sessionRef().get()).get('elicitedTags')).toEqual(['essere_person'])
+  })
+})
+
+describe('level spelling', () => {
+  it('a session stored with "a0" still shows a beginner the rule card', async () => {
+    await sessionRef().update({ cefr: 'a0', concepts: [{ id: 'it.essere.present', name: 'Essere', ruleEn: 'Sono, sei, è.' }] })
+    fast.mockResolvedValueOnce(
+      evalReply({
+        errors: [{ span: 'io è', corrected: 'io sono', severity: 'medium', tag: 'essere_person', conceptId: 'it.essere.present', confidence: 0.9 }],
+      }),
+    )
+    const r = await chatTurn(deps, uid, { sessionId: 's1', text: 'Io è stanco' })
+    expect(r.correction).toMatchObject({ action: 'elicit', showRuleCard: true })
   })
 })
 

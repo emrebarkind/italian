@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:viaggio/domain/assessment/skill.dart';
 import 'package:viaggio/domain/assessment/unit_exam.dart';
 import 'package:viaggio/domain/cards/card_schedule.dart';
 import 'package:viaggio/domain/cards/fsrs.dart';
+import 'package:viaggio/domain/curriculum/cefr.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/domain/progress/streak.dart';
 import 'package:viaggio/domain/user/memory.dart';
@@ -63,6 +66,94 @@ void main() {
     final read = (await repo.watchProfile().first)!;
     expect(read.streak, const StreakState.initial());
     expect(read.name, 'Emre');
+  });
+
+  group('raiseLevel', () {
+    Future<Map<String, dynamic>> stored() async =>
+        (await db.doc('users/u1').get()).data()!;
+
+    test('writes the level and leaves the rest of the profile', () async {
+      await repo.saveProfile(profile.copyWith(measuredLevel: 'A0'));
+      final before = await stored();
+      await repo.raiseLevel(Cefr.a0);
+      expect((await stored())['measuredLevel'], 'a1');
+      expect((await stored()).keys.toSet().difference(before.keys.toSet()), {
+        'placementLevel',
+      });
+      for (final key in before.keys.where((k) => k != 'measuredLevel')) {
+        expect((await stored())[key], before[key], reason: key);
+      }
+    });
+
+    test('never lowers, and writes only a change', () async {
+      await repo.saveProfile(profile.copyWith(measuredLevel: 'b1'));
+      var writes = -1; // The first snapshot is the current document.
+      final sub = db.doc('users/u1').snapshots().listen((_) => writes++);
+      addTearDown(sub.cancel);
+      await repo.raiseLevel(Cefr.a0);
+      await repo.raiseLevel(Cefr.a2);
+      await pumpEventQueue();
+      expect((await stored())['measuredLevel'], 'b1');
+      expect(writes, 0);
+    });
+
+    test('keeps the level the learner started at, once', () async {
+      await repo.saveProfile(profile.copyWith(measuredLevel: 'A0'));
+      expect((await stored()).containsKey('placementLevel'), isFalse);
+      await repo.raiseLevel(Cefr.a0);
+      expect((await stored())['placementLevel'], 'a0');
+      await repo.raiseLevel(Cefr.a1);
+      expect((await stored())['measuredLevel'], 'a2');
+      expect((await stored())['placementLevel'], 'a0');
+    });
+
+    test('without a profile it creates nothing', () async {
+      await repo.raiseLevel(Cefr.a0);
+      expect((await db.doc('users/u1').get()).exists, isFalse);
+    });
+  });
+
+  group('placementLevel', () {
+    Future<Object?> placement() async =>
+        (await db.doc('users/u1').get()).data()!['placementLevel'];
+
+    test('is written at onboarding, in lowercase', () async {
+      await repo.saveOnboarding(profile); // 'A1'
+      expect(await placement(), 'a1');
+    });
+
+    test('is never changed by a later onboarding or profile save', () async {
+      await repo.saveOnboarding(profile);
+      await repo.saveOnboarding(profile.copyWith(measuredLevel: 'b1'));
+      expect(await placement(), 'a1');
+      final read = (await repo.watchProfile().first)!;
+      expect(read.measuredLevel, 'b1');
+      await repo.saveProfile(read.copyWith(reminderTime: '07:00'));
+      expect(await placement(), 'a1');
+    });
+
+    test('a failed look-up does not stop onboarding', () async {
+      // Writes work, reads fail.
+      final offline = FakeFirebaseFirestore(
+        securityRules: '''
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow write: if true;
+    }
+  }
+}''',
+      );
+      await UserRepository(
+        firestore: offline,
+        uid: 'u1',
+      ).saveOnboarding(profile);
+      final stored =
+          ((jsonDecode(offline.dump()) as Map)['users'] as Map)['u1'] as Map;
+      expect(stored['measuredLevel'], 'A1');
+      // Unknown whether one is stored, so none is written over it.
+      expect(stored.containsKey('placementLevel'), isFalse);
+    });
   });
 
   test('saveOnboarding writes no travel fields', () async {
@@ -349,6 +440,29 @@ void main() {
     expect(listening.at, DateTime.utc(2026, 12, 24, 9));
   });
 
+  test('addSkillEvidenceIfAbsent keeps what is stored for the skill and '
+      'source', () async {
+    SkillEvidence e(Skill skill, String source, double score) => SkillEvidence(
+      skill: skill,
+      score: score,
+      at: DateTime.utc(2026, 12, 22),
+      source: source,
+    );
+    await repo.addSkillEvidence(e(Skill.reading, 'game:rome-1', .4));
+    await repo.addSkillEvidenceIfAbsent(e(Skill.reading, 'game:rome-1', 1));
+    await repo.addSkillEvidenceIfAbsent(e(Skill.reading, 'game:rome-2', .6));
+    await repo.addSkillEvidenceIfAbsent(e(Skill.speaking, 'game:rome-1', .8));
+    final all = await repo.watchSkillEvidence().first;
+    expect(
+      {for (final x in all) (x.skill, x.source, x.score)},
+      {
+        (Skill.reading, 'game:rome-1', .4),
+        (Skill.reading, 'game:rome-2', .6),
+        (Skill.speaking, 'game:rome-1', .8),
+      },
+    );
+  });
+
   test('unknown skill documents are skipped', () async {
     await db.doc('users/u1/skills/x').set({
       'skill': 'dancing',
@@ -523,45 +637,6 @@ void main() {
     expect(card.front, 'Vorrei un caffè');
     expect(card.schedule.memory.reps, 1);
   });
-
-  test(
-    'the latest correction of the last 7 days, primary error first',
-    () async {
-      final now = DateTime.utc(2026, 12, 24, 9);
-      Future<void> session(String id, DateTime at, Map<String, dynamic> s) =>
-          db.doc('users/u1/chatSessions/$id').set({
-            'status': 'ended',
-            'startedAt': Timestamp.fromDate(at),
-            'summary': s,
-          });
-      await session('old', DateTime.utc(2026, 12, 10), {
-        'corrections': [
-          {'said': 'vecchio', 'better': 'old'},
-        ],
-      });
-      expect(await repo.latestCorrection(now), isNull);
-      await session('a', DateTime.utc(2026, 12, 22), {
-        'corrections': [
-          {'said': 'la conta', 'better': 'il conto'},
-        ],
-      });
-      await session('b', DateTime.utc(2026, 12, 23), {
-        'corrections': [
-          {'said': 'x', 'better': 'y'},
-        ],
-        'primaryError': {
-          'span': 'io voglio',
-          'corrected': 'vorrei',
-          'didYouMean': 'Vorrei un caffè?',
-          'reasonEn': 'Polite.',
-        },
-      });
-      expect(await repo.latestCorrection(now), (
-        said: 'io voglio',
-        better: 'vorrei',
-      ));
-    },
-  );
 
   test('deleteMemory removes it from watchMemories', () async {
     await db.collection('users/u1/memories').doc('m1').set({

@@ -55,6 +55,7 @@ class UserProfile {
   final DateTime? onboardingCompletedAt;
 
   UserProfile copyWith({
+    String? measuredLevel,
     String? reminderTime,
     LearningGoal? goal,
     String? timezone,
@@ -67,7 +68,7 @@ class UserProfile {
   }) => UserProfile(
     name: name,
     interests: interests,
-    measuredLevel: measuredLevel,
+    measuredLevel: measuredLevel ?? this.measuredLevel,
     dailyMinutes: dailyMinutes,
     reminderTime: reminderTime ?? this.reminderTime,
     timezone: timezone ?? this.timezone,

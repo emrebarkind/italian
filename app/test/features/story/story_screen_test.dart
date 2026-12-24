@@ -9,6 +9,7 @@ import 'package:viaggio/app/region_palette.dart';
 import 'package:viaggio/app/theme.dart';
 import 'package:viaggio/data/analytics.dart';
 import 'package:viaggio/data/user_repository.dart';
+import 'package:viaggio/domain/assessment/skill.dart';
 import 'package:viaggio/domain/content/models.dart';
 import 'package:viaggio/domain/progress/daily_flow.dart';
 import 'package:viaggio/features/story/story_screen.dart';
@@ -19,6 +20,15 @@ import 'package:viaggio/ui/gatto_stage.dart';
 import '../../support/fakes.dart';
 import '../../support/recording_analytics.dart';
 import '../../support/story_text.dart';
+
+/// Skill evidence can be written but not read.
+class _NoEvidenceCheck extends UserRepository {
+  _NoEvidenceCheck(FakeFirebaseFirestore db) : super(firestore: db, uid: 'u1');
+
+  @override
+  Stream<List<SkillEvidence>> watchSkillEvidence() =>
+      Stream.error(Exception('offline'));
+}
 
 void main() {
   late FakeFirebaseFirestore db;
@@ -40,18 +50,19 @@ void main() {
     bool gameDone = true,
     UserRepository? userRepo,
     List<LessonPattern>? patterns,
+    String dayId = 'rome-1',
   }) async {
     if (gameDone) await repo.markStepDone('rome-1', FlowStep.say);
     await t.binding.setSurfaceSize(const Size(430, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     router = GoRouter(
-      initialLocation: '/day/rome-1/story',
+      initialLocation: '/day/$dayId/story',
       routes: [
         GoRoute(
           path: '/day/:dayId/story',
           builder: (_, s) => StoryScreen(dayId: s.pathParameters['dayId']!),
         ),
-        GoRoute(path: '/today', builder: (_, _) => const Text('at /today')),
+        GoRoute(path: '/course', builder: (_, _) => const Text('at /course')),
         GoRoute(path: '/chat', builder: (_, _) => const Text('chat')),
       ],
     );
@@ -243,14 +254,14 @@ void main() {
     expect(router.state.uri.toString(), '/chat?focusWordId=w_grazie');
   });
 
-  testWidgets('Done marks the story step and returns to Today', (t) async {
+  testWidgets('Done marks the story step and returns to Course', (t) async {
     await pump(t);
     await t.ensureVisible(find.byKey(const ValueKey('story-done')));
     await t.tap(find.byKey(const ValueKey('story-done')));
     await t.pumpAndSettle();
     final day = await db.doc('users/u1/days/rome-1').get();
     expect(day.data()!['doneSteps'], ['say', 'listen']);
-    expect(router.state.uri.path, '/today');
+    expect(router.state.uri.path, '/course');
   });
 
   testWidgets('listening to the story, then Done, is listening evidence', (
@@ -277,13 +288,25 @@ void main() {
     expect((await db.collection('users/u1/skills').get()).docs, isEmpty);
   });
 
-  testWidgets('opened without history, the back arrow goes to Today', (
+  for (final (name, dayId, story) in [
+    ('a day that does not exist', 'nope', null),
+    ('a story that is not ready', 'rome-1', (Story _) => null),
+  ]) {
+    testWidgets('$name leads back to Course', (t) async {
+      await pump(t, dayId: dayId, story: story);
+      await t.tap(find.text('Back to Course'));
+      await t.pumpAndSettle();
+      expect(router.state.uri.path, '/course');
+    });
+  }
+
+  testWidgets('opened without history, the back arrow goes to Course', (
     t,
   ) async {
     await pump(t);
     await t.tap(find.byKey(const ValueKey('story-back')));
     await t.pumpAndSettle();
-    expect(router.state.uri.path, '/today');
+    expect(router.state.uri.path, '/course');
   });
 
   testWidgets('Done logs the story step once, not again on a revisit', (
@@ -301,6 +324,66 @@ void main() {
     await t.tap(find.byKey(const ValueKey('story-done')));
     await t.pumpAndSettle();
     expect(analytics.named('flow_step_complete'), isEmpty);
+  });
+
+  testWidgets('replaying the story of a finished day logs and stores nothing', (
+    t,
+  ) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+    await repo.addSkillEvidence(
+      SkillEvidence(
+        skill: Skill.listening,
+        score: 1,
+        at: DateTime.utc(2026, 12, 20),
+        source: 'story:rome-1',
+      ),
+    );
+    Future<List<Object?>> stored() async => [
+      (await db.doc('users/u1/days/rome-1').get()).data(),
+      for (final d in (await db.collection('users/u1/skills').get()).docs)
+        d.data(),
+    ];
+    final before = await stored();
+    await pump(t, gameDone: false);
+    await t.tap(find.byKey(const ValueKey('narration-play')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    expect(router.state.uri.path, '/course');
+    expect(analytics.named('flow_step_complete'), isEmpty);
+    expect(await stored(), before);
+  });
+
+  testWidgets('replaying with sound after a silent first play is evidence', (
+    t,
+  ) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+    await pump(t, gameDone: false);
+    await t.tap(find.byKey(const ValueKey('narration-play')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    final e = (await repo.watchSkillEvidence().first).single;
+    expect(e.skill, Skill.listening);
+    expect(e.source, 'story:rome-1');
+    expect(analytics.named('flow_step_complete'), isEmpty);
+  });
+
+  testWidgets('a replay whose evidence check fails still finishes quietly', (
+    t,
+  ) async {
+    await repo.completeDay('rome-1', DateTime(2026, 12, 20, 9));
+    await pump(t, gameDone: false, userRepo: _NoEvidenceCheck(db));
+    await t.tap(find.byKey(const ValueKey('narration-play')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const ValueKey('story-done')));
+    await t.tap(find.byKey(const ValueKey('story-done')));
+    await t.pumpAndSettle();
+    expect(router.state.uri.path, '/course');
+    expect(t.takeException(), isNull);
+    expect((await db.collection('users/u1/skills').get()).docs, isEmpty);
   });
 
   testWidgets('the story is the first step: open with nothing done', (t) async {

@@ -18,6 +18,7 @@ import '../domain/curriculum/cefr.dart';
 import '../domain/curriculum/units.dart';
 import '../domain/assessment/unit_exam.dart';
 import '../domain/content/models.dart';
+import '../domain/progress/scene_access.dart';
 import '../domain/time/local_date.dart';
 import '../domain/user/user_profile.dart';
 import '../features/chat/chat_api.dart';
@@ -155,16 +156,58 @@ final daysProgressProvider = StreamProvider<Map<String, DayProgress>>(
   (ref) => ref.watch(userRepositoryProvider).watchDays(),
 );
 
-final regionsProvider = FutureProvider<List<Region>>(
-  (ref) => ref.watch(contentRepositoryProvider).regions(),
-);
-
 typedef DayKey = ({String regionId, int number});
 
 final dayContentProvider = FutureProvider.family<Day, DayKey>(
   (ref, key) =>
       ref.watch(contentRepositoryProvider).day(key.regionId, key.number),
 );
+
+/// The stops of a region's Course path. No automatic retry: "none approved"
+/// is an answer, and the screen offers Retry for real failures.
+final courseProvider = FutureProvider.family<List<CourseStop>, String>(
+  retry: (_, _) => null,
+  (ref, regionId) => ref.watch(contentRepositoryProvider).course(regionId),
+);
+
+/// The scenes Speak lists, in its order. Empty when the course has none. An
+/// error while the course or the progress cannot be loaded.
+final courseScenesProvider = Provider<AsyncValue<List<CourseScene>>>((ref) {
+  final regionId = courseUnits.first.id;
+  final course = ref.watch(courseProvider(regionId));
+  final progress = ref.watch(daysProgressProvider);
+  final stops = course.value;
+  // "Nothing approved" is an answer, not a failure.
+  if (course.error is ContentNotApproved ||
+      (stops != null && !stops.any((s) => s.hasScene))) {
+    return const AsyncData([]);
+  }
+  final days = progress.value;
+  if (stops != null && days != null) {
+    return AsyncData(courseScenes(regionId, stops, days));
+  }
+  for (final v in <AsyncValue<Object?>>[course, progress]) {
+    // While a retry is loading, the list is loading.
+    if (v case AsyncValue(
+      :final error?,
+      :final stackTrace?,
+      hasValue: false,
+      isLoading: false,
+    )) {
+      return AsyncError(error, stackTrace);
+    }
+  }
+  return const AsyncLoading();
+});
+
+/// Loads again whichever part of [courseScenesProvider] failed.
+void retryCourseScenes(WidgetRef ref) {
+  final course = courseProvider(courseUnits.first.id);
+  if (ref.read(course).hasError) ref.invalidate(course);
+  if (ref.read(daysProgressProvider).hasError) {
+    ref.invalidate(daysProgressProvider);
+  }
+}
 
 /// Every word of the Rome days, keyed by word id, and whether that answer is
 /// [complete]: every day either loaded or was authoritatively reported as not
@@ -217,14 +260,6 @@ final timePickerProvider =
               showTimePicker(context: context, initialTime: initial),
     );
 
-/// The latest chat correction (7 days) Gatto opens the day with.
-final latestCorrectionProvider =
-    FutureProvider<({String said, String better})?>(
-      (ref) => ref
-          .watch(userRepositoryProvider)
-          .latestCorrection(ref.watch(nowProvider)()),
-    );
-
 /// The weekly writing feedback callable; tests override it with a fake.
 final writingApiProvider = Provider<WritingApi>(
   (ref) => FirebaseWritingApi(FirebaseFunctions.instance),
@@ -246,9 +281,17 @@ final skillLevelsProvider = Provider<Map<Skill, double?>>(
 );
 
 /// Records skill evidence without ever breaking the screen that earned it.
-Future<void> recordSkillEvidence(WidgetRef ref, SkillEvidence e) async {
+/// A [replay] only adds evidence that is missing.
+Future<void> recordSkillEvidence(
+  WidgetRef ref,
+  SkillEvidence e, {
+  bool replay = false,
+}) async {
   try {
-    await ref.read(userRepositoryProvider).addSkillEvidence(e);
+    final repo = ref.read(userRepositoryProvider);
+    await (replay
+        ? repo.addSkillEvidenceIfAbsent(e)
+        : repo.addSkillEvidence(e));
   } on Object {
     // Evidence is best effort: a lost measurement is not worth an error.
   }

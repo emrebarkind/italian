@@ -18,6 +18,7 @@ function goodDocs(): Record<string, any>[] {
   return [
     {
       _id: 'drafts.day-rome-2', _type: 'day', status: 'in_review', _rev: 'r1',
+      goalEn: 'Ask for something politely',
       grammarFocus: 'vorrei + un / una',
       noticeQuestion: 'What comes after "vorrei"?',
       noticeRule: 'Put the thing you want after vorrei.',
@@ -82,6 +83,14 @@ describe('editor', () => {
     expect(checkDayDrafts(docs, plan, day)).toEqual([
       'drafts.day-rome-2: bridge is 241 characters; it must be at most 240.',
     ])
+  })
+
+  it('check wants an English goal', () => {
+    const docs = goodDocs()
+    delete docs[0].goalEn
+    expect(checkDayDrafts(docs, plan, day)).toEqual(['drafts.day-rome-2: goalEn is empty.'])
+    docs[0].goalEn = '  '
+    expect(checkDayDrafts(docs, plan, day)).toEqual(['drafts.day-rome-2: goalEn is empty.'])
   })
 
   it('check wants a variant for every pattern', () => {

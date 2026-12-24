@@ -14,7 +14,7 @@ import '../../ui/gatto_button.dart';
 import '../../ui/gatto_card.dart';
 import '../../ui/gatto_stage.dart';
 import '../../ui/gatto_state_view.dart';
-import '../journey/journey_progress.dart';
+import '../../domain/progress/region_progress.dart';
 
 /// The Notice step: a question about the story, a few example sentences
 /// from it, and the rule behind a button.
@@ -26,15 +26,15 @@ class NoticeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = parseDayId(dayId);
-    void toToday() => context.go('/today');
+    void toCourse() => context.go('/course');
     return Scaffold(
       key: const ValueKey('screen-notice'),
       appBar: AppBar(title: const Text('Notice')),
       body: key == null
           ? GattoStateView(
               title: 'This lesson does not exist.',
-              actionLabel: 'Back to today',
-              onAction: toToday,
+              actionLabel: 'Back to Course',
+              onAction: toCourse,
             )
           : ref
                 .watch(dayContentProvider(key))
@@ -52,8 +52,8 @@ class NoticeScreen extends ConsumerWidget {
                     if (notice == null) {
                       return GattoStateView(
                         title: 'Nothing to notice today.',
-                        actionLabel: 'Back to today',
-                        onAction: toToday,
+                        actionLabel: 'Back to Course',
+                        onAction: toCourse,
                       );
                     }
                     return _NoticeView(dayId: dayId, day: day, notice: notice);
@@ -85,24 +85,29 @@ class _NoticeViewState extends ConsumerState<_NoticeView> {
   void _done() {
     if (_finished) return;
     _finished = true;
-    final done =
-        ref.read(daysProgressProvider).value?[widget.dayId]?.doneSteps ??
-        const <FlowStep>{};
-    if (!done.contains(FlowStep.notice)) {
+    final replay =
+        ref
+            .read(daysProgressProvider)
+            .value?[widget.dayId]
+            ?.isReplay(FlowStep.notice) ??
+        false;
+    if (!replay) {
       ref
           .read(flowTrackerProvider)
           .stepCompleted(widget.dayId, FlowStep.notice);
+      unawaited(
+        ref
+            .read(userRepositoryProvider)
+            .markStepDone(widget.dayId, FlowStep.notice),
+      );
     }
-    unawaited(
-      ref
-          .read(userRepositoryProvider)
-          .markStepDone(widget.dayId, FlowStep.notice),
-    );
-    context.go('/today');
+    context.go('/course');
   }
 
   @override
   Widget build(BuildContext context) {
+    // Keeps the progress loaded for _done.
+    ref.watch(daysProgressProvider);
     final c = GattoColors.of(context);
     final text = Theme.of(context).textTheme;
     final examples = noticeExamples(widget.day.story?.body ?? '');
