@@ -6,6 +6,9 @@ import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../journey/journey_progress.dart';
 import 'memories_screen.dart';
+import '../../domain/assessment/level_exam.dart';
+import '../../domain/curriculum/cefr.dart';
+import '../exam/level_certificate.dart';
 import 'region_stamp.dart';
 import 'skill_panel.dart';
 
@@ -120,6 +123,17 @@ class MeScreen extends ConsumerWidget {
               ),
             ],
           ),
+          for (final level in Cefr.values)
+            if (ref.watch(examResultsProvider).value?[levelExamId(level)]
+                case final r? when r.passed) ...[
+              const SizedBox(height: 24),
+              LevelCertificate(
+                name: profile?.name ?? '',
+                level: level,
+                date: (r.takenAt ?? ref.read(nowProvider)().toUtc()).toLocal(),
+                scores: r.scores,
+              ),
+            ],
           const SizedBox(height: 24),
           Text('What Gatto remembers', style: text.titleLarge),
           const SizedBox(height: 8),

@@ -183,4 +183,21 @@ void main() {
     await pump(t, content: FakeContentRepository(exam: exam));
     expect(find.text('Rome exam passed'), findsOneWidget);
   });
+
+  testWidgets('the A0 level exam opens once the Rome exam is passed', (
+    t,
+  ) async {
+    await pump(t, content: FakeContentRepository(exam: exam));
+    expect(
+      find.byKey(const ValueKey('level-exam-entry-locked')),
+      findsOneWidget,
+    );
+    await db.doc('users/u1/exams/rome').set({
+      'scores': {'listening': .8, 'reading': .8, 'speaking': .8, 'writing': .8},
+      'passed': true,
+    });
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('level-exam-entry')), findsOneWidget);
+    expect(find.text('A0 level exam'), findsOneWidget);
+  });
 }

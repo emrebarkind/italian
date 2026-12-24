@@ -225,6 +225,7 @@ class UserRepository {
                 for (final t in (d.data()['weakTopics'] as List?) ?? const [])
                   if (t is String) t,
               ],
+              takenAt: (d.data()['takenAt'] as Timestamp?)?.toDate().toUtc(),
             ),
         },
       );

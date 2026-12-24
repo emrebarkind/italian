@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/content_repository.dart';
+import '../../domain/assessment/level_exam.dart';
+import '../../domain/curriculum/cefr.dart';
+import '../../domain/curriculum/units.dart';
 import '../../domain/content/models.dart';
 import '../../domain/progress/day_unlock_policy.dart';
 import 'journey_progress.dart';
@@ -74,6 +77,7 @@ class JourneyScreen extends ConsumerWidget {
                   name: 'Rome',
                   unlocked: romeFinished,
                 ),
+              if (s.id == 'rome') const _LevelExamEntry(level: Cefr.a0),
               if (s.id == 'rome' && romeFinished) const _ComingSoonCard(),
               const SizedBox(height: 14),
             ],
@@ -306,6 +310,46 @@ class _ExamEntry extends ConsumerWidget {
           ? 'Your $name stamp is earned. You can retake it any time.'
           : 'Listening, reading, speaking and writing.',
       onTap: () => context.push('/unit/$unitId/exam'),
+    );
+  }
+}
+
+/// The level exam on the course map: open once every unit exam of the
+/// level is passed.
+class _LevelExamEntry extends ConsumerWidget {
+  const _LevelExamEntry({required this.level});
+
+  final Cefr level;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final results = ref.watch(examResultsProvider).value ?? const {};
+    final open = levelExamUnlocked(level, results, courseUnits);
+    final passed = results[levelExamId(level)]?.passed ?? false;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Card(
+        child: ListTile(
+          key: ValueKey(open ? 'level-exam-entry' : 'level-exam-entry-locked'),
+          leading: Icon(
+            passed
+                ? Icons.workspace_premium
+                : open
+                ? Icons.school_outlined
+                : Icons.lock_outline,
+          ),
+          title: Text(
+            passed ? '${level.label} complete' : '${level.label} level exam',
+          ),
+          subtitle: Text(
+            open
+                ? 'Every unit of ${level.label}, mixed. Pass it for your certificate.'
+                : 'Pass every unit exam of ${level.label} to unlock it.',
+          ),
+          enabled: open,
+          onTap: open ? () => context.push('/level/${level.name}/exam') : null,
+        ),
+      ),
     );
   }
 }

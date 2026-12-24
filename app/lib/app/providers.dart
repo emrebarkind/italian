@@ -10,7 +10,10 @@ import 'package:material_ui/material_ui.dart'
 import '../data/analytics.dart';
 import '../data/content_repository.dart';
 import '../data/user_repository.dart';
+import '../domain/assessment/level_exam.dart';
 import '../domain/assessment/skill.dart';
+import '../domain/curriculum/cefr.dart';
+import '../domain/curriculum/units.dart';
 import '../domain/assessment/unit_exam.dart';
 import '../domain/content/models.dart';
 import '../domain/time/local_date.dart';
@@ -253,4 +256,19 @@ final unitExamProvider = FutureProvider.family<UnitExam, String>(
 /// Every unit's kept exam result, keyed by unit id.
 final examResultsProvider = StreamProvider<Map<String, ExamResult>>(
   (ref) => ref.watch(userRepositoryProvider).watchExamResults(),
+);
+
+/// A level's exam, mixed from the approved exams of every unit at that
+/// level. Fails with ContentNotApproved while one of them is missing.
+final levelExamProvider = FutureProvider.family<UnitExam, Cefr>(
+  retry: (_, _) => null,
+  (ref, level) async {
+    final content = ref.watch(contentRepositoryProvider);
+    final units = courseUnits.where((u) => u.level == level).toList();
+    final exams = [for (final u in units) await content.unitExam(u.id)];
+    if (exams.isEmpty) {
+      throw ContentNotApproved('No units at ${level.label}.');
+    }
+    return buildLevelExam(level, exams);
+  },
 );

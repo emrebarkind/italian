@@ -62,7 +62,18 @@ class UnitExamScreen extends ConsumerWidget {
                 : ProgressRetry(
                     onRetry: () => ref.invalidate(unitExamProvider(unitId)),
                   ),
-            data: (exam) => _ExamFlow(unitId: unitId, name: name, exam: exam),
+            data: (exam) => ExamFlow(
+              examId: unitId,
+              title: '$name unit exam',
+              name: name,
+              exam: exam,
+              passedBadge: (_) => RegionStamp(
+                regionId: unitId,
+                label: name,
+                earned: true,
+                size: 120,
+              ),
+            ),
           );
     }
     return Scaffold(
@@ -92,22 +103,34 @@ class _Note extends StatelessWidget {
 
 enum _Part { intro, listening, reading, speaking, writing, result }
 
-class _ExamFlow extends ConsumerStatefulWidget {
-  const _ExamFlow({
-    required this.unitId,
+/// The four exam parts and the result, for a unit exam or a level exam.
+class ExamFlow extends ConsumerStatefulWidget {
+  const ExamFlow({
+    super.key,
+    required this.examId,
+    required this.title,
     required this.name,
     required this.exam,
+    required this.passedBadge,
   });
 
-  final String unitId;
+  /// Where the result is stored (`users/{uid}/exams/{examId}`) and the
+  /// evidence source (`exam:{examId}`).
+  final String examId;
+  final String title;
+
+  /// What was passed, as in "You passed the Rome exam!".
   final String name;
   final UnitExam exam;
 
+  /// Shown above the result when the exam is passed (stamp, certificate).
+  final Widget Function(ExamResult result) passedBadge;
+
   @override
-  ConsumerState<_ExamFlow> createState() => _ExamFlowState();
+  ConsumerState<ExamFlow> createState() => _ExamFlowState();
 }
 
-class _ExamFlowState extends ConsumerState<_ExamFlow> {
+class _ExamFlowState extends ConsumerState<ExamFlow> {
   _Part _part = _Part.intro;
   final _listening = <int, int>{};
   final _reading = <int, int>{};
@@ -240,12 +263,12 @@ class _ExamFlowState extends ConsumerState<_ExamFlow> {
             skill: e.key,
             score: e.value,
             at: now,
-            source: 'exam:${widget.unitId}',
+            source: 'exam:${widget.examId}',
           ),
         ),
       );
     }
-    await repo.saveExamResult(widget.unitId, result, now);
+    await repo.saveExamResult(widget.examId, result, now);
     if (!result.passed) await repo.queueReviewPack(result.weakTopics, now);
     if (!mounted) return;
     setState(() {
@@ -311,11 +334,11 @@ class _ExamFlowState extends ConsumerState<_ExamFlow> {
         return ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Text('${widget.name} unit exam', style: text.headlineMedium),
+            Text(widget.title, style: text.headlineMedium),
             const SizedBox(height: 8),
             const Text(
               'Four parts: listening, reading, speaking and writing. '
-              'Nothing new, only what you practised in this unit. '
+              'Nothing new, only what you have practised. '
               'Pass with 70% overall and at least 50% in each part.',
             ),
             const SizedBox(height: 24),
@@ -421,9 +444,9 @@ class _ExamFlowState extends ConsumerState<_ExamFlow> {
         ]);
       case _Part.result:
         return _ResultView(
-          unitId: widget.unitId,
           name: widget.name,
           result: _result!,
+          badge: widget.passedBadge(_result!),
         );
     }
   }
@@ -431,14 +454,14 @@ class _ExamFlowState extends ConsumerState<_ExamFlow> {
 
 class _ResultView extends StatelessWidget {
   const _ResultView({
-    required this.unitId,
     required this.name,
     required this.result,
+    required this.badge,
   });
 
-  final String unitId;
   final String name;
   final ExamResult result;
+  final Widget badge;
 
   @override
   Widget build(BuildContext context) {
@@ -448,14 +471,7 @@ class _ResultView extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         if (result.passed) ...[
-          Center(
-            child: RegionStamp(
-              regionId: unitId,
-              label: name,
-              earned: true,
-              size: 120,
-            ),
-          ),
+          Center(child: badge),
           const SizedBox(height: 16),
           Text(
             'You passed the $name exam!',

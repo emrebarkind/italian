@@ -18,11 +18,15 @@ class ExamResult {
     required this.scores,
     required this.passed,
     this.weakTopics = const [],
+    this.takenAt,
   });
 
   final Map<Skill, double> scores;
   final bool passed;
   final List<String> weakTopics;
+
+  /// When the kept attempt was taken (UTC), once stored.
+  final DateTime? takenAt;
 
   /// The mean of the four skills.
   double get total =>

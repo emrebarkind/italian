@@ -7,6 +7,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/chat/chat_api.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/chat/chat_summary_screen.dart';
+import '../features/exam/level_exam_screen.dart';
 import '../features/exam/unit_exam_screen.dart';
 import '../features/games/game_screen.dart';
 import '../features/journey/journey_screen.dart';
@@ -105,6 +106,10 @@ GoRouter buildRouter({required bool skipOnboarding, required WidgetRef ref}) {
       GoRoute(
         path: '/unit/:unitId/exam',
         builder: (_, s) => UnitExamScreen(unitId: s.pathParameters['unitId']!),
+      ),
+      GoRoute(
+        path: '/level/:level/exam',
+        builder: (_, s) => LevelExamScreen(level: s.pathParameters['level']!),
       ),
       GoRoute(path: '/writing', builder: (_, _) => const WritingScreen()),
       GoRoute(path: '/me/settings', builder: (_, _) => const SettingsScreen()),
