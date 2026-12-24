@@ -111,6 +111,8 @@ Steps in `docs/aws-bedrock-setup.md`.
 - [ ] Conversation-initiation webhook: resolve Giulia's dynamic variables
       server-side by conversation id, so a modified client cannot alter what
       Giulia is told (see the TODO in `functions/src/chat/agentConfig.ts`).
-- [ ] The daily-chat replay cap relies on the client-written `doneSteps`; a
-      modified client that never marks the chat step done gets uncapped
-      daily chat. Move step completion server-side if this is abused.
+- [ ] The scene limits rely on the client-written `doneSteps`. A scene not
+      marked as played is capped too, at three spoken attempts a day, but per
+      scene: a modified client that never marks one played avoids the free
+      account's limit of three replays a day across all scenes. Move step
+      completion server-side if this is abused.

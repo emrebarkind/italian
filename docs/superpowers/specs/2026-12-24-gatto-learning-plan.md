@@ -39,7 +39,7 @@ Gatto üçünün boşluğunu dolduruyor: **yapılandırılmış ve ölçülebili
 - **Sarmal ilerleme:** Aynı iletişim becerileri (kendini anlatmak, fikir belirtmek, anlatı kurmak) sonraki ünitelerde daha zor biçimleriyle geri gelir.
 - **Bağlam örnekleri** (turist görevi değil, gündelik ve kültürel hayat): bir arkadaşla tanışmak, aileyi anlatmak, bir tabloyu betimlemek, bir yemeğin hikâyesini anlatmak, bir festivali anlatmak, bir gün nasıl geçti.
 
-## 3. Günlük ders: duy → fark et → söyle → sakla; kullanma Speak'te (10-15 dk)
+## 3. Günlük ders: duy → fark et → söyle → sakla (10-15 dk). Kullan adımı Speak'te
 
 1. **Duy / oku:** Dergi tarzı kültür hikâyesi, Gatto seslendirir.
    - Seviyeye göre katmanlı dil: A0'da İngilizce metin + serpiştirilmiş İtalyanca; A1-A2'de basit İtalyanca + tek dokunuşla İngilizce çeviri; B1'de tamamen İtalyanca.
