@@ -184,10 +184,14 @@ export async function writingFeedback(
     const refs = ids.map((id) => db.doc(`users/${uid}/cards/${id}`))
     const snaps = refs.length ? await tx.getAll(...refs) : []
     snaps.forEach((snap, i) => {
-      // Never reset a schedule already being learned.
-      if (snap.exists) return
+      // A repeated mistake is counted; a schedule is never reset.
+      if (snap.exists) {
+        tx.update(refs[i], { errors: FieldValue.increment(1) })
+        return
+      }
       const c = patterns.get(ids[i])!
       tx.set(refs[i], {
+        errors: 1,
         cardId: ids[i],
         kind: 'pattern',
         front: c.better,

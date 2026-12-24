@@ -107,6 +107,7 @@ describe('writingFeedback', () => {
       front: 'Sono andato a Roma ieri.',
       back: 'Io ho andato a Roma ieri.',
       repetitions: 3,
+      errors: 2,
     })
   })
 

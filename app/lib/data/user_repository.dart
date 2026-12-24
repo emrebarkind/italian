@@ -21,6 +21,7 @@ class StoredCard {
     this.kind = CardKind.word,
     this.front,
     this.back,
+    this.errors = 0,
   });
   final CardSchedule schedule;
   final CardSource source;
@@ -29,6 +30,10 @@ class StoredCard {
   /// Pattern cards only: the better sentence and the learner's own words.
   final String? front;
   final String? back;
+
+  /// How many corrections in chat or writing were about this card
+  /// (server-counted).
+  final int errors;
 }
 
 /// What the user has done on one day of the journey.
@@ -290,6 +295,7 @@ class UserRepository {
                   : CardKind.word,
               front: d.data()['front'] as String?,
               back: d.data()['back'] as String?,
+              errors: (d.data()['errors'] as num?)?.toInt() ?? 0,
             ),
         ],
       );

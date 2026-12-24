@@ -362,6 +362,30 @@ void main() {
     },
   );
 
+  test('cards read their error count; none stored is 0', () async {
+    await db.doc('users/u1/cards/p_e').set({
+      'cardId': 'p_e',
+      'kind': 'pattern',
+      'front': 'a',
+      'back': 'b',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'chat',
+      'errors': 3,
+    });
+    await repo.upsertCard(
+      CardSchedule.newCard('w_x', DateTime.utc(2026, 12, 21)),
+      CardSource.game,
+    );
+    final cards = {
+      for (final c in await repo.watchCards().first) c.schedule.cardId: c,
+    };
+    expect(cards['p_e']!.errors, 3);
+    expect(cards['w_x']!.errors, 0);
+  });
+
   test('writing pattern cards load with source writing', () async {
     await db.doc('users/u1/cards/p_w').set({
       'cardId': 'p_w',
