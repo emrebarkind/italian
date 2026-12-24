@@ -218,6 +218,52 @@ void main() {
     },
   );
 
+  test('old cards without kind load as word cards', () async {
+    await db.doc('users/u1/cards/w_ciao').set({
+      'cardId': 'w_ciao',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'game',
+    });
+    final card = (await repo.watchCards().first).single;
+    expect(card.kind, CardKind.word);
+    expect(card.front, isNull);
+  });
+
+  test('pattern cards keep front and back through grading', () async {
+    await db.doc('users/u1/cards/p_abc').set({
+      'cardId': 'p_abc',
+      'kind': 'pattern',
+      'front': 'Vorrei un caffè',
+      'back': 'io voglio un caffè',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'chat',
+    });
+    var card = (await repo.watchCards().first).single;
+    expect(card.kind, CardKind.pattern);
+    expect(card.front, 'Vorrei un caffè');
+    expect(card.back, 'io voglio un caffè');
+    await repo.upsertCard(
+      CardSchedule(
+        cardId: 'p_abc',
+        ease: 2.6,
+        intervalDays: 1,
+        repetitions: 1,
+        due: DateTime.utc(2026, 12, 22),
+      ),
+      CardSource.chat,
+    );
+    card = (await repo.watchCards().first).single;
+    expect(card.kind, CardKind.pattern);
+    expect(card.front, 'Vorrei un caffè');
+    expect(card.schedule.repetitions, 1);
+  });
+
   test('deleteMemory removes it from watchMemories', () async {
     await db.collection('users/u1/memories').doc('m1').set({
       'fact': 'Has a dog',

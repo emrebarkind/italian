@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { handlePostCall, type PostCallDeps } from '../../src/chat/postCallWebhook.js'
+import { handlePostCall, patternCardId, type PostCallDeps } from '../../src/chat/postCallWebhook.js'
 import type { MessagesClient } from '../../src/chat/summarize.js'
 import { testDb, uniqueUid } from '../support/emulator.js'
 
@@ -213,6 +213,44 @@ describe('postCallWebhook', () => {
     await handlePostCall(deps, signed(payload(talk)))
     const card = (await db.doc(`users/${uid}/cards/w_conto`).get()).data()!
     expect(card).toMatchObject({ ease: 2.8, intervalDays: 6, source: 'story' })
+  })
+
+  it('a correction without a word becomes one pattern card, never reset', async () => {
+    summaryReply = {
+      ...(summaryReply as Record<string, unknown>),
+      corrections: [
+        { said: 'io voglio un caffè', better: 'Vorrei un caffè', wordId: '' },
+        { said: 'la conta', better: 'il conto', wordId: 'w_conto' },
+      ],
+    }
+    await handlePostCall(deps, signed(payload(talk)))
+    const id = patternCardId('Vorrei un caffè')
+    expect(id).toMatch(/^p_[0-9a-f]{12}$/)
+    const card = (await db.doc(`users/${uid}/cards/${id}`).get()).data()!
+    expect(card).toMatchObject({
+      cardId: id, kind: 'pattern', front: 'Vorrei un caffè', back: 'io voglio un caffè',
+      source: 'chat', ease: 2.5, intervalDays: 0, repetitions: 0,
+    })
+    expect((await db.doc(`users/${uid}/cards/w_conto`).get()).data()!.kind).toBeUndefined()
+
+    await db.doc(`users/${uid}/cards/${id}`).update({ intervalDays: 6, repetitions: 3 })
+    const again = await db.collection(`users/${uid}/cards`).where('kind', '==', 'pattern').get()
+    expect(again.size).toBe(1)
+  })
+
+  it('the same correction in another session does not add a second card', async () => {
+    summaryReply = {
+      ...(summaryReply as Record<string, unknown>),
+      corrections: [{ said: 'io voglio un caffè', better: 'Vorrei un caffè', wordId: '' }],
+    }
+    const id = patternCardId('Vorrei un caffè')
+    await db.doc(`users/${uid}/cards/${id}`).set({
+      cardId: id, kind: 'pattern', front: 'Vorrei un caffè', back: 'voglio caffè',
+      ease: 2.6, intervalDays: 6, repetitions: 3, source: 'chat',
+    })
+    await handlePostCall(deps, signed(payload(talk)))
+    const card = (await db.doc(`users/${uid}/cards/${id}`).get()).data()!
+    expect(card).toMatchObject({ intervalDays: 6, back: 'voglio caffè' })
   })
 
   it('a retried webhook does not double-log cost or duplicate memories', async () => {

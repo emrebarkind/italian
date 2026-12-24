@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { anthropicUsd, costDate, voiceUsd } from '../cost/constants.js'
 import { costIncrements, costRef, logCost } from '../cost/logCost.js'
@@ -146,15 +147,37 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
 
   const byId = new Map(claim.targetWords.map((w) => [w.id, w]))
   const cardIds = [...new Set(summary.corrections.flatMap((c) => (c.wordId ? [c.wordId] : [])))]
+  // Corrections that are not about one word become pattern cards: front is
+  // the better sentence, back the learner's own words.
+  const patterns = new Map<string, { front: string; back: string }>()
+  for (const c of summary.corrections) {
+    if (!c.wordId) patterns.set(patternCardId(c.better), { front: c.better.trim(), back: c.said.trim() })
+  }
   const now = deps.now()
   await db.runTransaction(async (tx) => {
     const cardRefs = cardIds.map((id) => db.doc(`users/${uid}/cards/${id}`))
     const existing = cardRefs.length ? await tx.getAll(...cardRefs) : []
+    const patternIds = [...patterns.keys()]
+    const patternRefs = patternIds.map((id) => db.doc(`users/${uid}/cards/${id}`))
+    const existingPatterns = patternRefs.length ? await tx.getAll(...patternRefs) : []
     existing.forEach((snap, i) => {
       // Never reset a schedule already being learned.
       if (snap.exists) return
       tx.set(cardRefs[i], {
         cardId: cardIds[i],
+        ease: 2.5,
+        intervalDays: 0,
+        repetitions: 0,
+        due: now,
+        source: 'chat',
+      })
+    })
+    existingPatterns.forEach((snap, i) => {
+      if (snap.exists) return
+      tx.set(patternRefs[i], {
+        cardId: patternIds[i],
+        kind: 'pattern',
+        ...patterns.get(patternIds[i])!,
         ease: 2.5,
         intervalDays: 0,
         repetitions: 0,
@@ -186,4 +209,9 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
     })
   })
   return reply(200, { status: 'ended', summary: true })
+}
+
+/** Stable card id for a corrected sentence: the same correction is one card. */
+export function patternCardId(better: string): string {
+  return `p_${createHash('sha1').update(better.trim()).digest('hex').slice(0, 12)}`
 }

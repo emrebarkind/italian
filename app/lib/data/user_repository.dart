@@ -12,9 +12,20 @@ import '../domain/user/user_profile.dart';
 /// A stored card: its SM-2 schedule plus where it was learned.
 @immutable
 class StoredCard {
-  const StoredCard(this.schedule, this.source);
+  const StoredCard(
+    this.schedule,
+    this.source, {
+    this.kind = CardKind.word,
+    this.front,
+    this.back,
+  });
   final CardSchedule schedule;
   final CardSource source;
+  final CardKind kind;
+
+  /// Pattern cards only: the better sentence and the learner's own words.
+  final String? front;
+  final String? back;
 }
 
 /// What the user has done on one day of the journey.
@@ -139,7 +150,8 @@ class UserRepository {
         'repetitions': c.repetitions,
         'due': Timestamp.fromDate(c.due),
         'source': source.name,
-      });
+        // Merge: a pattern card keeps its kind, front and back.
+      }, SetOptions(merge: true));
 
   Stream<List<StoredCard>> watchCards() => _user
       .collection('cards')
@@ -156,6 +168,11 @@ class UserRepository {
                 due: (d['due'] as Timestamp).toDate().toUtc(),
               ),
               CardSource.values.byName(d['source'] as String),
+              kind: d.data()['kind'] == 'pattern'
+                  ? CardKind.pattern
+                  : CardKind.word,
+              front: d.data()['front'] as String?,
+              back: d.data()['back'] as String?,
             ),
         ],
       );

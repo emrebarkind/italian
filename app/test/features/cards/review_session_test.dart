@@ -128,6 +128,36 @@ void main() {
     expect(find.text('All caught up'), findsOneWidget);
   });
 
+  testWidgets('a pattern card shows the mistake, then the better version', (
+    t,
+  ) async {
+    await saveProfile();
+    await db.doc('users/u1/cards/p_abc').set({
+      'cardId': 'p_abc',
+      'kind': 'pattern',
+      'front': 'Vorrei un caffè',
+      'back': 'io voglio un caffè',
+      'ease': 2.5,
+      'intervalDays': 0,
+      'repetitions': 0,
+      'due': Timestamp.fromDate(DateTime.utc(2026, 12, 21)),
+      'source': 'chat',
+    });
+    await pump(t);
+    expect(find.text('1 / 1'), findsOneWidget);
+    expect(find.text('You said: io voglio un caffè'), findsOneWidget);
+    expect(find.text('Say it better'), findsOneWidget);
+    expect(find.text('Vorrei un caffè'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('card-front')));
+    await settle(t);
+    expect(find.text('Vorrei un caffè'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('grade-good')));
+    await settle(t);
+    final doc = (await db.doc('users/u1/cards/p_abc').get()).data()!;
+    expect(doc['repetitions'], 1);
+    expect(doc['kind'], 'pattern');
+  });
+
   testWidgets('card not yet due is not shown', (t) async {
     await saveProfile();
     await repo.upsertCard(
