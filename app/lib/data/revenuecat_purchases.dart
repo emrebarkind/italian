@@ -1,17 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as rc;
 
-import '../domain/billing/trip_pass_window.dart';
-import '../domain/time/local_date.dart';
 import 'purchases.dart';
 
+/// RevenueCat checkout for the one product, the `gatto_annual`
+/// subscription, which grants the `premium` entitlement.
 class RevenueCatPurchases implements Purchases {
-  RevenueCatPurchases(this.key, this.serverExpiry);
+  RevenueCatPurchases(this.key);
   final String key;
-  final Future<DateTime?> Function() serverExpiry;
-  DateTime? _tripDate;
-  @override
-  void setTripDate(DateTime? date) => _tripDate = date;
 
   @override
   Future<void> identify(String uid) =>
@@ -21,17 +17,7 @@ class RevenueCatPurchases implements Purchases {
   Future<Set<Entitlement>> active() async {
     final entitlements =
         (await rc.Purchases.getCustomerInfo()).entitlements.active;
-    final pass = entitlements['trip_pass'];
-    final result = <Entitlement>{
-      if (entitlements.containsKey('premium')) Entitlement.premium,
-    };
-    if (pass != null) {
-      final until =
-          await serverExpiry() ??
-          tripPassUntil(DateTime.parse(pass.originalPurchaseDate), _tripDate);
-      if (until.isAfter(DateTime.now())) result.add(Entitlement.tripPass);
-    }
-    return result;
+    return {if (entitlements.containsKey('premium')) Entitlement.premium};
   }
 
   @override
@@ -42,21 +28,12 @@ class RevenueCatPurchases implements Purchases {
 
   @override
   Future<Checkout> buy(String productId) async {
-    final pass = productId == 'gatto_trip_pass';
-    if (!pass && productId != 'gatto_annual') return Checkout.failed;
+    if (productId != 'gatto_annual') return Checkout.failed;
     try {
-      final products = await rc.Purchases.getProducts(
-        [productId],
-        productCategory: pass
-            ? rc.ProductCategory.nonSubscription
-            : rc.ProductCategory.subscription,
-      );
+      final products = await rc.Purchases.getProducts([
+        productId,
+      ], productCategory: rc.ProductCategory.subscription);
       if (products.isEmpty) return Checkout.failed;
-      if (pass && _tripDate != null) {
-        await rc.Purchases.setAttributes({
-          'trip_date': dateOnlyString(_tripDate!),
-        });
-      }
       await rc.Purchases.purchase(
         rc.PurchaseParams.storeProduct(products.first),
       );

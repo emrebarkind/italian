@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/region_palette.dart';
 import '../../data/analytics.dart';
-import '../../data/purchases.dart';
 import '../../data/review_prompt.dart';
 import '../paywall/paywall_attributes.dart';
 import '../paywall/paywall_service.dart';
@@ -406,7 +405,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final draft = _draftProfile();
     final wall = ref.read(paywallServiceProvider);
     final attributes = paywallAttributes(draft, ref.read(nowProvider)());
-    ref.read(purchasesProvider).setTripDate(draft.tripDate);
     try {
       await wall.setUserAttributes(attributes);
     } catch (_) {}

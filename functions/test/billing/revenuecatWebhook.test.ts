@@ -34,15 +34,15 @@ it('applies annual renewals once and preserves access until expiry', async () =>
   expect((await ref().get()).get('premiumUntil')).toBeNull()
 })
 
-it('uses the checkout date before onboarding saves, ignoring older events', async () => {
-  const fields = { product_id: 'gatto_trip_pass', subscriber_attributes: { trip_date: {value:'2027-02-01'} } }
-  await send('NON_RENEWING_PURCHASE', {...fields, event_timestamp_ms: purchase})
-  await send('EXPIRATION', {...fields, event_timestamp_ms: purchase - 1})
-  expect((await ref().get()).get('tripPassUntil').toMillis()).toBe(purchase + 61 * day)
+it('ignores older events', async () => {
+  await send('INITIAL_PURCHASE', {event_timestamp_ms: purchase})
+  await send('EXPIRATION', {event_timestamp_ms: purchase - 1})
+  expect((await ref().get()).get('premiumUntil').toMillis()).toBe(purchase + 365 * day)
 })
 
-it.each([true,false])('trip pass window, booked: %s', async (booked) => {
-  if (booked) await db.doc(`users/${uid}`).set({tripDate:'2027-02-01'})
-  await send('NON_RENEWING_PURCHASE',{product_id:'gatto_trip_pass',expiration_at_ms:null})
-  expect((await ref().get()).get('tripPassUntil').toMillis()).toBe(purchase + (booked ? 61 : 60) * day)
+it('ignores gatto_trip_pass events', async () => {
+  for (const type of ['INITIAL_PURCHASE', 'NON_RENEWING_PURCHASE']) {
+    expect(await send(type, {product_id: 'gatto_trip_pass'})).toBe(200)
+  }
+  expect((await ref().get()).exists).toBe(false)
 })
