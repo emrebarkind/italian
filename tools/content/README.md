@@ -20,7 +20,7 @@ Claude runs on Amazon Bedrock by default (`LLM_PROVIDER=bedrock`, paid from AWS 
 ```sh
 # Draft a day: the draft model drafts, the review model reviews, drafts land in Sanity.
 npm --prefix tools/content run generate -- --region rome --day 2 --plan plans/rome.yaml \
-  [--overwrite-drafts] [--from-draft runs/draft-rome-2-<time>.json]
+  [--overwrite-drafts] [--revise-approved] [--from-draft runs/draft-rome-2-<time>.json]
 
 # Narrate the day's approved story and words. Without --yes it only prints the cost estimate.
 npm --prefix tools/content run narrate -- --region rome --day 2 [--yes] [--force]
@@ -28,7 +28,7 @@ npm --prefix tools/content run narrate -- --region rome --day 2 [--yes] [--force
 
 Paths are relative to `tools/content/`. `--force` re-narrates documents that already have audio.
 
-- `generate` writes drafts with fixed ids (`drafts.day-rome-2`, `drafts.story-rome-2`, `drafts.game-rome-2`, `drafts.chat-rome-2`, `drafts.word-rome-2-caffe`, `drafts.culture-rome-2-1`…), so re-running replaces the drafts instead of duplicating them. If drafts already exist for the day it stops before any model call; `--overwrite-drafts` replaces them (unpublished Studio edits are lost). It refuses to run if any of those documents is already published as `approved`, and it never sets `approved` itself. The review report is in each document's `reviewReport` field (the day document has the full report). If a step after the draft fails (review, Sanity write), the draft is saved to `runs/draft-…json`; `--from-draft <file>` resumes without paying for the draft again.
+- `generate` writes drafts with fixed ids (`drafts.day-rome-2`, `drafts.story-rome-2`, `drafts.game-rome-2`, `drafts.chat-rome-2`, `drafts.word-rome-2-caffe`, `drafts.culture-rome-2-1`…), so re-running replaces the drafts instead of duplicating them. If drafts already exist for the day it stops before any model call; `--overwrite-drafts` replaces them (unpublished Studio edits are lost). It refuses to run if any of those documents is already published as `approved`, unless `--revise-approved` is given: then it still writes only the `drafts.*` versions, and learners keep the approved version until the editor publishes the new drafts. It never sets `approved` itself. The review report is in each document's `reviewReport` field (the day document has the full report). If a step after the draft fails (review, Sanity write), the draft is saved to `runs/draft-…json`; `--from-draft <file>` resumes without paying for the draft again.
 - `narrate` reads the published day document and its referenced story and words, and narrates only those whose published status is `approved`. It sends their text to ElevenLabs (`POST /v1/text-to-speech/{voice_id}/with-timestamps`, model `eleven_multilingual_v2`) and uploads the mp3 to Sanity. It never changes a published document: it writes `audio` (and, for stories, `alignment`: word-start character offsets in the story's surface text, `[[id|surface]]` markers replaced by their surface text, with start times in seconds) onto `drafts.<id>`, copying the published document when no draft exists. Only those two fields change. Listen in Studio and publish to release the audio. Documents whose draft has different text are skipped. A dry run (no `--yes`) needs no ElevenLabs keys.
 - Each run appends its token and character costs to `tools/content/runs/<yyyy-mm-dd>.json` (gitignored).
 
