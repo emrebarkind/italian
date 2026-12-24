@@ -1,12 +1,42 @@
-# Florence (A0), 7 days. Drafted for Task 5; the editor confirms themes and
-# the painting file before generating. Word ids must be unique across the
-# dataset (checked by test/plans.test.ts).
+# Florence (A1), 7 days: family and Renaissance art; regular verbs and
+# possessives (curriculum.yaml). Drafted on 2026-12-24 for the learning
+# plan; the editor confirms themes and the painting file before generating.
+# Word ids must be unique across the dataset (test/plans.test.ts).
 region: florence
-cefr: A0
+cefr: A1
 days:
   - number: 1
+    theme: La mia famiglia
+    category: Family
+    grammarFocus: "possessives: mio, mia, tuo, tua"
+    notice:
+      question: 'Find "mio" and "mia" in the story. Which words come after each?'
+      rule: 'Use "mio" before a masculine word and "mia" before a feminine one. Single family words take no article, as in "mia madre".'
+    patterns:
+      - { italian: "Questa è mia madre.", english: "This is my mother." }
+      - { italian: "Ho un fratello e una sorella.", english: "I have a brother and a sister." }
+    targetWords:
+      - { italian: "la famiglia", english: "family" }
+      - { italian: "il padre", english: "father" }
+      - { italian: "la madre", english: "mother" }
+      - { italian: "il fratello", english: "brother" }
+      - { italian: "la sorella", english: "sister" }
+    game: wordMatch
+    listenRound: true
+    chat:
+      giuliaRole: A new classmate at your Italian course in Florence
+      userTask: Introduce your family, saying who is in it and what their names are.
+
+  - number: 2
     theme: Il Rinascimento
     category: Art
+    grammarFocus: "regular -are verbs: guardare, portare"
+    notice:
+      question: 'What ending do "guarda" and "porta" share in the story?'
+      rule: 'For he or she, verbs in -are drop -are and add -a. So guardare becomes guarda.'
+    patterns:
+      - { italian: "La dea guarda il mare.", english: "The goddess looks at the sea." }
+      - { italian: "Il vento porta i fiori.", english: "The wind carries the flowers." }
     targetWords:
       - { italian: "l'arte", english: "art" }
       - { italian: "la dea", english: "goddess" }
@@ -14,7 +44,6 @@ days:
       - { italian: "i capelli", english: "hair" }
       - { italian: "il vento", english: "wind" }
       - { italian: "il fiore", english: "flower" }
-    phrases: ["Guarda la conchiglia!", "Che bella arte!"]
     game: painting
     painting:
       # Public-domain candidate; the editor confirms the exact file and licence.
@@ -24,102 +53,115 @@ days:
       imageSource: https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg
     chat:
       giuliaRole: A guide at the Uffizi, standing in front of Botticelli's Venus
-      userTask: Say hello and name three things you see in the painting.
-
-  - number: 2
-    theme: In trattoria
-    category: Food
-    targetWords:
-      - { italian: "la bistecca", english: "steak" }
-      - { italian: "il tavolo", english: "table" }
-      - { italian: "il menù", english: "menu" }
-      - { italian: "la carne", english: "meat" }
-      - { italian: "il pane", english: "bread" }
-      - { italian: "per due", english: "for two" }
-    phrases: ["Un tavolo per due, per favore.", "Vorrei la bistecca alla fiorentina."]
-    game: wordMatch
-    listenRound: true
-    chat:
-      giuliaRole: A waiter at a busy trattoria in Florence
-      userTask: Ask for a table for two, then order the steak and some bread.
+      userTask: Describe the painting and say what the goddess and the wind are doing.
 
   - number: 3
-    theme: Mercato Centrale
-    category: Shopping
+    theme: Il pranzo della domenica
+    category: Food
+    grammarFocus: "regular -ere verbs: prendere, mettere"
+    notice:
+      question: 'The story says "prendo", "prendi" and "prende". Who is doing it each time?'
+      rule: 'Verbs in -ere end in -o for I, -i for you and -e for he or she.'
+    patterns:
+      - { italian: "La nonna prende il pane.", english: "Grandma takes the bread." }
+      - { italian: "Mangiamo insieme la domenica.", english: "We eat together on Sundays." }
     targetWords:
-      - { italian: "il formaggio", english: "cheese" }
-      - { italian: "il prosciutto", english: "cured ham" }
-      - { italian: "l'olio", english: "oil" }
-      - { italian: "un etto", english: "100 grams" }
-      - { italian: "assaggiare", english: "to taste" }
-    phrases: ["Posso assaggiare?", "Un etto di prosciutto, per favore."]
+      - { italian: "il pranzo", english: "lunch" }
+      - { italian: "la nonna", english: "grandmother" }
+      - { italian: "la ribollita", english: "ribollita (Tuscan bread soup)" }
+      - { italian: "il pane", english: "bread" }
+      - { italian: "mangiare", english: "to eat" }
+      - { italian: "prendere", english: "to take / to have" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A cheese seller at the Mercato Centrale
-      userTask: Ask to taste a cheese, then buy 100 grams of ham.
+      giuliaRole: Your friend's grandmother at Sunday lunch in Florence
+      userTask: Say what your family eats on Sundays and thank her for the meal.
 
   - number: 4
-    theme: Uffizi e Duomo
-    category: Sightseeing
+    theme: Brunelleschi e la cupola
+    category: History
+    grammarFocus: "regular -ire verbs: finire, costruire"
+    notice:
+      question: 'The story says "finisce" and "costruisce". What extra letters appear?'
+      rule: 'Some -ire verbs add -isc- before the ending. Finire becomes finisce for he or she.'
+    patterns:
+      - { italian: "Brunelleschi costruisce la cupola.", english: "Brunelleschi builds the dome." }
+      - { italian: "La cupola è molto alta.", english: "The dome is very tall." }
     targetWords:
       - { italian: "la cupola", english: "dome" }
-      - { italian: "la chiesa", english: "church" }
-      - { italian: "l'ingresso", english: "entrance" }
-      - { italian: "la fila", english: "queue" }
-      - { italian: "aperto", english: "open" }
-      - { italian: "chiuso", english: "closed" }
-    phrases: ["Dov'è l'ingresso?", "È aperto oggi?"]
+      - { italian: "l'architetto", english: "architect" }
+      - { italian: "costruire", english: "to build" }
+      - { italian: "finire", english: "to finish" }
+      - { italian: "alto", english: "tall / high" }
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: A ticket officer at the Duomo
-      userTask: Ask where the entrance is and whether the dome is open today.
+      giuliaRole: A history teacher standing under the Duomo
+      userTask: Say what Brunelleschi built and how the dome looks to you.
 
   - number: 5
-    theme: Il mercato della pelle
-    category: Shopping
+    theme: La bottega
+    category: Traditions
+    grammarFocus: "present tense with noi: lavoriamo, creiamo"
+    notice:
+      question: 'How do the artisans say "we work" and "we make"?'
+      rule: 'For "we", every regular verb ends in -iamo. Lavorare becomes lavoriamo.'
+    patterns:
+      - { italian: "L'artigiano crea una borsa.", english: "The artisan makes a bag." }
+      - { italian: "Lavoriamo con le mani.", english: "We work with our hands." }
     targetWords:
-      - { italian: "la borsa", english: "bag" }
+      - { italian: "la bottega", english: "workshop" }
+      - { italian: "l'artigiano", english: "artisan" }
       - { italian: "la pelle", english: "leather" }
-      - { italian: "il portafoglio", english: "wallet" }
-      - { italian: "lo sconto", english: "discount" }
-      - { italian: "troppo caro", english: "too expensive" }
-    phrases: ["C'è uno sconto?", "È troppo caro per me."]
+      - { italian: "la carta", english: "paper" }
+      - { italian: "creare", english: "to create / to make" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A leather seller at the San Lorenzo market
-      userTask: Ask the price of a wallet, say it is too expensive and ask for a discount.
+      giuliaRole: A leather artisan in her workshop in the Oltrarno
+      userTask: Ask what she makes and say what you like about her work.
 
   - number: 6
-    theme: Gelato e aperitivo
-    category: Food
+    theme: Il gelato
+    category: Leisure
+    grammarFocus: "mi piace / mi piacciono"
+    notice:
+      question: 'The story says "mi piace" and "mi piacciono". What follows each one?'
+      rule: 'Use "mi piace" for one thing and "mi piacciono" for more than one.'
+    patterns:
+      - { italian: "Mi piace il gelato al pistacchio.", english: "I like pistachio ice cream." }
+      - { italian: "Preferisco il cono.", english: "I prefer the cone." }
     targetWords:
       - { italian: "il gelato", english: "ice cream" }
-      - { italian: "la coppetta", english: "cup (for ice cream)" }
-      - { italian: "il cono", english: "cone" }
       - { italian: "il gusto", english: "flavour" }
-      - { italian: "lo spritz", english: "spritz (aperitif)" }
-    phrases: ["Una coppetta con due gusti, per favore.", "Uno spritz, per favore."]
+      - { italian: "il cono", english: "cone" }
+      - { italian: "la coppetta", english: "cup (for ice cream)" }
+      - { italian: "preferire", english: "to prefer" }
     game: wordMatch
     listenRound: true
     chat:
-      giuliaRole: A gelato maker at a shop near Ponte Vecchio
-      userTask: Order a cup with two flavours and ask what the best flavour is.
+      giuliaRole: A friend at a gelateria near Santa Croce
+      userTask: Say which flavours you like and which one you prefer.
 
   - number: 7
-    theme: In treno
-    category: Travel
+    theme: Domenica a Fiesole
+    category: Daily life
+    grammarFocus: "present tense review: io, tu, lui / lei"
+    notice:
+      question: 'Find three verbs in the story. Who is doing each one?'
+      rule: 'The ending shows who acts: -o for I, -i for you, -a or -e for he or she.'
+    patterns:
+      - { italian: "Saliamo sulla collina.", english: "We climb the hill." }
+      - { italian: "Torno a casa alle sei.", english: "I get home at six." }
     targetWords:
-      - { italian: "il treno", english: "train" }
-      - { italian: "il binario", english: "platform" }
-      - { italian: "la stazione", english: "station" }
-      - { italian: "andata e ritorno", english: "return (ticket)" }
-      - { italian: "a che ora", english: "at what time" }
-    phrases: ["Un biglietto di andata e ritorno per Pisa, per favore.", "Da quale binario parte?"]
+      - { italian: "la collina", english: "hill" }
+      - { italian: "il sole", english: "sun" }
+      - { italian: "salire", english: "to go up / to climb" }
+      - { italian: "tornare", english: "to come back" }
+      - { italian: "la casa", english: "home / house" }
     game: wordMatch
     listenRound: false
     chat:
-      giuliaRole: A ticket clerk at Santa Maria Novella station
-      userTask: Buy a return ticket to Pisa and ask which platform and what time the train leaves.
+      giuliaRole: A friend planning a Sunday on the hill above Florence
+      userTask: Say what you usually do on a Sunday and when you get home.

@@ -230,6 +230,10 @@ export function buildDraftDocuments(input: BuildInput): { docs: SanityDoc[]; del
     story: ref(ids.story, 'story', pub),
     game: ref(ids.game, game._type, pub),
     chatScenario: ref(ids.chat, 'chatScenario', pub),
+    grammarFocus: day.grammarFocus,
+    noticeQuestion: draft.notice.question,
+    noticeRule: draft.notice.rule,
+    patterns: draft.patterns.map((p, i) => ({ _key: `p${i + 1}`, _type: 'pattern', italian: p.italian, english: p.english })),
     reviewReport: formatReport(review, {
       editorNotes: [
         'Review and approve every linked document (words, story, game, chat, culture notes); the app shows only approved ones.',

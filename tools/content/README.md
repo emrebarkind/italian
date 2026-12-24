@@ -34,20 +34,26 @@ Paths are relative to `tools/content/`. `--force` re-narrates documents that alr
 
 ## Plan file
 
-One YAML file per region, e.g. `plans/rome.yaml`:
+One YAML file per unit, e.g. `plans/rome.yaml`. Gatto teaches; days never set tourist tasks (tickets, directions, shopping deals):
 
 ```yaml
 region: rome            # region slug in Sanity
-cefr: A0                # A0 | A1 | A2 | B1 | B2 | C1 | C2
+cefr: A0                # must equal the unit's level in curriculum.yaml
 days:
   - number: 2
     theme: Al bar
-    category: Food      # story category label
+    category: Food      # Social life | Food | Art | History | Traditions | Family | Daily life | Leisure
+    grammarFocus: "vorrei + un / una"   # the day's one grammar point
+    notice:             # the Notice step: a question about the story, then the rule (max 3 sentences)
+      question: 'What comes right after "vorrei" each time in the story?'
+      rule: '"Vorrei" means "I would like". Put "un" before a masculine word and "una" before a feminine one.'
+    patterns:           # 2 or more useful sentences; copied into the chat scenario
+      - { italian: "Vorrei un caffè, per favore.", english: "I'd like a coffee, please." }
+      - { italian: "Il conto, per favore.", english: "The bill, please." }
     targetWords:        # 3 or more; 4-6 recommended
       - { italian: "il caffè", english: "coffee" }      # id derived: w_caffe
       - { italian: "vorrei", english: "I would like" }
       - { italian: "il conto", english: "the bill", id: w_conto }  # optional explicit id
-    phrases: ["Vorrei un caffè, per favore."]   # optional; copied into the chat scenario
     game: wordMatch     # wordMatch | painting
     listenRound: true   # optional, word match only (default false)
     chat:

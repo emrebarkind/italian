@@ -1,0 +1,57 @@
+# Gatto's CEFR curriculum (spec §2): what each level teaches and which
+# units carry it. A skeleton the content team finalises. Unit ids match the
+# plan files in plans/ and the CMS region slugs.
+levels:
+  - cefr: A0
+    grammar:
+      - articles and gender
+      - essere and avere
+      - numbers 0-20
+      - basic questions
+    units:
+      - id: rome
+        name: Rome
+        grammar: [articles and gender, essere and avere, numbers 0-20, basic questions]
+        communication: greet, introduce yourself, ask simple questions
+        culture: [il bar, Caravaggio a San Luigi, la passeggiata]
+        dialectNote: Romans say "daje!" for "come on!" and "aò" to call a friend.
+
+  - cefr: A1
+    grammar:
+      - regular -are/-ere/-ire verbs
+      - frequent irregular verbs
+      - possessives
+      - prepositions
+    units:
+      - id: florence
+        name: Florence
+        grammar: [regular -are/-ere/-ire verbs, possessives]
+        communication: talk about your family and describe a painting
+        culture: [Renaissance art, the Florentine family table]
+      - id: milan
+        name: Milan
+        grammar: [frequent irregular verbs, prepositions]
+        communication: describe your day and your work
+        culture: [daily routine, work and the aperitivo]
+
+  - cefr: A2
+    grammar:
+      - passato prossimo with essere/avere
+      - reflexive verbs
+      - imperfetto
+      - object pronouns
+    units:
+      - id: naples
+        name: Naples
+        grammar: [passato prossimo with essere/avere, imperfetto]
+        communication: tell what happened and how things used to be
+        culture: [food stories, festivals, presepi]
+        dialectNote: Neapolitans greet with "uè!" and say "jamme!" for "let's go!".
+
+  - cefr: B1
+    grammar:
+      - futuro
+      - condizionale
+      - congiuntivo presente
+      - connectors
+    units: []

@@ -203,6 +203,30 @@ describe('generateDay', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('the A0 system prompt states the layered-language rule and the notice', async () => {
+    const { calls, run } = setup([draftMsg(), reviewMsg()])
+    await run()
+    const system = JSON.stringify(calls[0])
+    expect(system).toContain('simple Italian')
+    expect(system).toContain('at least 3 examples')
+    expect(system).toContain('Gatto')
+    expect(system).not.toContain('Giulia is the learner')
+  })
+
+  it('writes the notice and patterns on the day draft', async () => {
+    const { store, run } = setup([draftMsg(), reviewMsg()])
+    await run()
+    const day = store.docs.get('drafts.day-rome-2')!
+    expect(day.status).toBe('in_review')
+    expect(day.grammarFocus).toBe('vorrei + noun')
+    expect(day.noticeQuestion).toBe('What comes right after "vorrei" each time in the story?')
+    expect(day.noticeRule).toContain('I would like')
+    expect(day.patterns).toEqual([
+      { _key: 'p1', _type: 'pattern', italian: 'Vorrei un caffè, per favore.', english: "I'd like a coffee, please." },
+      { _key: 'p2', _type: 'pattern', italian: 'Il conto, per favore.', english: 'The bill, please.' },
+    ])
+  })
+
   it('writes in_review drafts with deterministic ids and the review report', async () => {
     const { store, meter, run } = setup([draftMsg(), reviewMsg()])
     await run()

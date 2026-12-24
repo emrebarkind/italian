@@ -38,6 +38,14 @@ export function day2Draft(): any {
       targetPhrases: ['Vorrei un caffè, per favore.', 'Il conto, per favore.'],
     },
     cultureNotes: [{ title: 'Standing at the bar', body: 'Many Romans drink coffee standing at the counter.' }],
+    notice: {
+      question: 'What comes right after "vorrei" each time in the story?',
+      rule: '"Vorrei" means "I would like". Put the thing you want straight after it.',
+    },
+    patterns: [
+      { italian: 'Vorrei un caffè, per favore.', english: "I'd like a coffee, please." },
+      { italian: 'Il conto, per favore.', english: 'The bill, please.' },
+    ],
   }
 }
 
@@ -64,8 +72,13 @@ export function day5Draft(): any {
         { box: { x: 0.5, y: 0.1, w: 0.3, h: 0.3 }, correctWordId: 'w_luce', optionWordIds: ['w_mano', 'w_quadro'] },
       ],
     },
-    chat: { giuliaRole: 'A friend', userTask: 'Name three things.', targetPhrases: ['Guarda la luce!'] },
+    chat: { giuliaRole: 'A friend', userTask: 'Name three things.', targetPhrases: ['Guarda la luce!', "C'è un uomo."] },
     cultureNotes: [{ title: 'San Luigi dei Francesi', body: 'A church near Piazza Navona.' }],
+    notice: { question: 'When does the story say "c\'è" and when "ci sono"?', rule: 'One thing: c\'è. Several: ci sono.' },
+    patterns: [
+      { italian: 'Guarda la luce!', english: 'Look at the light!' },
+      { italian: "C'è un uomo.", english: 'There is a man.' },
+    ],
   }
 }
 

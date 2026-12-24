@@ -9,6 +9,21 @@ export type Cefr = (typeof CEFR_LEVELS)[number]
 
 const WORD_ID = /^w_[a-z0-9_]+$/
 
+/** Story categories: everyday life and culture, never travel (spec §0). */
+export const CATEGORIES = [
+  'Social life', 'Food', 'Art', 'History', 'Traditions', 'Family', 'Daily life', 'Leisure',
+] as const
+
+/** Sentences in a short rule: ends of `.`, `!` or `?`. */
+function sentenceCount(text: string): number {
+  return (text.trim().match(/[.!?]+(\s|$)/g) ?? []).length || 1
+}
+
+const Pattern = z.object({
+  italian: z.string().trim().min(1),
+  english: z.string().trim().min(1),
+})
+
 const TargetWord = z.object({
   italian: z.string().trim().min(1),
   english: z.string().trim().min(1),
@@ -20,9 +35,21 @@ const Day = z
   .object({
     number: z.number().int().min(1),
     theme: z.string().trim().min(1),
-    category: z.string().trim().min(1),
+    category: z.enum(CATEGORIES),
+    /** The day's one grammar point, e.g. "essere" or "c'è / ci sono". */
+    grammarFocus: z.string().trim().min(1),
+    /** The Notice step: a question about the story, then the rule. */
+    notice: z.object({
+      question: z.string().trim().min(1),
+      rule: z
+        .string()
+        .trim()
+        .min(1)
+        .refine((r) => sentenceCount(r) <= 3, { message: 'rule must be at most 3 sentences' }),
+    }),
+    /** Useful sentences the day teaches (replaces `phrases`). */
+    patterns: z.array(Pattern).min(2),
     targetWords: z.array(TargetWord).min(3),
-    phrases: z.array(z.string().trim().min(1)).default([]),
     game: z.enum(['wordMatch', 'painting']),
     /** Word-match only: add the listening round. */
     listenRound: z.boolean().default(false),
@@ -79,6 +106,11 @@ export function wordIdFor(italian: string): string {
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
   return `w_${slug}`
+}
+
+/** The Italian of the day's patterns, which the chat scenario must use. */
+export function patternPhrases(day: PlanDay): string[] {
+  return day.patterns.map((p) => p.italian)
 }
 
 export function wordIdsOf(day: PlanDay): string[] {
