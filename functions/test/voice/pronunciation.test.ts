@@ -53,7 +53,15 @@ describe('assessPronunciation', () => {
     expect(parsePronunciation({ score: 50, reliable: false })).toEqual({ score: 50, scores: null, reliable: false, mispronounced: [] })
   })
 
-  it('warmUp pings /health and never throws', async () => {
+  it('silentWav is a valid 16 kHz mono WAV', async () => {
+    const { silentWav } = await import('../../src/voice/pronunciation.js')
+    const w = silentWav(0.5)
+    expect(w.toString('ascii', 0, 4)).toBe('RIFF')
+    expect(w.readUInt32LE(24)).toBe(16000)
+    expect(w.length).toBe(44 + 16000)
+  })
+
+  it('warmUp never throws', async () => {
     const f = vi.fn(async () => {
       throw new Error('cold')
     })

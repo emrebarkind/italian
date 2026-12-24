@@ -58,7 +58,7 @@ export async function assessPronunciation(
   fetchImpl: Fetch = fetch,
 ): Promise<PronunciationResult | null> {
   const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), input.timeoutMs ?? 12_000)
+  const timer = setTimeout(() => ctrl.abort(), input.timeoutMs ?? 60_000)
   try {
     const token = await idToken(input.url, fetchImpl, ctrl.signal)
     const form = new FormData()
@@ -71,20 +71,49 @@ export async function assessPronunciation(
       body: form,
       signal: ctrl.signal,
     })
-    if (!res.ok) return null
+    if (!res.ok) {
+      console.warn('pronunciation service', res.status)
+      return null
+    }
     return parsePronunciation(await res.json())
-  } catch {
+  } catch (e) {
+    console.warn('pronunciation service failed', (e as Error).message)
     return null
   } finally {
     clearTimeout(timer)
   }
 }
 
-/** Starts a cold instance before the first turn; never throws. */
+/** Half a second of 16 kHz mono silence as WAV. */
+export function silentWav(seconds = 0.5): Buffer {
+  const samples = Math.round(16000 * seconds)
+  const b = Buffer.alloc(44 + samples * 2)
+  b.write('RIFF', 0)
+  b.writeUInt32LE(36 + samples * 2, 4)
+  b.write('WAVEfmt ', 8)
+  b.writeUInt32LE(16, 16)
+  b.writeUInt16LE(1, 20)
+  b.writeUInt16LE(1, 22)
+  b.writeUInt32LE(16000, 24)
+  b.writeUInt32LE(32000, 28)
+  b.writeUInt16LE(2, 32)
+  b.writeUInt16LE(16, 34)
+  b.write('data', 36)
+  b.writeUInt32LE(samples * 2, 40)
+  return b
+}
+
+/**
+ * Starts a cold instance and loads its models (they load on the first real
+ * request) before the chat ends; never throws.
+ */
 export async function warmUp(url: string, fetchImpl: Fetch = fetch): Promise<void> {
   try {
     const token = await idToken(url, fetchImpl)
-    await fetchImpl(`${url}/health`, { headers: { Authorization: `Bearer ${token}` } })
+    const form = new FormData()
+    form.set('file', new Blob([new Uint8Array(silentWav())]), 'warmup.wav')
+    form.set('lang', 'it')
+    await fetchImpl(`${url}/free`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
   } catch {
     // Best effort.
   }

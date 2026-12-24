@@ -178,7 +178,7 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
 
   let userText: string
   let asr: { alt: string; disagreement: number } | null = null
-  let pronunciation: Promise<PronunciationResult | null> = Promise.resolve(null)
+  let audioForScoring: { audioBase64: string; format: AudioFormat } | null = null
   if (hasAudio) {
     const audio = d.audioBase64
     const format = d.format as AudioFormat
@@ -201,10 +201,8 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
       asr = { alt: alt.text.trim().slice(0, 500), disagreement: asrDisagreement(heard.text, alt.text) }
     }
     userText = heard.text.trim()
-    // Scored alongside the reply; never blocks or fails the turn.
-    if (userText && deps.speech.pronounce) {
-      pronunciation = deps.speech.pronounce(audio, format, userText).catch(() => null)
-    }
+    // Kept until the chat ends, then scored for pronunciation and deleted.
+    if (userText && deps.speech.pronounce) audioForScoring = { audioBase64: audio, format }
     if (!userText) return { userText: '', replyText: null, replyAudioBase64: null, ended: false }
   } else {
     userText = typeof d.text === 'string' ? d.text.trim() : ''
@@ -265,11 +263,13 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
   const replyText = raw.split(END_MARKER).join('').trim() || (ended ? 'Ciao, a presto!' : '')
   if (!replyText) throw new HttpsError('unavailable', UNAVAILABLE)
 
-  const pron = await pronunciation
   await db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref)
     if (fresh.get('status') !== 'started' || turnsOf(fresh.data() ?? {}).length !== turns.length) {
       throw new HttpsError('aborted', 'This chat moved on. Try again.')
+    }
+    if (audioForScoring) {
+      tx.set(ref.collection('turnAudio').doc(String(history.length - 1)), { ...audioForScoring, text: userText })
     }
     tx.update(ref, {
       turns: [...history, { role: 'gatto', text: replyText }],
@@ -280,12 +280,43 @@ export async function chatTurn(deps: ChatTurnDeps, uid: string | undefined, data
         errors: turnEval.errors,
         correction,
         ...(asr ? { asr } : {}),
-        ...(pron ? { pronunciation: pron } : {}),
       }),
     })
   })
 
   return { userText, replyText, replyAudioBase64: await voice(replyText), ended, correction }
+}
+
+/**
+ * Scores each stored learner turn for pronunciation (in parallel), writes
+ * `pronunciation` on the session and deletes the audio. Never throws.
+ * Scores are kept for validation, not shown (owner decision).
+ */
+export async function scorePronunciation(deps: ChatTurnDeps, uid: string, sessionId: string): Promise<void> {
+  const pronounce = deps.speech.pronounce
+  const ref = deps.db.doc(`users/${uid}/chatSessions/${sessionId}`)
+  try {
+    const audio = await ref.collection('turnAudio').get()
+    if (audio.empty) return
+    const turns = await Promise.all(
+      audio.docs.map(async (d) => {
+        const { audioBase64, format, text } = d.data() as { audioBase64: string; format: AudioFormat; text: string }
+        const r = pronounce ? await pronounce(audioBase64, format, text).catch(() => null) : null
+        return r ? { turn: Number(d.id), ...r } : null
+      }),
+    )
+    const scored = turns.filter((t): t is NonNullable<typeof t> => t !== null).sort((a, b) => a.turn - b.turn)
+    const reliable = scored.filter((t) => t.reliable)
+    await ref.update({
+      pronunciation: {
+        turns: scored,
+        reliableAverage: reliable.length ? reliable.reduce((n, t) => n + t.score, 0) / reliable.length : null,
+      },
+    })
+    await Promise.all(audio.docs.map((d) => d.ref.delete()))
+  } catch (e) {
+    console.warn('pronunciation scoring failed', sessionId, e)
+  }
 }
 
 /**
@@ -306,6 +337,7 @@ export async function endChat(
   const maxCallSeconds = typeof s.maxCallSeconds === 'number' ? s.maxCallSeconds : 0
   const durationSecs = Math.round(Math.min(elapsedSecs(s, deps.now()), maxCallSeconds + GRACE_SECONDS))
   const transcript = turnsOf(s)
+  await scorePronunciation(deps, uid, sessionId)
   await finishSession(deps, { uid, sessionId, transcript, durationSecs, voiceUsd: 0, conversationId: null })
   const after = await deps.db.doc(`users/${uid}/chatSessions/${sessionId}`).get()
   return { status: String(after.get('status')) }

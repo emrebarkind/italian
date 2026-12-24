@@ -163,11 +163,17 @@ describe('second ASR (E5)', () => {
     expect(ev.asr).toEqual({ alt: 'Io voglio un caffè', disagreement: 0.25 })
   })
 
-  it('stores the pronunciation score of a spoken turn', async () => {
-    deps.speech.pronounce = vi.fn(async () => ({ score: 70, scores: null, reliable: false, mispronounced: [] }))
+  it('keeps the turn audio and scores pronunciation only when the chat ends', async () => {
+    deps.speech.pronounce = vi.fn(async () => ({ score: 70, scores: null, reliable: true, mispronounced: [] }))
     await chatTurn(deps, uid, { sessionId: 's1', audioBase64: 'QUJD', format: 'm4a' })
+    expect(deps.speech.pronounce).not.toHaveBeenCalled()
+    expect((await sessionRef().collection('turnAudio').get()).size).toBe(1)
+    await endChat(deps, uid, { sessionId: 's1' })
     expect(deps.speech.pronounce).toHaveBeenCalledWith('QUJD', 'm4a', 'Io volere un caffè')
-    expect((await sessionRef().get()).get('turnEvals')[0].pronunciation).toMatchObject({ score: 70, reliable: false })
+    const p = (await sessionRef().get()).get('pronunciation')
+    expect(p.turns).toEqual([{ turn: 1, score: 70, scores: null, reliable: true, mispronounced: [] }])
+    expect(p.reliableAverage).toBe(70)
+    expect((await sessionRef().collection('turnAudio').get()).size).toBe(0)
   })
 
   it('asrDisagreement is a word error rate', () => {
