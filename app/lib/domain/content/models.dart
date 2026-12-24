@@ -24,31 +24,6 @@ class HotspotBox {
 }
 
 @immutable
-class Region {
-  const Region({
-    required this.id,
-    required this.name,
-    required this.order,
-    required this.cefr,
-    required this.isOpen,
-  });
-
-  factory Region.fromJson(Map<String, dynamic> json) => Region(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    order: (json['order'] as num).toInt(),
-    cefr: json['cefr'] as String,
-    isOpen: json['isOpen'] as bool? ?? false,
-  );
-
-  final String id;
-  final String name;
-  final int order;
-  final String cefr;
-  final bool isOpen;
-}
-
-@immutable
 class Word {
   const Word({
     required this.id,

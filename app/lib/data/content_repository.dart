@@ -95,7 +95,6 @@ class FileContentCache implements ContentCache {
 }
 
 abstract class ContentRepository {
-  Future<List<Region>> regions();
   Future<Day> day(String regionId, int number);
 
   /// The approved days of a region as path stops, in order. Throws
@@ -210,9 +209,6 @@ String approvedUnitExamQuery(String regionId) =>
 }'''
         .replaceAll(RegExp(r'\s+'), ' ');
 
-const String regionsQuery =
-    '*[_type == "region" && $_approved] | order(order){ "id": slug.current, name, order, cefr, isOpen }';
-
 class SanityContentRepository implements ContentRepository {
   /// Production uses a [FileContentCache] (see app/bootstrap.dart); tests
   /// use [InMemoryContentCache].
@@ -233,17 +229,6 @@ class SanityContentRepository implements ContentRepository {
   final Duration timeout;
 
   static const String apiVersion = 'v2025-02-19';
-
-  @override
-  Future<List<Region>> regions() => _query('regions', regionsQuery, (result) {
-    if (result is! List) {
-      throw const ContentUnavailable('No regions available.');
-    }
-    return result
-        .cast<Map<String, dynamic>>()
-        .map(Region.fromJson)
-        .toList(growable: false);
-  });
 
   @override
   Future<Day> day(String regionId, int number) => _query(

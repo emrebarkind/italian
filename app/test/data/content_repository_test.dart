@@ -722,31 +722,6 @@ void main() {
         expect(await cache.read('course:rome'), isNull);
       },
     );
-
-    test('regions are fetched and parsed', () async {
-      final r = repo(
-        MockClient(
-          (_) async => http.Response(
-            jsonEncode({
-              'result': [
-                {
-                  'id': 'rome',
-                  'name': 'Rome',
-                  'order': 1,
-                  'cefr': 'A0',
-                  'isOpen': true,
-                },
-              ],
-            }),
-            200,
-          ),
-        ),
-        InMemoryContentCache(),
-      );
-      final regions = await r.regions();
-      expect(regions.single.name, 'Rome');
-      expect(regions.single.isOpen, isTrue);
-    });
   });
 
   group('FileContentCache', () {

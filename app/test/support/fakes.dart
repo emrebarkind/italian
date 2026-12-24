@@ -16,7 +16,6 @@ import 'package:viaggio/features/story/narration_controller.dart';
 /// number returns the same content with its own `number`.
 class FakeContentRepository implements ContentRepository {
   FakeContentRepository({
-    this.regionList,
     this.storyOverride,
     this.dropGame = false,
     this.gameOverride,
@@ -32,7 +31,6 @@ class FakeContentRepository implements ContentRepository {
   }) : failDays = failDays ?? {},
        notApprovedDays = notApprovedDays ?? {};
 
-  final List<Region>? regionList;
   final Story? Function(Story base)? storyOverride;
   final bool dropGame;
   final Game? gameOverride;
@@ -71,20 +69,6 @@ class FakeContentRepository implements ContentRepository {
       (jsonDecode(File('test/fixtures/rome_day1.json').readAsStringSync())
               as Map<String, dynamic>)['result']
           as Map<String, dynamic>;
-
-  @override
-  Future<List<Region>> regions() async =>
-      regionList ??
-      const [
-        Region(id: 'rome', name: 'Rome', order: 1, cefr: 'A0', isOpen: true),
-        Region(
-          id: 'tuscany',
-          name: 'Tuscany',
-          order: 2,
-          cefr: 'A1',
-          isOpen: false,
-        ),
-      ];
 
   /// [stops] when given, else stops 1-7, each as its `day()` would load;
   /// not-approved days are left out and an offline day fails the whole call.

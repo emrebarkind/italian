@@ -156,10 +156,6 @@ final daysProgressProvider = StreamProvider<Map<String, DayProgress>>(
   (ref) => ref.watch(userRepositoryProvider).watchDays(),
 );
 
-final regionsProvider = FutureProvider<List<Region>>(
-  (ref) => ref.watch(contentRepositoryProvider).regions(),
-);
-
 typedef DayKey = ({String regionId, int number});
 
 final dayContentProvider = FutureProvider.family<Day, DayKey>(
