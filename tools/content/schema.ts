@@ -74,6 +74,16 @@ export function draftSchema(ctx: DraftContext) {
     cultureNotes: z
       .array(z.object({ title: z.string(), body: z.string().describe('2-4 factual, conservative sentences.') }))
       .describe(`1-${MAX_CULTURE_NOTES} notes.`),
+    notice: z
+      .object({
+        question: z.string().min(1).describe("Points the learner at the grammar focus examples in the story."),
+        rule: z.string().min(1).describe('The rule in at most three short sentences.'),
+      })
+      .describe("The Notice step, built from the plan's notice."),
+    patterns: z
+      .array(z.object({ italian: z.string().min(1), english: z.string().min(1) }))
+      .min(2)
+      .describe("The plan's patterns, corrected if needed; at least 2."),
   })
 }
 

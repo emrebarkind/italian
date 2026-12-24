@@ -94,6 +94,18 @@ describe('parseDraft', () => {
     if (!r.ok) expect(r.errors.join()).toMatch(/w_vorrei/)
   })
 
+  it('rejects a draft without a notice', () => {
+    const d = day2Draft()
+    delete d.notice
+    expect(parse(d).ok).toBe(false)
+  })
+
+  it('requires at least two patterns', () => {
+    const d = day2Draft()
+    d.patterns = d.patterns.slice(0, 1)
+    expect(parse(d).ok).toBe(false)
+  })
+
   it('requires the plan phrases in the chat scenario', () => {
     const d = day2Draft()
     d.chat.targetPhrases = ['Ciao!']
