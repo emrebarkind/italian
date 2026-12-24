@@ -18,7 +18,8 @@ class ChatSessionInfo {
     final limit = data['maxCallSeconds'];
     return ChatSessionInfo(
       sessionId: data['sessionId'] as String,
-      conversationToken: data['conversationToken'] as String,
+      // Null for push to talk, which needs no live-call token.
+      conversationToken: data['conversationToken'] as String? ?? '',
       dynamicVariables: Map<String, Object?>.from(
         data['dynamicVariables'] as Map,
       ),

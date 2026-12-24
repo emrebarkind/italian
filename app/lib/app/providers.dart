@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart'
     show BuildContext, TimeOfDay, showTimePicker;
@@ -14,7 +15,8 @@ import '../domain/time/local_date.dart';
 import '../domain/user/user_profile.dart';
 import '../features/chat/chat_api.dart';
 import '../features/chat/chat_transport.dart';
-import '../features/chat/elevenlabs_transport.dart';
+import '../features/chat/push_to_talk_io.dart';
+import '../features/chat/push_to_talk_transport.dart';
 import '../features/reminders/reminder_scheduler.dart';
 import '../features/story/narration_controller.dart';
 
@@ -96,9 +98,16 @@ final chatApiProvider = Provider<ChatApi>(
   (ref) => throw UnimplementedError('Firebase not configured'),
 );
 
-/// Creates one transport per conversation; tests return a fake.
+/// Creates one transport per conversation; tests return a fake. Push to
+/// talk over OpenRouter speech for now (the ElevenLabs live call in
+/// `elevenlabs_transport.dart` is paused).
 final chatTransportFactoryProvider = Provider<ChatTransport Function()>(
-  (ref) => ElevenLabsTransport.new,
+  (ref) =>
+      () => PushToTalkTransport(
+        api: FirebaseTurnApi(FirebaseFunctions.instance),
+        recorder: RecordVoiceRecorder(),
+        player: JustAudioVoicePlayer(),
+      ),
 );
 
 final micPermissionProvider = Provider<MicPermission>(

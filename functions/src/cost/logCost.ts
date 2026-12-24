@@ -1,6 +1,6 @@
 import { FieldValue, type DocumentReference, type Firestore } from 'firebase-admin/firestore'
 
-export type CostKind = 'voice_minutes' | 'llm_tokens' | 'tts_chars'
+export type CostKind = 'voice_minutes' | 'llm_tokens' | 'tts_chars' | 'stt_seconds'
 
 export interface CostEntry {
   kind: CostKind

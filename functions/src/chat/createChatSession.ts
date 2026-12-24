@@ -5,9 +5,13 @@ import { freeChatLimitFor } from '../billing/entitlement.js'
 import { DEFAULT_MAX_CALL_SECONDS } from './agentConfig.js'
 import { maxCallSecondsFor } from './sessionLimits.js'
 import type { ContentSource } from './content.js'
+import { PUSH_TO_TALK_ADDENDUM } from './pushToTalk.js'
 import {
+  FIRST_MESSAGE_TEMPLATE,
   PROMPT_VERSION,
+  SYSTEM_PROMPT_TEMPLATE,
   buildDynamicVariables,
+  renderTemplate,
   sessionTargetWords,
   type DynamicVariables,
   type TargetWord,
@@ -24,9 +28,19 @@ export interface CreateChatSessionDeps {
   now(): Date
 }
 
+/**
+ * `voice_agent`: live ElevenLabs call (needs a conversation token).
+ * `push_to_talk`: the learner holds to talk; each turn goes through the
+ * `chatTurn` callable (OpenRouter speech + Claude), so no token is needed.
+ */
+export type ChatTransport = 'voice_agent' | 'push_to_talk'
+
 export interface CreateChatSessionResult {
   maxCallSeconds: number
-  conversationToken: string
+  /** Null for push_to_talk. */
+  conversationToken: string | null
+  /** Gatto's opening line (push_to_talk; the voice agent says it itself). */
+  firstMessage?: string
   sessionId: string
   dynamicVariables: DynamicVariables
 }
@@ -72,6 +86,10 @@ export async function createChatSession(
   const dayId = d.dayId
   if (mode === 'daily' && (typeof dayId !== 'string' || !DAY_ID.test(dayId))) {
     throw new HttpsError('invalid-argument', 'daily mode needs a valid dayId.')
+  }
+  const transport = d.transport ?? 'voice_agent'
+  if (transport !== 'voice_agent' && transport !== 'push_to_talk') {
+    throw new HttpsError('invalid-argument', 'transport must be voice_agent or push_to_talk.')
   }
   const focusWordId = d.focusWordId
   if (focusWordId !== undefined && focusWordId !== null && (typeof focusWordId !== 'string' || !WORD_ID.test(focusWordId))) {
@@ -162,6 +180,33 @@ export async function createChatSession(
   }
   const maxCallSeconds = Math.min(ceiling, maxCallSecondsFor(mode, entitled))
 
+  const sessionBase = {
+    status: 'started',
+    maxCallSeconds,
+    mode,
+    dayId: mode === 'daily' ? dayId : null,
+    focusWordId: typeof focusWordId === 'string' ? focusWordId : null,
+    startedAt: FieldValue.serverTimestamp(),
+    localDate,
+    // Set when the session ends; counts toward the daily replay cap.
+    userSpoke: false,
+    ...(scenario ? { userTask: scenario.userTask } : {}),
+    targetWords: sessionTargetWords({ scenario, focusWord }),
+    promptVersion: PROMPT_VERSION,
+  }
+
+  if (transport === 'push_to_talk') {
+    const firstMessage = renderTemplate(FIRST_MESSAGE_TEMPLATE, dynamicVariables)
+    await ref.set({
+      ...sessionBase,
+      transport,
+      conversationId: null,
+      systemPrompt: renderTemplate(SYSTEM_PROMPT_TEMPLATE + PUSH_TO_TALK_ADDENDUM, dynamicVariables),
+      turns: [{ role: 'gatto', text: firstMessage }],
+    })
+    return { conversationToken: null, sessionId: ref.id, dynamicVariables, maxCallSeconds, firstMessage }
+  }
+
   let token: { token: string; conversationId?: string }
   try {
     token = await deps.conversationToken()
@@ -172,21 +217,7 @@ export async function createChatSession(
   // this session, so do not create one.
   if (!token.conversationId) throw new HttpsError('unavailable', 'Gatto is not reachable right now.')
 
-  await ref.set({
-    status: 'started',
-    maxCallSeconds,
-    mode,
-    dayId: mode === 'daily' ? dayId : null,
-    focusWordId: typeof focusWordId === 'string' ? focusWordId : null,
-    startedAt: FieldValue.serverTimestamp(),
-    localDate,
-    conversationId: token.conversationId,
-    // Set by the post-call webhook; counts toward the daily replay cap.
-    userSpoke: false,
-    ...(scenario ? { userTask: scenario.userTask } : {}),
-    targetWords: sessionTargetWords({ scenario, focusWord }),
-    promptVersion: PROMPT_VERSION,
-  })
+  await ref.set({ ...sessionBase, transport, conversationId: token.conversationId })
 
   return { conversationToken: token.token, sessionId: ref.id, dynamicVariables, maxCallSeconds }
 }

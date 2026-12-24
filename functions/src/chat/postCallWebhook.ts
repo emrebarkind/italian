@@ -76,18 +76,50 @@ export async function handlePostCall(deps: PostCallDeps, req: PostCallRequest): 
     return reply(200, { ignored: true })
   }
 
-  const { db } = deps
-  const sessionRef = db.doc(`users/${uid}/chatSessions/${sessionId}`)
-  const transcript = normalizeTranscript(data.transcript)
-  const empty = isEmptyTranscript(transcript)
   const durationSecs = num(data.metadata?.call_duration_secs)
   const llmPriceUsd = num(data.metadata?.charging?.llm_price)
-  const conversationId = typeof data.conversation_id === 'string' ? data.conversation_id : null
+  return finishSession(deps, {
+    uid,
+    sessionId,
+    transcript: normalizeTranscript(data.transcript),
+    durationSecs,
+    voiceUsd: voiceUsd({ durationSecs, usdPerMin: deps.voiceUsdPerMin, llmPriceUsd }),
+    conversationId: typeof data.conversation_id === 'string' ? data.conversation_id : null,
+  })
+}
+
+export interface FinishSessionDeps {
+  db: Firestore
+  anthropic: MessagesClient
+  now(): Date
+}
+
+export interface FinishSessionInput {
+  uid: string
+  sessionId: string
+  transcript: TranscriptTurn[]
+  durationSecs: number
+  /** Voice cost still to log for the whole call (0 when it was logged per turn). */
+  voiceUsd: number
+  conversationId: string | null
+}
+
+/**
+ * Ends a `started` session exactly once: stores the transcript, logs the
+ * voice minutes (free minutes for free mode), then summarizes and writes
+ * summary, cards and memories. Shared by the ElevenLabs webhook and the
+ * push-to-talk `endChat` callable.
+ */
+export async function finishSession(deps: FinishSessionDeps, input: FinishSessionInput): Promise<PostCallResponse> {
+  const { db } = deps
+  const { uid, sessionId, transcript, durationSecs, conversationId } = input
+  const sessionRef = db.doc(`users/${uid}/chatSessions/${sessionId}`)
+  const empty = isEmptyTranscript(transcript)
 
   const profile = await db.doc(`users/${uid}`).get()
   const date = costDate(profile.get('timezone') as string | undefined, deps.now())
   const minutes = durationSecs / 60
-  const voiceCost = { kind: 'voice_minutes' as const, amount: minutes, usd: voiceUsd({ durationSecs, usdPerMin: deps.voiceUsdPerMin, llmPriceUsd }) }
+  const voiceCost = { kind: 'voice_minutes' as const, amount: minutes, usd: input.voiceUsd }
 
   // Claim: started -> ended/empty exactly once, together with the voice
   // cost, so neither a retry nor a crash after the claim loses or repeats it.
