@@ -81,6 +81,29 @@ class FakeContentRepository implements ContentRepository {
         ),
       ];
 
+  /// Stops 1-7, each as its `day()` would load; not-approved days are left
+  /// out and an offline day fails the whole call.
+  @override
+  Future<List<CourseStop>> course(String regionId) async {
+    final stops = <CourseStop>[];
+    for (var n = 1; n <= 7; n++) {
+      if (notApprovedDays.contains(n)) continue;
+      final d = await day(regionId, n);
+      stops.add(
+        CourseStop(
+          number: n,
+          theme: d.theme,
+          sample: d.patterns.firstOrNull,
+          hasNotice: d.notice != null,
+          lessonReady: d.story != null && d.game != null,
+          hasScene: d.chat != null,
+        ),
+      );
+    }
+    if (stops.isEmpty) throw const ContentNotApproved('no approved days');
+    return stops;
+  }
+
   @override
   Future<UnitExam> unitExam(String regionId) async {
     final e = exam;

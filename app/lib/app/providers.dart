@@ -166,6 +166,13 @@ final dayContentProvider = FutureProvider.family<Day, DayKey>(
       ref.watch(contentRepositoryProvider).day(key.regionId, key.number),
 );
 
+/// The stops of a region's Course path. No automatic retry: "none approved"
+/// is an answer, and the screen offers Retry for real failures.
+final courseProvider = FutureProvider.family<List<CourseStop>, String>(
+  retry: (_, _) => null,
+  (ref, regionId) => ref.watch(contentRepositoryProvider).course(regionId),
+);
+
 /// Every word of the Rome days, keyed by word id, and whether that answer is
 /// [complete]: every day either loaded or was authoritatively reported as not
 /// approved. Only then does a missing word mean "no longer exists" rather

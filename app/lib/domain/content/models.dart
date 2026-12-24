@@ -273,13 +273,12 @@ class ChatScenario {
 
 /// A painting game without its painting cannot be played: treat it like an
 /// unapproved game, so the day shows as "not ready yet".
-Game? _readyGame(Map<String, dynamic>? json) {
-  if (json == null) return null;
-  if (json['_type'] == 'paintingWordGame' && json['imageUrl'] == null) {
-    return null;
-  }
-  return Game.fromJson(json);
-}
+Game? _readyGame(Map<String, dynamic>? json) =>
+    _isPlayable(json) ? Game.fromJson(json!) : null;
+
+bool _isPlayable(Map<String, dynamic>? json) =>
+    json != null &&
+    !(json['_type'] == 'paintingWordGame' && json['imageUrl'] == null);
 
 /// Null elements (a dangling or unapproved reference) are skipped.
 List<String> _strings(Object? v) =>
@@ -412,4 +411,53 @@ class Day {
 
   /// Approved concepts the day teaches (knowledge-graph ids).
   final List<String> conceptIds;
+}
+
+/// One stop on the Course path: a day, without its lesson content.
+@immutable
+class CourseStop {
+  const CourseStop({
+    required this.number,
+    required this.theme,
+    required this.hasNotice,
+    required this.lessonReady,
+    required this.hasScene,
+    this.goalEn,
+    this.sample,
+  });
+
+  /// Reads one row of the course query, where `story`, `game` and `scene`
+  /// are null unless the referenced document is editor-approved.
+  factory CourseStop.fromJson(Map<String, dynamic> json) => CourseStop(
+    number: (json['number'] as num).toInt(),
+    theme: json['theme'] as String,
+    goalEn: switch (json['goalEn']) {
+      final String g when g.trim().isNotEmpty => g.trim(),
+      _ => null,
+    },
+    sample: LessonPattern.fromJson(json['sample']),
+    hasNotice: Day._notice(json) != null,
+    lessonReady:
+        json['story'] != null &&
+        _isPlayable(json['game'] as Map<String, dynamic>?),
+    hasScene: json['scene'] != null,
+  );
+
+  final int number;
+  final String theme;
+
+  /// The English can-do sentence; null when the editor wrote none.
+  final String? goalEn;
+
+  /// The day's first pattern.
+  final LessonPattern? sample;
+
+  /// Whether the day's lesson has a Notice step (the same rule as [Day]).
+  final bool hasNotice;
+
+  /// Story and game are both approved, so the lesson can be taken.
+  final bool lessonReady;
+
+  /// The day's chat scenario is approved.
+  final bool hasScene;
 }

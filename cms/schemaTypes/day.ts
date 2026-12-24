@@ -10,6 +10,13 @@ export const day = defineType({
     defineField({name: 'number', type: 'number', validation: (r) => r.required().integer().min(1)}),
     defineField({name: 'theme', type: 'string', validation: (r) => r.required()}),
     defineField({
+      name: 'goalEn',
+      title: 'Goal (English)',
+      description: 'The English can-do sentence shown on the Course path, e.g. "Ask for something politely".',
+      type: 'string',
+      validation: (r) => r.max(80),
+    }),
+    defineField({
       name: 'words',
       type: 'array',
       of: [{type: 'reference', to: [{type: 'word'}]}],

@@ -97,6 +97,26 @@ describe('schemas', () => {
     expect(max).toBe(240)
   })
 
+  it('day has an optional English goal of at most 80 characters', () => {
+    const day = documents.find((d) => d.name === 'day') as any
+    const goal = day.fields.find((f: any) => f.name === 'goalEn')
+    expect(goal?.type).toBe('string')
+    expect(goal.description).toMatch(/Course path/)
+    expect(requires(goal)).toBe(false)
+    let max: number | undefined
+    const rule: any = new Proxy(
+      {},
+      {
+        get: (_t, prop) => (n?: number) => {
+          if (prop === 'max') max = n
+          return rule
+        },
+      },
+    )
+    goal.validation(rule)
+    expect(max).toBe(80)
+  })
+
   it('region has grammar, communication and dialect notes', () => {
     const region = documents.find((d) => d.name === 'region') as any
     for (const n of ['grammarGoal', 'communicationGoal', 'dialectNote']) {

@@ -98,6 +98,10 @@ abstract class ContentRepository {
   Future<List<Region>> regions();
   Future<Day> day(String regionId, int number);
 
+  /// The approved days of a region as path stops, in order. Throws
+  /// [ContentNotApproved] when there is none.
+  Future<List<CourseStop>> course(String regionId);
+
   /// The approved exam of a unit. Throws [ContentNotApproved] when there is
   /// none, or a part of it (story, scenario) is not approved yet.
   Future<UnitExam> unitExam(String regionId);
@@ -160,6 +164,23 @@ String approvedDayQuery(String regionId, int number) =>
   "story": select(story->$_approved => story->$_storyProjection),
   "game": select(game->$_approved => game->$_gameProjection),
   "chat": select(chatScenario->$_approved => chatScenario->$_chatProjection)
+}'''
+        .replaceAll(RegExp(r'\s+'), ' ');
+
+/// GROQ for a region's Course path: one row per approved day. A child only
+/// says that it is approved; none of its text is fetched.
+String approvedCourseQuery(String regionId) =>
+    '''
+*[_type == "day" && $_approved && region->slug.current == ${_lit(regionId)}] | order(number asc){
+  number,
+  theme,
+  goalEn,
+  noticeQuestion,
+  noticeRule,
+  "sample": patterns[0]{italian, english},
+  "story": select(story->$_approved => story->{"id": _id}),
+  "game": select(game->$_approved => game->{_type, "imageUrl": image.asset->url}),
+  "scene": select(chatScenario->$_approved => chatScenario->{"id": _id})
 }'''
         .replaceAll(RegExp(r'\s+'), ' ');
 
@@ -236,6 +257,19 @@ class SanityContentRepository implements ContentRepository {
       return Day.fromJson(result as Map<String, dynamic>);
     },
   );
+
+  @override
+  Future<List<CourseStop>> course(String regionId) =>
+      _query('course:$regionId', approvedCourseQuery(regionId), (result) {
+        final rows = result! as List;
+        if (rows.isEmpty) {
+          throw ContentNotApproved('No approved days for $regionId.');
+        }
+        return rows
+            .cast<Map<String, dynamic>>()
+            .map(CourseStop.fromJson)
+            .toList(growable: false);
+      });
 
   @override
   Future<UnitExam> unitExam(String regionId) =>

@@ -52,6 +52,23 @@ void main() {
     expect(q, contains('explanationLang'));
   });
 
+  test('the course query takes approved days of a region in order', () {
+    final q = approvedCourseQuery('rome');
+    const a = 'status == "approved"';
+    expect(q, startsWith('*[_type == "day" && $a && region->slug.current'));
+    expect(q, contains('== "rome"] | order(number asc)'));
+    for (final fragment in [
+      'select(story->$a => story->{"id": _id})',
+      'select(game->$a => game->{_type, "imageUrl": image.asset->url})',
+      'select(chatScenario->$a => chatScenario->{"id": _id})',
+    ]) {
+      expect(q, contains(fragment));
+    }
+    // Only the approved form dereferences a child.
+    expect('->{'.allMatches(q), hasLength(3));
+    expect(approvedCourseQuery('a"b'), contains(r'"a\"b"'));
+  });
+
   test('query does not use the broken array-deref filter form', () {
     expect(approvedDayQuery('rome', 1), isNot(contains(']->[')));
   });
@@ -591,6 +608,120 @@ void main() {
       );
       expect(partial.unitExam('rome'), throwsA(isA<ContentNotApproved>()));
     });
+
+    String courseBody(List<Map<String, Object?>> stops) =>
+        jsonEncode({'result': stops});
+
+    final stop = <String, Object?>{
+      'number': 1,
+      'theme': 'Meeting',
+      'goalEn': 'Say hello and give your name',
+      'sample': {'italian': 'Piacere!', 'english': 'Nice to meet you!'},
+      'noticeQuestion': 'How?',
+      'noticeRule': 'Like this.',
+      'story': {'id': 'story-rome-1'},
+      'game': {'_type': 'wordMatchGame'},
+      'scene': {'id': 'chat-rome-1'},
+    };
+
+    test('the course is fetched in one call, parsed and cached', () async {
+      late Uri seen;
+      final cache = InMemoryContentCache();
+      final r = repo(
+        MockClient((req) async {
+          seen = req.url;
+          return http.Response(courseBody([stop]), 200);
+        }),
+        cache,
+      );
+      final s = (await r.course('rome')).single;
+      expect(seen.queryParameters['query'], approvedCourseQuery('rome'));
+      expect(s.number, 1);
+      expect(s.theme, 'Meeting');
+      expect(s.goalEn, 'Say hello and give your name');
+      expect(s.sample?.italian, 'Piacere!');
+      expect(s.sample?.english, 'Nice to meet you!');
+      expect(s.hasNotice, isTrue);
+      expect(s.lessonReady, isTrue);
+      expect(s.hasScene, isTrue);
+      expect(await cache.read('course:rome'), isNotNull);
+    });
+
+    test('a stop with an unapproved scene is ready but has no scene', () async {
+      final r = repo(
+        MockClient(
+          (_) async => http.Response(
+            courseBody([
+              {...stop, 'scene': null},
+            ]),
+            200,
+          ),
+        ),
+        InMemoryContentCache(),
+      );
+      final s = (await r.course('rome')).single;
+      expect(s.lessonReady, isTrue);
+      expect(s.hasScene, isFalse);
+    });
+
+    test('the lesson needs both an approved story and a playable game', () {
+      CourseStop parse(Map<String, Object?> change) =>
+          CourseStop.fromJson({...stop, ...change});
+      expect(parse({'story': null}).lessonReady, isFalse);
+      expect(parse({'game': null}).lessonReady, isFalse);
+      // Same rule as Day: a painting game without its painting is not ready.
+      expect(
+        parse({
+          'game': {'_type': 'paintingWordGame', 'imageUrl': null},
+        }).lessonReady,
+        isFalse,
+      );
+      expect(
+        parse({
+          'game': {'_type': 'paintingWordGame', 'imageUrl': 'u'},
+        }).lessonReady,
+        isTrue,
+      );
+    });
+
+    test('missing or blank course fields read as null or false', () {
+      final bare = CourseStop.fromJson({'number': 2, 'theme': 'Cafe'});
+      expect(bare.goalEn, isNull);
+      expect(bare.sample, isNull);
+      expect(bare.hasNotice, isFalse);
+      expect(bare.lessonReady, isFalse);
+      expect(bare.hasScene, isFalse);
+      expect(CourseStop.fromJson({...stop, 'goalEn': '  '}).goalEn, isNull);
+      // Notice needs both halves, as in Day.
+      expect(
+        CourseStop.fromJson({...stop, 'noticeRule': ' '}).hasNotice,
+        isFalse,
+      );
+    });
+
+    test('the course is served from the cache when offline', () async {
+      final cache = InMemoryContentCache();
+      await cache.write('course:rome', courseBody([stop]));
+      final r = repo(
+        MockClient((_) async => throw const SocketException('x')),
+        cache,
+      );
+      expect((await r.course('rome')).single.number, 1);
+    });
+
+    test(
+      'an empty course is ContentNotApproved and evicts the cache',
+      () async {
+        final cache = InMemoryContentCache();
+        await cache.write('course:rome', courseBody([stop]));
+        final r = repo(
+          MockClient((_) async => http.Response(courseBody([]), 200)),
+          cache,
+        );
+        await expectLater(r.course('rome'), throwsA(isA<ContentNotApproved>()));
+        expect(await cache.read('course:rome'), isNull);
+      },
+    );
 
     test('regions are fetched and parsed', () async {
       final r = repo(
