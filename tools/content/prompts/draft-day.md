@@ -30,7 +30,7 @@ One card per day word, in the order given.
 - `italian`: the word or phrase without its article, with correct spelling and accents (caffè, perché, città). For a phrase (per favore, dov'è?) give the phrase.
 - `article`: the definite article that goes with a noun (il, lo, la, l', i, gli, le), or "" for anything that is not a noun. If the plan gives the word with an article, use that one. Check gender and elision (l'acqua, lo zucchero, gli amici).
 - `partOfSpeech`: noun, verb, adjective, adverb, phrase, interjection, number, ...
-- `ipa`: standard Italian pronunciation of `italian` in IPA between slashes, with the stress mark (e.g. /kafˈfɛ/, /korˈnetto/). Mark geminate consonants. Do not guess: if a word has a well-known standard pronunciation, use it.
+- `ipa`: standard Italian pronunciation of `italian` in IPA between slashes, with the stress mark (e.g. /kafˈfɛ/, /korˈnetto/). Mark geminate consonants; never mark long vowels with ː (/ˈlutʃe/, not /ˈluːtʃe/). Do not guess: if a word has a well-known standard pronunciation, use it.
 - `exampleIt` / `exampleEn`: one short example sentence and its translation. Prefer a sentence from the story or the chat scene.
 
 ## Game
