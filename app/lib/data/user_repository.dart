@@ -1,9 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:meta/meta.dart';
 
+import '../domain/assessment/skill.dart';
+import '../domain/assessment/unit_exam.dart';
 import '../domain/cards/sm2.dart';
 import '../domain/progress/daily_flow.dart';
 import '../domain/progress/streak.dart';
+import '../domain/speech/phrase_match.dart';
 import '../domain/time/local_date.dart';
 import '../domain/user/learning_goal.dart';
 import '../domain/user/memory.dart';
@@ -18,6 +21,7 @@ class StoredCard {
     this.kind = CardKind.word,
     this.front,
     this.back,
+    this.errors = 0,
   });
   final CardSchedule schedule;
   final CardSource source;
@@ -26,6 +30,10 @@ class StoredCard {
   /// Pattern cards only: the better sentence and the learner's own words.
   final String? front;
   final String? back;
+
+  /// How many corrections in chat or writing were about this card
+  /// (server-counted).
+  final int errors;
 }
 
 /// What the user has done on one day of the journey.
@@ -141,6 +149,121 @@ class UserRepository {
         },
       );
 
+  /// Records a weekly writing at [localNow], stored like `completeDay` as a
+  /// local ISO-8601 date-time so the learner's calendar day is kept.
+  Future<void> recordWriting(DateTime localNow) {
+    assert(!localNow.isUtc, 'recordWriting expects a local DateTime');
+    return _user.set({
+      'lastWritingAtLocal': localNow.toIso8601String(),
+    }, SetOptions(merge: true));
+  }
+
+  /// The last weekly writing (local), or null if there was none.
+  Stream<DateTime?> watchLastWriting() => _user.snapshots().map((s) {
+    final v = s.data()?['lastWritingAtLocal'];
+    return v is String ? DateTime.tryParse(v) : null;
+  });
+
+  /// Stores [e] in `users/{uid}/skills`, one document per skill and
+  /// source, so repeating an activity replaces its evidence.
+  Future<void> addSkillEvidence(SkillEvidence e) =>
+      _user.collection('skills').doc(skillEvidenceId(e.skill, e.source)).set({
+        'skill': e.skill.name,
+        'score': e.score,
+        'at': Timestamp.fromDate(e.at),
+        'source': e.source,
+      });
+
+  /// Every stored piece of skill evidence; unknown skills are skipped.
+  Stream<List<SkillEvidence>> watchSkillEvidence() => _user
+      .collection('skills')
+      .snapshots()
+      .map(
+        (q) => [
+          for (final d in q.docs)
+            if (Skill.fromName(d.data()['skill']) case final skill?)
+              SkillEvidence(
+                skill: skill,
+                score: (d.data()['score'] as num?)?.toDouble() ?? 0,
+                at:
+                    (d.data()['at'] as Timestamp?)?.toDate().toUtc() ??
+                    DateTime.utc(1970),
+                source: d.data()['source'] as String? ?? '',
+              ),
+        ],
+      );
+
+  /// Stores a unit exam result in `users/{uid}/exams/{unitId}`. A passed
+  /// exam is never replaced by a later failed attempt (the stamp stays).
+  Future<void> saveExamResult(String unitId, ExamResult r, DateTime at) async {
+    final ref = _user.collection('exams').doc(unitId);
+    final existing = await ref.get();
+    if (existing.data()?['passed'] == true && !r.passed) return;
+    await ref.set({
+      'scores': {for (final e in r.scores.entries) e.key.name: e.value},
+      'passed': r.passed,
+      'weakTopics': r.weakTopics,
+      'takenAt': Timestamp.fromDate(at),
+    });
+  }
+
+  /// Every unit's latest kept exam result, keyed by unit id.
+  Stream<Map<String, ExamResult>> watchExamResults() => _user
+      .collection('exams')
+      .snapshots()
+      .map(
+        (q) => {
+          for (final d in q.docs)
+            d.id: ExamResult(
+              scores: {
+                for (final e
+                    in ((d.data()['scores'] as Map?) ?? const {}).entries)
+                  ?Skill.fromName(e.key): (e.value as num).toDouble(),
+              },
+              passed: d.data()['passed'] == true,
+              weakTopics: [
+                for (final t in (d.data()['weakTopics'] as List?) ?? const [])
+                  if (t is String) t,
+              ],
+              takenAt: (d.data()['takenAt'] as Timestamp?)?.toDate().toUtc(),
+            ),
+        },
+      );
+
+  /// The review pack after a failed exam: pattern cards about the weak
+  /// [topics] (sharing a word of four letters or more) move to the head of
+  /// the review queue, due before every other card. When none matches,
+  /// every pattern card does. Returns how many cards were queued.
+  Future<int> queueReviewPack(List<String> topics, DateTime now) async {
+    final docs = (await _user.collection('cards').get()).docs;
+    var head = now.toUtc();
+    for (final d in docs) {
+      final due = (d.data()['due'] as Timestamp?)?.toDate().toUtc();
+      if (due != null && due.isBefore(head)) head = due;
+    }
+    head = head.subtract(const Duration(minutes: 1));
+    final patterns = [
+      for (final d in docs)
+        if (d.data()['kind'] == 'pattern') d,
+    ];
+    final keys = {
+      for (final t in topics)
+        for (final w in speechWords(t))
+          if (w.length >= 4) w,
+    };
+    bool matches(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+        speechWords('${d.data()['front'] ?? ''} ${d.data()['back'] ?? ''}')
+            .any(keys.contains);
+    final matching = patterns.where(matches).toList();
+    final pack = matching.isEmpty ? patterns : matching;
+    final batch = _db.batch();
+    for (final d in pack) {
+      batch.update(d.reference, {'due': Timestamp.fromDate(head)});
+    }
+    await batch.commit();
+    return pack.length;
+  }
+
   /// `due` is stored as an instant; the UTC DateTime is the contract on read.
   Future<void> upsertCard(CardSchedule c, CardSource source) =>
       _user.collection('cards').doc(c.cardId).set({
@@ -173,6 +296,7 @@ class UserRepository {
                   : CardKind.word,
               front: d.data()['front'] as String?,
               back: d.data()['back'] as String?,
+              errors: (d.data()['errors'] as num?)?.toInt() ?? 0,
             ),
         ],
       );
@@ -257,3 +381,7 @@ class UserRepository {
     );
   }
 }
+
+/// Document id for one skill's evidence from one source (no `/`).
+String skillEvidenceId(Skill skill, String source) =>
+    '${skill.name}_${source.replaceAll(RegExp(r'[^A-Za-z0-9_:.-]'), '_')}';

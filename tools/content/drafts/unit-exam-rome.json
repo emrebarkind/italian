@@ -1,0 +1,89 @@
+[
+  {
+    "_id": "drafts.unitExam-rome",
+    "_type": "unitExam",
+    "status": "draft",
+    "explanationLang": "en",
+    "reviewReport": "Hand-written draft (no LLM). Before review: set Unit (region) to Rome in Studio, and check every listening question against the approved, narrated story-rome-1 (its text may change when Rome is regenerated). Speaking uses chat-rome-2 (Al bar); the learner must say its target phrases. Only the owner approves.",
+    "listening": {
+      "_type": "object",
+      "story": {
+        "_type": "reference",
+        "_ref": "story-rome-1",
+        "_weak": true,
+        "_strengthenOnPublish": { "type": "story" }
+      },
+      "questions": [
+        {
+          "_key": "l1",
+          "_type": "examQuestion",
+          "prompt": "What do you order at the bar?",
+          "options": ["Un cornetto", "Un panino", "Una pizza"],
+          "answer": 0,
+          "topic": "ordering at the bar"
+        },
+        {
+          "_key": "l2",
+          "_type": "examQuestion",
+          "prompt": "You say \"Grazie\". What does the barista answer?",
+          "options": ["Ciao", "Prego", "Piacere"],
+          "answer": 1,
+          "topic": "grazie / prego"
+        },
+        {
+          "_key": "l3",
+          "_type": "examQuestion",
+          "prompt": "How does your neighbour say \"nice to meet you\"?",
+          "options": ["Buongiorno", "Per favore", "Piacere"],
+          "answer": 2,
+          "topic": "piacere, mi chiamo"
+        }
+      ]
+    },
+    "reading": {
+      "_type": "object",
+      "text": "Buongiorno! Mi chiamo Marco. Sono di Roma. Al bar vorrei un caffè e un cornetto, per favore. Il caffè è buono! Grazie e ciao!",
+      "questions": [
+        {
+          "_key": "r1",
+          "_type": "examQuestion",
+          "prompt": "What is his name?",
+          "options": ["Roma", "Marco", "Mario"],
+          "answer": 1,
+          "topic": "mi chiamo"
+        },
+        {
+          "_key": "r2",
+          "_type": "examQuestion",
+          "prompt": "Where is he from?",
+          "options": ["Rome", "Milan", "Naples"],
+          "answer": 0,
+          "topic": "essere: sono di"
+        },
+        {
+          "_key": "r3",
+          "_type": "examQuestion",
+          "prompt": "What would he like?",
+          "options": ["Water and a pizza", "A coffee and a cornetto", "The bill"],
+          "answer": 1,
+          "topic": "vorrei + un / una"
+        },
+        {
+          "_key": "r4",
+          "_type": "examQuestion",
+          "prompt": "What does he say about the coffee?",
+          "options": ["It is good", "It is cold", "It is expensive"],
+          "answer": 0,
+          "topic": "buono / buona"
+        }
+      ]
+    },
+    "speakingScenario": {
+      "_type": "reference",
+      "_ref": "chat-rome-2",
+      "_weak": true,
+      "_strengthenOnPublish": { "type": "chatScenario" }
+    },
+    "writingPrompt": "Introduce yourself to Gatto and order something at a bar in Rome."
+  }
+]

@@ -12,6 +12,7 @@ import '../../domain/progress/daily_flow.dart';
 import '../../domain/user/gatto_opener.dart';
 import '../../domain/progress/day_unlock_policy.dart';
 import '../../domain/progress/streak.dart';
+import '../../domain/progress/writing_schedule.dart';
 import '../../domain/user/user_profile.dart';
 import '../journey/journey_progress.dart';
 import '../reminders/reminder_scheduler.dart';
@@ -236,6 +237,7 @@ class _DayView extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
             ],
+            const _WritingEntry(),
           ],
         );
       },
@@ -254,6 +256,32 @@ class _DayView extends ConsumerWidget {
         const SizedBox(height: 4),
         content,
       ],
+    );
+  }
+}
+
+/// "Weekly writing": shown only when the weekly writing is due.
+class _WritingEntry extends ConsumerWidget {
+  const _WritingEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final last = ref.watch(lastWritingProvider);
+    if (!last.hasValue) return const SizedBox.shrink();
+    if (!isWritingDue(last.value, ref.watch(currentDateProvider))) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Card(
+        child: ListTile(
+          key: const ValueKey('weekly-writing-entry'),
+          leading: const Icon(Icons.edit_note),
+          title: const Text('Weekly writing'),
+          subtitle: const Text('Write 3 to 5 sentences. Gatto gives feedback.'),
+          onTap: () => context.push('/writing'),
+        ),
+      ),
     );
   }
 }
@@ -309,7 +337,9 @@ class _Finished extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
+        const _WritingEntry(),
+        const SizedBox(height: 8),
         FilledButton(
           key: const ValueKey('review-entry'),
           onPressed: () => context.push('/review'),

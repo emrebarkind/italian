@@ -56,4 +56,58 @@ void main() {
     expect(scoreLevelTest(build([0, 8, 8], [0, 0, 0])), Cefr.a0);
     expect(scoreLevelTest(build([8, 0, 8], [0, 0, 0])), Cefr.a1);
   });
+
+  group('placement grammar', () {
+    List<({String itemId, bool correct})> answer(Cefr level, int right) {
+      final items = grammarItemsFor(level);
+      return [
+        for (final (i, g) in items.indexed) (itemId: g.id, correct: i < right),
+      ];
+    }
+
+    test('two items each for A1, A2 and B1; answers point at an option', () {
+      expect(placementGrammar, hasLength(6));
+      for (final l in [Cefr.a1, Cefr.a2, Cefr.b1]) {
+        expect(placementGrammar.where((g) => g.level == l), hasLength(2));
+      }
+      for (final g in placementGrammar) {
+        expect(g.answer, inInclusiveRange(0, g.options.length - 1));
+        expect(g.prompt, contains('___'));
+      }
+      expect(placementGrammar.map((g) => g.id).toSet(), hasLength(6));
+    });
+
+    test('word A2 with A2 grammar 0/2 drops to A1', () {
+      expect(
+        scorePlacement(wordLevel: Cefr.a2, grammar: answer(Cefr.a2, 0)),
+        Cefr.a1,
+      );
+    });
+
+    test('word A2 with A2 grammar 1/2 stays A2', () {
+      expect(
+        scorePlacement(wordLevel: Cefr.a2, grammar: answer(Cefr.a2, 1)),
+        Cefr.a2,
+      );
+    });
+
+    test('word A0: no grammar asked, A0', () {
+      expect(grammarItemsFor(Cefr.a0), isEmpty);
+      expect(scorePlacement(wordLevel: Cefr.a0, grammar: const []), Cefr.a0);
+    });
+
+    test('word A1 with A1 grammar 0/2 drops to A0, never below', () {
+      expect(
+        scorePlacement(wordLevel: Cefr.a1, grammar: answer(Cefr.a1, 0)),
+        Cefr.a0,
+      );
+    });
+
+    test('only the word level items count', () {
+      expect(
+        scorePlacement(wordLevel: Cefr.b1, grammar: answer(Cefr.a2, 2)),
+        Cefr.a2,
+      );
+    });
+  });
 }

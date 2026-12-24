@@ -5,6 +5,7 @@ import {day} from './day'
 import {paintingWordGame, wordMatchGame} from './game'
 import {region} from './region'
 import {story} from './story'
+import {unitExam} from './unitExam'
 import {word} from './word'
 
 export const schemaTypes = [
@@ -17,4 +18,5 @@ export const schemaTypes = [
   chatScenario,
   cultureNote,
   concept,
+  unitExam,
 ]

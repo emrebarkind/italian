@@ -251,6 +251,22 @@ describe('postCallWebhook', () => {
     await handlePostCall(deps, signed(payload(talk)))
     const card = (await db.doc(`users/${uid}/cards/${id}`).get()).data()!
     expect(card).toMatchObject({ intervalDays: 6, back: 'voglio caffè' })
+    // The repeated mistake is counted (adaptive review puts it first).
+    expect(card.errors).toBe(1)
+  })
+
+  it('counts each correction as an error on its card', async () => {
+    summaryReply = {
+      ...(summaryReply as Record<string, unknown>),
+      corrections: [
+        { said: 'io voglio un caffè', better: 'Vorrei un caffè', wordId: '' },
+        { said: 'la conta', better: 'il conto', wordId: 'w_conto' },
+      ],
+    }
+    await db.doc(`users/${uid}/cards/w_conto`).set({ cardId: 'w_conto', ease: 2.8, intervalDays: 6, repetitions: 3, source: 'story', errors: 2 })
+    await handlePostCall(deps, signed(payload(talk)))
+    expect((await db.doc(`users/${uid}/cards/w_conto`).get()).data()!.errors).toBe(3)
+    expect((await db.doc(`users/${uid}/cards/${patternCardId('Vorrei un caffè')}`).get()).data()!.errors).toBe(1)
   })
 
   it('a retried webhook does not double-log cost or duplicate memories', async () => {

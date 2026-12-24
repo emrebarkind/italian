@@ -132,6 +132,46 @@ describe('chatSessions', () => {
   })
 })
 
+describe('skills', () => {
+  const ev = { skill: 'reading', score: 0.5, source: 'game:rome-1' }
+  it('owner writes valid evidence to their own skills only', async () => {
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(setDoc(doc(alice, 'users/alice/skills/e1'), ev))
+    await assertSucceeds(getDoc(doc(alice, 'users/alice/skills/e1')))
+    await assertFails(setDoc(doc(alice, 'users/bob/skills/e1'), ev))
+    await assertFails(setDoc(doc(alice, 'users/alice/skills/e2'), { ...ev, score: 1.5 }))
+    await assertFails(setDoc(doc(alice, 'users/alice/skills/e3'), { ...ev, skill: 'dancing' }))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(bob, 'users/alice/skills/e1')))
+  })
+})
+
+describe('exams', () => {
+  it('owner writes their own unit exam result; others cannot read it', async () => {
+    const result = { scores: { listening: 0.8 }, passed: true, weakTopics: [] }
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(setDoc(doc(alice, 'users/alice/exams/rome'), result))
+    await assertSucceeds(getDoc(doc(alice, 'users/alice/exams/rome')))
+    await assertFails(setDoc(doc(alice, 'users/alice/exams/milan'), { ...result, passed: 'yes' }))
+    await assertFails(setDoc(doc(alice, 'users/bob/exams/rome'), result))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(bob, 'users/alice/exams/rome')))
+  })
+})
+
+describe('writings', () => {
+  it('owner can read but not write; other user cannot read', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/alice/writings/w1'), { text: 'Ciao.' })
+    })
+    const alice = env.authenticatedContext('alice').firestore()
+    await assertSucceeds(getDoc(doc(alice, 'users/alice/writings/w1')))
+    await assertFails(setDoc(doc(alice, 'users/alice/writings/w2'), { text: 'x' }))
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertFails(getDoc(doc(bob, 'users/alice/writings/w1')))
+  })
+})
+
 describe('other paths', () => {
   it('another user cannot read costs', async () => {
     const db = env.authenticatedContext('bob').firestore()

@@ -17,6 +17,7 @@ describe('schemas', () => {
         'paintingWordGame',
         'region',
         'story',
+        'unitExam',
         'word',
         'wordMatchGame',
       ].sort(),
@@ -165,5 +166,37 @@ describe('story markers (shared fixture with tools/content and the app)', () => 
     const concepts = day.fields.find((f: any) => f.name === 'concepts')
     expect(concepts.type).toBe('array')
     expect(concepts.of[0].to[0].type).toBe('concept')
+  })
+})
+
+describe('unit exam', () => {
+  const exam = () => documents.find((d) => d.name === 'unitExam') as any
+  const field = (fields: any[], name: string) => fields.find((f: any) => f.name === name)
+
+  it('mixes the unit: region, listening, reading, speaking and writing', () => {
+    for (const n of ['region', 'listening', 'reading', 'speakingScenario', 'writingPrompt', 'status']) {
+      expect(fieldNames(exam())).toContain(n)
+    }
+    expect(field(exam().fields, 'region').to[0].type).toBe('region')
+    expect(field(exam().fields, 'speakingScenario').to[0].type).toBe('chatScenario')
+  })
+
+  it('listening plays an approved story; reading has a text; both ask questions', () => {
+    const listening = field(exam().fields, 'listening')
+    expect(fieldNames(listening)).toEqual(expect.arrayContaining(['story', 'questions']))
+    expect(field(listening.fields, 'story').to[0].type).toBe('story')
+    const reading = field(exam().fields, 'reading')
+    expect(fieldNames(reading)).toEqual(expect.arrayContaining(['text', 'questions']))
+  })
+
+  it('a question has a prompt, options, the right answer and a topic', () => {
+    const q = field(field(exam().fields, 'reading').fields, 'questions').of[0]
+    expect(fieldNames(q)).toEqual(expect.arrayContaining(['prompt', 'options', 'answer', 'topic']))
+  })
+
+  it('every required part is required', () => {
+    for (const n of ['region', 'listening', 'reading', 'speakingScenario', 'writingPrompt']) {
+      expect(requires(field(exam().fields, n)), n).toBe(true)
+    }
   })
 })

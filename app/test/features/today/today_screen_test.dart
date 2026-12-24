@@ -61,6 +61,7 @@ void main() {
         GoRoute(path: '/review', builder: (_, _) => const Text('at /review')),
         GoRoute(path: '/journey', builder: (_, _) => const Text('at /journey')),
         GoRoute(path: '/chat', builder: (_, _) => const Text('at /chat')),
+        GoRoute(path: '/writing', builder: (_, _) => const Text('at /writing')),
       ],
     );
     await t.pumpWidget(
@@ -414,5 +415,37 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('weekly writing card shows when due and opens /writing', (
+    t,
+  ) async {
+    await saveProfile();
+    await pump(t);
+    await t.scrollUntilVisible(
+      find.byKey(const ValueKey('weekly-writing-entry')),
+      200,
+    );
+    await t.tap(find.byKey(const ValueKey('weekly-writing-entry')));
+    await t.pumpAndSettle();
+    expect(location(), '/writing');
+  });
+
+  testWidgets('no weekly writing card within a week of the last one', (
+    t,
+  ) async {
+    await saveProfile();
+    await repo.recordWriting(DateTime(2026, 12, 18, 20));
+    await pump(t);
+    expect(find.byKey(const ValueKey('weekly-writing-entry')), findsNothing);
+  });
+
+  testWidgets('weekly writing also shows when the days are all done', (
+    t,
+  ) async {
+    await saveProfile();
+    await repo.completeDay('rome-1', DateTime(2026, 12, 22, 8));
+    await pump(t);
+    expect(find.byKey(const ValueKey('weekly-writing-entry')), findsOneWidget);
   });
 }

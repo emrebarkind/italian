@@ -17,6 +17,7 @@ enabled but their quota is still 0 (a quota increase is requested).
 | --- | --- | --- | --- | --- |
 | Post-call summary | functions | `claude-sonnet-4-6` | `claude-sonnet-5-6` | `CLAUDE_MODEL_SUMMARY` in `functions/.env`, then redeploy |
 | "Translate this line" | functions | `claude-sonnet-4-6` | `claude-sonnet-5-6` | `CLAUDE_MODEL_TRANSLATE` in `functions/.env`, then redeploy |
+| Weekly writing feedback | functions | `claude-sonnet-4-6` | `claude-sonnet-5-6` | `CLAUDE_MODEL_WRITING` in `functions/.env`, then redeploy |
 | Lesson draft | tools/content | `claude-sonnet-4-6` | `claude-opus-5-6` | `CLAUDE_MODEL_DRAFT` in `tools/content/.env` |
 | Lesson review | tools/content | `claude-sonnet-4-6` | `claude-sonnet-5-6` | `CLAUDE_MODEL_REVIEW` in `tools/content/.env` |
 

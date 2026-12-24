@@ -125,7 +125,7 @@ class UserProfile {
 }
 
 /// Where a vocabulary card came from.
-enum CardSource { game, story, chat }
+enum CardSource { game, story, chat, writing }
 
 /// A word card (front: the Italian word) or a pattern card made from a
 /// chat mistake (front: the better sentence, back: what the learner said).

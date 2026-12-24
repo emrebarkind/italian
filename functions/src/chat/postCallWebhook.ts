@@ -203,10 +203,15 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
     const conceptIds = [...new Set(summary.conceptUpdates.map((u) => u.conceptId))]
     const masteryRefs = conceptIds.map((id) => db.doc(`users/${uid}/concept_mastery/${id}`))
     const masterySnaps = masteryRefs.length ? await tx.getAll(...masteryRefs) : []
+    // Every correction counts as an error on its card (adaptive review puts
+    // frequent mistakes first); an existing schedule is never reset.
     existing.forEach((snap, i) => {
-      // Never reset a schedule already being learned.
-      if (snap.exists) return
+      if (snap.exists) {
+        tx.update(cardRefs[i], { errors: FieldValue.increment(1) })
+        return
+      }
       tx.set(cardRefs[i], {
+        errors: 1,
         cardId: cardIds[i],
         ease: 2.5,
         intervalDays: 0,
@@ -216,8 +221,12 @@ export async function finishSession(deps: FinishSessionDeps, input: FinishSessio
       })
     })
     existingPatterns.forEach((snap, i) => {
-      if (snap.exists) return
+      if (snap.exists) {
+        tx.update(patternRefs[i], { errors: FieldValue.increment(1) })
+        return
+      }
       tx.set(patternRefs[i], {
+        errors: 1,
         cardId: patternIds[i],
         kind: 'pattern',
         ...patterns.get(patternIds[i])!,
