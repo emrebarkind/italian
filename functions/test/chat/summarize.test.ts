@@ -197,4 +197,12 @@ describe('summarize', () => {
     expect(schema.properties.errors.items.properties.type.enum).not.toContain('pronunciation')
     expect(params.system).toContain('did you mean')
   })
+
+  it('"voglio" is a tone tip, never an error', async () => {
+    const { client, create } = fakeClient({ text: JSON.stringify(valid) })
+    await summarize(client, { transcript, targetWords: words })
+    const system = (create.mock.calls[0][0] as any).system as string
+    expect(system).toMatch(/"Voglio" is correct Italian/)
+    expect(system).toMatch(/never put it in errors/i)
+  })
 })
