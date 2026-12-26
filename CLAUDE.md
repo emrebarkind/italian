@@ -7,6 +7,7 @@ iPhone app that teaches English speakers real Italian, A0 to B1, through Italy's
   - `lib/app/`: bootstrap, providers, router, theme. `lib/data/`: Firestore, Sanity (disk cache), analytics. `lib/domain/`: pure logic (FSRS card review, streak, day unlock, dates). `lib/features/`: one folder per screen area.
 - `cms/`: Sanity Studio schemas. `cms/schemaTypes/storyBody.ts` owns the story-marker regex (shared fixture `storyMarkers.fixture.json`).
 - `functions/`: Cloud Functions (chat session, post-call webhook, translate, flag, cost logging). Tests run in the Firestore emulator.
+- `site/public/`: the waiting list website (plain HTML, Firebase Hosting). Its form posts to `/api/waitlist`, the `joinWaitlist` function, which writes to Firestore `waitlist`. Preview: `firebase emulators:start --project demo-viaggio --only hosting,functions,firestore`, port 5050.
 - `tools/content/`: AI draft generator, reviewer and narration. `tools/cost-report/`: AI cost report.
 - `docs/`: `design.md` (design rules, read before any UI work), design spec, plan, research, `testflight-checklist.md`.
 - Fonts Plus Jakarta Sans (display), Inter (body) and Fraunces (old screens only) are bundled in `app/assets/fonts/` (OFL). Do not add `google_fonts`.

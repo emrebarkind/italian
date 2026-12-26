@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gatto: learn Italian, understand Italians</title>
+<meta name="description" content="An iPhone app that teaches you to speak Italian through the art, food, habits and history behind it. Join the waitlist.">
+<meta name="theme-color" content="#9C3A2B">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gatto: learn Italian, understand Italians">
+<meta property="og:description" content="Speak the language and know the culture it comes from. Join the waitlist for the iPhone app.">
+<meta property="og:image" content="https://gatto-italian.web.app/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/favicon.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preload" href="/fonts/PlusJakartaSans.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <div class="sun" aria-hidden="true"></div>
+  <div class="hero-in">
+    <p class="brand">Gatto</p>
+    <div class="hero-copy">
+      <h1>Learn Italian. Understand Italians.</h1>
+      <p class="lead">Gatto teaches you to speak the language and shows you the life it comes from: the bar on the corner, the endless Sunday lunch, the light in a Caravaggio.</p>
+      <form class="join" action="/api/waitlist" method="post" novalidate>
+        <label for="email-top">Your email</label>
+        <div class="row">
+          <input id="email-top" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="sam@example.com" required aria-describedby="note-top">
+          <button type="submit">Join the waitlist</button>
+        </div>
+        <div class="trap" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <p class="note" id="note-top" role="status">We’ll email you when Gatto is on the App Store. <a href="/privacy">Privacy</a></p>
+      </form>
+    </div>
+    <img class="hero-cat" src="/img/gatto.webp" srcset="/img/gatto-640.webp 640w, /img/gatto.webp 1200w" sizes="(max-width: 860px) 420px, 720px" width="1200" height="1200" alt="Gatto, a ginger cat with round glasses and a green scarf" fetchpriority="high">
+  </div>
+</header>
+
+<main>
+<section class="bakery" id="try" aria-labelledby="try-title">
+  <div class="bakery-in">
+    <div class="stage">
+      <div class="frame" id="frame" role="img" aria-label="A bakery counter with round rolls, flat pizza bianca and an empty paper bag"></div>
+    </div>
+    <div class="talk">
+      <h2 id="try-title">Speak from day one. Start with the bread.</h2>
+      <p class="talk-intro">Four people are coming tonight. Marisa closes in ten minutes.</p>
+      <div class="line" aria-hidden="true"><i id="progress"></i></div>
+      <div id="scene" aria-live="polite">
+        <p class="name">Marisa</p>
+        <p class="says" id="says" lang="it">Buonasera! Mi dica.</p>
+        <p class="means" id="means">Good evening! What can I get you?</p>
+      </div>
+      <div id="answer"></div>
+      <p class="hint" id="hint" role="status"></p>
+      <p class="how" id="how">Here you tap the words. In the app you say them.</p>
+    </div>
+  </div>
+</section>
+
+<section class="culture" id="culture" aria-labelledby="culture-title">
+  <div class="culture-in">
+    <div class="culture-head">
+      <h2 id="culture-title">Culture is half the language</h2>
+      <p>So it’s in every lesson. You learn “light”, “hand” and “man” from Caravaggio, in front of a painting that uses all three.</p>
+    </div>
+    <figure class="painting">
+      <div class="canvas" id="canvas">
+        <img src="/img/caravaggio.webp" srcset="/img/caravaggio-900.webp 900w, /img/caravaggio.webp 1600w" sizes="(max-width: 860px) 100vw, 760px" width="1600" height="1515" loading="lazy" alt="The Calling of Saint Matthew: two men enter a dark room from the right, one of them pointing, and light falls across five men at a table">
+        <button type="button" class="dot" data-word="luce" aria-pressed="true" aria-label="la luce, the light" style="left:86%;top:22%"></button>
+        <button type="button" class="dot" data-word="mano" aria-pressed="false" aria-label="la mano, the hand" style="left:70%;top:46.5%"></button>
+        <button type="button" class="dot" data-word="uomo" aria-pressed="false" aria-label="l’uomo, the man" style="left:29.5%;top:56.5%"></button>
+      </div>
+      <figcaption>
+        <div aria-live="polite">
+          <p class="says" id="art-says" lang="it"></p>
+          <p class="means" id="art-means"></p>
+          <p class="art-note" id="art-note"></p>
+        </div>
+        <p class="credit">Caravaggio, The Calling of Saint Matthew, 1599–1600</p>
+      </figcaption>
+    </figure>
+    <h3>Phrases that say how Italians live</h3>
+    <dl class="sayings">
+      <div><dt lang="it">fare la scarpetta</dt><dd>“To make the little shoe”: cleaning your plate with bread. At home, the cook takes it as a compliment.</dd></div>
+      <div><dt lang="it">permesso?</dt><dd>What you say at someone’s door, even after they’ve invited you in.</dd></div>
+      <div><dt lang="it">campanilismo</dt><dd>Pride in your own town, from “campanile”, the bell tower. The nicest bells are always yours.</dd></div>
+      <div><dt lang="it">un pensierino</dt><dd>“A little thought”: a small gift. What counts is that you thought of them.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="hosts" id="hosts" data-city="rome" aria-labelledby="hosts-title">
+  <div class="hosts-head">
+    <h2 id="hosts-title">Four cities, and someone in each who knows your name</h2>
+  </div>
+  <div class="cast" role="group" aria-label="Choose a city">
+    <button type="button" data-pick="rome" aria-pressed="true"><span class="fig"><img src="/img/paolo.webp" width="700" height="700" alt="" loading="lazy"></span><b>Paolo</b></button>
+    <button type="button" data-pick="florence" aria-pressed="false"><span class="fig"><img src="/img/giulia.webp" width="700" height="700" alt="" loading="lazy"></span><b>Giulia</b></button>
+    <button type="button" data-pick="milan" aria-pressed="false"><span class="fig"><img src="/img/matteo.webp" width="700" height="700" alt="" loading="lazy"></span><b>Matteo</b></button>
+    <button type="button" data-pick="naples" aria-pressed="false"><span class="fig"><img src="/img/enzo.webp" width="700" height="700" alt="" loading="lazy"></span><b>Enzo</b></button>
+  </div>
+  <div class="city" aria-live="polite">
+    <p class="who" id="who"></p>
+    <p class="stories" id="stories"></p>
+    <ul class="scenes" id="scenes" tabindex="0" aria-label="Situations in this city"></ul>
+  </div>
+
+  <div class="last">
+    <div><h2>Your first “buongiorno” is waiting</h2><p class="last-text">Start from zero. In ten to fifteen minutes a day, you hear a story, say it out loud and keep the words that matter.</p></div>
+    <form class="join" action="/api/waitlist" method="post" novalidate>
+      <label for="email-end">Your email</label>
+      <div class="row">
+        <input id="email-end" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="sam@example.com" required aria-describedby="note-end">
+        <button type="submit">Join the waitlist</button>
+      </div>
+      <div class="trap" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <p class="note" id="note-end" role="status">We’ll email you when Gatto is on the App Store. <a href="/privacy">Privacy</a></p>
+    </form>
+  </div>
+</section>
+</main>
+</body>
+</html>

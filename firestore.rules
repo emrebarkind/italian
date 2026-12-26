@@ -65,6 +65,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Website waiting list: email addresses, written by the joinWaitlist
+    // function (admin SDK) only.
+    match /waitlist/{id} {
+      allow read, write: if false;
+    }
+
     // AI cost records: written by Cloud Functions (admin SDK) only.
     match /costs/{day}/users/{uid} {
       allow read, write: if false;

@@ -27,6 +27,7 @@ import { voicePattern as voicePatternCore } from './lesson/voicePattern.js'
 import { speakTurn as speakTurnCore } from './voice/speakTurn.js'
 import { getAuth } from 'firebase-admin/auth'
 import { assessPronunciation, warmUp } from './voice/pronunciation.js'
+import { createRateLimit, joinWaitlist as joinWaitlistCore } from './waitlist/joinWaitlist.js'
 import { writingFeedback as writingFeedbackCore } from './writing/writingFeedback.js'
 import {
   createLlmClient,
@@ -221,4 +222,15 @@ export const speakTurn = onRequest({ secrets: [OPENROUTER_API_KEY], timeoutSecon
     { method: req.method, authorization: req.get('Authorization'), query: req.query as Record<string, unknown> },
     res,
   )
+})
+
+const waitlistLimit = createRateLimit({ max: 30, windowMs: 10 * 60_000, now: Date.now })
+
+/** The website's waiting list form (Hosting sends /api/waitlist here). */
+export const joinWaitlist = onRequest({ invoker: 'public', maxInstances: 3 }, async (req, res) => {
+  const { status, body } = await joinWaitlistCore(
+    { db: getFirestore(), now: () => new Date(), allow: waitlistLimit },
+    { method: req.method, ip: req.ip ?? '', body: req.body },
+  )
+  res.set('Cache-Control', 'no-store').status(status).json(body)
 })

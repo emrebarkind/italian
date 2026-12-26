@@ -120,6 +120,14 @@ describe('costs', () => {
   })
 })
 
+describe('waitlist', () => {
+  it('clients cannot read or write the waiting list (server writes it)', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    await assertFails(getDoc(doc(db, 'waitlist/w1')))
+    await assertFails(setDoc(doc(db, 'waitlist/w1'), { email: 'sam@example.com' }))
+  })
+})
+
 describe('flags', () => {
   it('clients cannot read or write flags (server writes them)', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
